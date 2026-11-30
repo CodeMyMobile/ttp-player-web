@@ -57,7 +57,8 @@ import {
 } from "../utils/recentPlayers";
 import { getAvatarInitials, getAvatarUrlFromPlayer } from "../utils/avatar";
 import { getPlayerSearchName, getPlayerSearchRating } from "../utils/playerSearch";
-import { matchPointsShopName } from "../../utils/featureFlags";
+import { getMatchPoints } from "../../restringing/restringingService.js";
+import { matchPointsLine } from "../utils/matchPointsLine.js";
 
 // Clamp to backend skill vocabulary (utils/matchOptions.js tops out at "4.5+").
 const NTRP = ["2.5", "3.0", "3.5", "4.0", "4.5+"];
@@ -679,8 +680,17 @@ function MultiMatchCreatorFlow({
     return matchId;
   };
 
-  // Points for organising, when a shop funds them (featureFlags.matchPointsShopName).
-  const matchPointsShop = matchPointsShopName();
+  // Points for organising, when a shop funds them: the API says whether they're on, and
+  // the player's balance there. Nothing shows if it's off or the lookup fails.
+  const [matchPoints, setMatchPoints] = useState(null);
+  useEffect(() => {
+    let cancelled = false;
+    getMatchPoints()
+      .then((summary) => { if (!cancelled) setMatchPoints(summary); })
+      .catch(() => { if (!cancelled) setMatchPoints(null); });
+    return () => { cancelled = true; };
+  }, []);
+  const pointsLine = matchPointsLine(matchPoints, savedCards.length || 1);
 
   const runCreate = async (targetCards) => {
     if (creating) return;
@@ -941,10 +951,11 @@ function MultiMatchCreatorFlow({
             </PrimaryBtn>
           </Footer>
         )}
-        {(screen === "share" || screen === "invite") && matchPointsShop ? (
-          <p className="px-5 pt-2 text-center text-xs font-semibold text-violet-700">
-            Organise it, play it, and earn 25 points at {matchPointsShop}.
-          </p>
+        {(screen === "share" || screen === "invite") && pointsLine ? (
+          <div className="px-5 pt-2 text-center text-xs">
+            {pointsLine.balance ? <p className="font-semibold text-slate-700">{pointsLine.balance}</p> : null}
+            <p className="font-semibold text-violet-700">{pointsLine.earn}</p>
+          </div>
         ) : null}
         {screen === "share" && (
           <Footer>
