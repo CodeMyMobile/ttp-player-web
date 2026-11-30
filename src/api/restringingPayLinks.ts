@@ -72,8 +72,24 @@ export interface RestringingPayLinkOrder {
   coach_purchase_discount_pct?: number | null;
   ordered_by_coach_name?: string | null;
   tax_cents: number;
+  /** What's left to pay, after any points and store credit below. */
   total_cents: number;
+  wallet_points_used?: number | null;
+  wallet_points_cents?: number | null;
+  wallet_credit_cents?: number | null;
+  /** The player's points and credit at this shop, while this order can take them. Not counting what's on the order. */
+  wallet?: RestringingPayLinkWallet | null;
   items: RestringingPayLinkItem[];
+}
+
+export interface RestringingPayLinkWallet {
+  loyalty_enabled: boolean;
+  points: number;
+  redeemable_points: number;
+  redeem_block_points: number;
+  redeem_block_cents: number;
+  points_to_next_reward: number;
+  credit_cents: number;
 }
 
 export interface RestringingPayLinkSummary {
@@ -141,6 +157,89 @@ export const removeRestringingPayLinkDiscountCode = (token: string, authToken?: 
     token: authToken || undefined,
     authScheme: "Token",
   });
+
+/** Puts points (whole reward blocks) and store credit toward the order; 0 takes them off. Covering the whole order pays it. */
+export const setRestringingPayLinkWallet = (
+  token: string,
+  values: { points: number; credit_cents: number },
+  authToken?: string | null,
+) =>
+  request<RestringingPayLinkSummary>(`/restringing/pay-links/${encodeToken(token)}/wallet`, {
+    method: "PUT",
+    token: authToken || undefined,
+    authScheme: "Token",
+    body: values,
+  });
+
+export interface PayLinkWalletOptions {
+  fullTotalCents: number;
+  pointsOn: number;
+  creditOn: number;
+  availablePoints: number;
+  availableCredit: number;
+  blockPoints: number;
+  blockCents: number;
+  /** The most points that fit: whole blocks, no more than they have or the order costs. */
+  maxPoints: number;
+}
+
+/**
+ * What the player can put toward this order. What's already on it was taken
+ * from their balance, so it counts as theirs to move. Null when the order
+ * can't take points or credit.
+ */
+export const payLinkWalletOptions = (order: RestringingPayLinkOrder): PayLinkWalletOptions | null => {
+  const wallet = order.wallet;
+  if (!wallet) return null;
+  const pointsOn = Number(order.wallet_points_used || 0);
+  const pointsCentsOn = Number(order.wallet_points_cents || 0);
+  const creditOn = Number(order.wallet_credit_cents || 0);
+  const blockPoints = Math.max(1, Number(wallet.redeem_block_points || 100));
+  const blockCents = Number(wallet.redeem_block_cents || 0);
+  const fullTotalCents = Number(order.total_cents || 0) + pointsCentsOn + creditOn;
+  const availablePoints = Number(wallet.redeemable_points || 0) + pointsOn;
+  const availableCredit = Number(wallet.credit_cents || 0) + creditOn;
+  const blocksThatFit = blockCents > 0 ? Math.floor(fullTotalCents / blockCents) : 0;
+  const maxPoints = Math.min(Math.floor(availablePoints / blockPoints), blocksThatFit) * blockPoints;
+  return { fullTotalCents, pointsOn, creditOn, availablePoints, availableCredit, blockPoints, blockCents, maxPoints };
+};
+
+export interface PayLinkWalletPlan {
+  points: number;
+  pointsCents: number;
+  creditCents: number;
+  /** Points and credit pay the whole order: confirm before applying, since applying pays it. */
+  coversAll: boolean;
+}
+
+/** Points chosen, and store credit on or off: credit takes as much as is left after the points. */
+export const planPayLinkWallet = (
+  options: PayLinkWalletOptions,
+  choice: { points: number; useCredit: boolean },
+): PayLinkWalletPlan => {
+  const points = Math.max(0, Math.min(options.maxPoints, Math.floor(choice.points / options.blockPoints) * options.blockPoints));
+  const pointsCents = (points / options.blockPoints) * options.blockCents;
+  const creditCents = choice.useCredit ? Math.max(0, Math.min(options.availableCredit, options.fullTotalCents - pointsCents)) : 0;
+  return { points, pointsCents, creditCents, coversAll: options.fullTotalCents > 0 && pointsCents + creditCents >= options.fullTotalCents };
+};
+
+const WALLET_ERRORS: Record<string, string> = {
+  insufficient_points: "You don't have that many points any more.",
+  insufficient_credit: "You don't have that much store credit any more.",
+  wallet_more_than_total: "That's more than this order costs.",
+  payment_in_progress: "A payment is already going through. Try again in a minute.",
+  order_not_unpaid: "This order has already been paid.",
+  order_already_paid: "This order has already been paid.",
+  loyalty_not_enabled: "This shop isn't taking points right now.",
+  payment_link_expired: "This payment link has expired.",
+  payment_link_not_payable: "This order can no longer be changed.",
+};
+
+/** What to tell the player when using points or credit fails. */
+export const payLinkWalletErrorMessage = (error: unknown) => {
+  const detail = (error as { data?: { detail?: unknown } } | null)?.data?.detail;
+  return (typeof detail === "string" && WALLET_ERRORS[detail]) || "Your points and credit could not be updated. Try again.";
+};
 
 /** Sets how many of an add-on the player is buying; 0 takes it off. Returns the repriced order. */
 export const setRestringingPayLinkAddOnQuantity = (

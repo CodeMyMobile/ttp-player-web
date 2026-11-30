@@ -769,3 +769,49 @@
 .pay-link-line span:last-child {
   white-space: nowrap;
 }
+
+/* The player's points and store credit at the shop, put toward this order. */
+.pay-link-points {
+  display: grid;
+  gap: 10px;
+  margin: 14px 0 6px;
+  padding: 12px 14px;
+  border: 1px solid var(--pay-violet-soft);
+  border-radius: 12px;
+  background: var(--pay-violet-soft);
+}
+
+.pay-link-points__row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.pay-link-points__row > div:first-child {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.pay-link-points__credit {
+  cursor: pointer;
+}
+
+.pay-link-points__credit input {
+  flex-shrink: 0;
+  width: 22px;
+  height: 22px;
+  margin: 0;
+  accent-color: var(--pay-violet);
+}
+
+.pay-link-points__hint {
+  margin: 12px 0 4px;
+  color: var(--pay-muted);
+  font-size: 13px;
+}
+
+.pay-link-points__back {
+  margin-top: 8px;
+}
