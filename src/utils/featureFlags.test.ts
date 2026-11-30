@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { applyFlagOverridesFromUrl, isHomeV2Enabled, isMyWeekEnabled, isRestringV2Enabled } from "./featureFlags";
+import { applyFlagOverridesFromUrl, isHomePointsEnabled, isHomeV2Enabled, isMyWeekEnabled, isRestringV2Enabled } from "./featureFlags";
 
 const memoryStorage = () => {
   const items = new Map<string, string>();
@@ -78,5 +78,16 @@ test("?restringv2=1 turns the restring redesign on for this browser; it's off by
     assert.equal(isRestringV2Enabled(), true);
     applyFlagOverridesFromUrl({ search: "?restringv2=0", hash: "" }, storage);
     assert.equal(isRestringV2Enabled(), false);
+  });
+});
+
+test("points on home: off by default, on for one browser with ?homepoints=1", () => {
+  const storage = memoryStorage();
+  withWindow(storage, () => {
+    assert.equal(isHomePointsEnabled(), false);
+    applyFlagOverridesFromUrl({ search: "?homepoints=1", hash: "" }, storage);
+    assert.equal(isHomePointsEnabled(), true);
+    applyFlagOverridesFromUrl({ search: "", hash: "#/?homepoints=0" }, storage);
+    assert.equal(isHomePointsEnabled(), false);
   });
 });

@@ -1,0 +1,192 @@
+/**
+ * The sums and wording behind points on home and the /points page. Pure, so they're
+ * tested. Inputs are the API's shapes: the wallet from GET
+ * /player/restringing/vendors/:id/wallet and the summary from GET
+ * /player/restringing/match-points. Config fills in only what the API leaves out.
+ */
+import { POINTS_CONFIG } from "./config";
+
+export interface PointsWallet {
+  vendor_id?: number;
+  loyalty_enabled?: boolean;
+  points?: number;
+  points_value_cents?: number;
+  redeem_block_points?: number;
+  redeem_block_cents?: number;
+  redeemable_points?: number;
+  redeemable_cents?: number;
+  points_to_next_reward?: number;
+  next_expiry?: { expires_at: string; points: number } | null;
+  credit_cents?: number;
+  entries?: PointsEntry[];
+}
+
+export interface PointsEntry {
+  id: number;
+  kind: "points" | "credit";
+  amount: number;
+  reason: string;
+  order_id?: number | null;
+  expires_at?: string | null;
+  created_at?: string | null;
+}
+
+export interface MatchPointsSummary {
+  enabled: boolean;
+  vendor?: { id: number; name: string };
+  host_points?: number;
+  player_points?: number;
+  monthly_cap?: number;
+  organised_this_month?: number;
+  played_this_month?: number;
+}
+
+const num = (value: unknown): number => {
+  const parsed = Number(value);
+  return Number.isFinite(parsed) ? parsed : 0;
+};
+
+/** $5, $12, $84.50. */
+export const formatDollars = (cents: number): string =>
+  cents % 100 === 0 ? `$${cents / 100}` : `$${(cents / 100).toFixed(2)}`;
+
+export const plural = (count: number, word: string): string => `${count} ${word}${count === 1 ? "" : "s"}`;
+
+/** What a point is worth: the wallet's own value when it has points, else the config. */
+export const pointValueCents = (wallet: PointsWallet | null | undefined): number => {
+  const points = num(wallet?.points);
+  const value = num(wallet?.points_value_cents);
+  return points > 0 && value > 0 ? value / points : POINTS_CONFIG.pointValueCents;
+};
+
+/** The balance's dollar value: 240 points at 5¢ is 1200 (cents). */
+export const pointsToCents = (points: number, wallet?: PointsWallet | null): number =>
+  Math.round(num(points) * pointValueCents(wallet));
+
+export interface RewardProgress {
+  points: number;
+  /** Money off they can use now, in whole reward blocks. */
+  readyCents: number;
+  /** Points still needed for the next reward. */
+  toNext: number;
+  /** One reward block, in cents ($5). */
+  blockCents: number;
+  /** 0-100: how far through the current block. */
+  percent: number;
+}
+
+/** Progress toward the next $5 off, from the wallet (config only for missing fields). */
+export const rewardProgress = (wallet: PointsWallet | null | undefined): RewardProgress => {
+  const points = num(wallet?.points);
+  const blockPoints = num(wallet?.redeem_block_points) || POINTS_CONFIG.rewardBlockPoints;
+  const blockCents = num(wallet?.redeem_block_cents) || POINTS_CONFIG.rewardBlockCents;
+  const readyCents = wallet?.redeemable_cents !== undefined
+    ? num(wallet.redeemable_cents)
+    : Math.floor(points / blockPoints) * blockCents;
+  const toNext = wallet?.points_to_next_reward !== undefined
+    ? num(wallet.points_to_next_reward)
+    : blockPoints - (points % blockPoints);
+  const intoBlock = blockPoints - toNext;
+  const percent = Math.max(0, Math.min(100, Math.round((intoBlock / blockPoints) * 100)));
+  return { points, readyCents, toNext, blockCents, percent };
+};
+
+/** No points at all: the "Start earning" state. */
+export const isZeroBalance = (wallet: PointsWallet | null | undefined): boolean => num(wallet?.points) <= 0;
+
+/** "50 points expire Feb 13", when the soonest expiry is within the warning window. */
+export const expiryLine = (
+  wallet: PointsWallet | null | undefined,
+  now: Date = new Date(),
+  warningDays: number = POINTS_CONFIG.expiryWarningDays,
+  locale: string | undefined = undefined,
+): string | null => {
+  const expiry = wallet?.next_expiry;
+  if (!expiry?.expires_at || num(expiry.points) <= 0) return null;
+  const at = new Date(expiry.expires_at);
+  if (Number.isNaN(at.getTime())) return null;
+  const days = (at.getTime() - now.getTime()) / (24 * 60 * 60 * 1000);
+  if (days < 0 || days > warningDays) return null;
+  const date = new Intl.DateTimeFormat(locale, { month: "short", day: "numeric" }).format(at);
+  return `${plural(num(expiry.points), "point")} expire ${date}`;
+};
+
+/** What each history reason reads as, after "+N points ...". Null: no toast for it. */
+const EARNED_REASONS: Record<string, string> = {
+  match_organised: "for organising a match",
+  match_played: "for playing a match",
+  order_earned: "from your Garage order",
+  welcome: "as a welcome",
+  shop_adjustment: "from The Tennis Garage",
+  redemption_reversed: "back from a cancelled order",
+};
+
+export const earnedReasonText = (reason: string | null | undefined): string | null =>
+  (reason && EARNED_REASONS[reason]) || null;
+
+/**
+ * The "+25 points for organising a match" toast, when the balance went up since it was
+ * last seen and the newest change was an earning (never a redemption or an expiry).
+ * Null otherwise, and the first time (nothing seen yet).
+ */
+export const earnedToast = (
+  lastSeen: number | null,
+  wallet: PointsWallet | null | undefined,
+): string | null => {
+  if (lastSeen === null || !wallet) return null;
+  const points = num(wallet.points);
+  const delta = points - lastSeen;
+  if (delta <= 0) return null;
+  const newest = (wallet.entries || []).find((entry) => entry.kind === "points");
+  if (!newest || num(newest.amount) <= 0) return null;
+  const reason = earnedReasonText(newest.reason);
+  return `+${plural(delta, "point")}${reason ? ` ${reason}` : ""}`;
+};
+
+/**
+ * "You're organising: earn 25 points once it's played with at least 1 other player", on
+ * a match the viewer hosts, while match points are on and they're under the monthly cap.
+ * Every number from the API's match-points summary. Null otherwise.
+ */
+export const organiserStrip = (
+  summary: MatchPointsSummary | null | undefined,
+  match: { hosting: boolean; singles: boolean },
+): string | null => {
+  if (!summary?.enabled || !match.hosting) return null;
+  const cap = num(summary.monthly_cap);
+  if (cap > 0 && num(summary.organised_this_month) >= cap) return null;
+  const others = match.singles ? "1 other player" : "3 other players";
+  return `You're organising: earn ${num(summary.host_points)} points once it's played with at least ${others}`;
+};
+
+export interface EarnWay {
+  key: "organise" | "play" | "shop";
+  title: string;
+  detail: string;
+}
+
+/** The "How to earn" list, from the API's match-points summary where it has one. */
+export const howToEarn = (summary: MatchPointsSummary | null | undefined, shopName = "The Tennis Garage"): EarnWay[] => {
+  const host = num(summary?.host_points) || POINTS_CONFIG.hostPoints;
+  const player = num(summary?.player_points) || POINTS_CONFIG.playerPoints;
+  const cap = num(summary?.monthly_cap) || POINTS_CONFIG.monthlyMatchCap;
+  const ways: EarnWay[] = [];
+  if (summary?.enabled) {
+    ways.push({
+      key: "organise",
+      title: "Organise a match",
+      detail: `+${host} points once it's played, for up to ${cap} matches a month`,
+    });
+    ways.push({
+      key: "play",
+      title: "Play in a match",
+      detail: `+${player} points each, for up to ${cap} matches a month`,
+    });
+  }
+  ways.push({
+    key: "shop",
+    title: `Shop at ${shopName}`,
+    detail: `${plural(POINTS_CONFIG.pointsPerDollar, "point")} for every $1 you spend`,
+  });
+  return ways;
+};
