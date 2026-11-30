@@ -46,7 +46,7 @@ export const listSavedPaymentMethods = () =>
 // comp in the response: a discount code made the order free, so it is already paid and
 // there is no client_secret. quizAnswers: the player's "Help me choose" answers when they
 // ordered after it, for the shop.
-export const createCheckoutOrder = ({ vendorId, items, paymentMethodId = null, discountCode = null, quizAnswers = null }) =>
+export const createCheckoutOrder = ({ vendorId, items, paymentMethodId = null, discountCode = null, quizAnswers = null, points = 0, creditCents = 0 }) =>
   unwrap(api("/player/restringing/checkout", {
     method: "POST",
     json: {
@@ -55,17 +55,26 @@ export const createCheckoutOrder = ({ vendorId, items, paymentMethodId = null, d
       ...(paymentMethodId ? { payment_method_id: paymentMethodId } : {}),
       ...(discountCode ? { discount_code: discountCode } : {}),
       ...(quizAnswers ? { quiz_answers: quizAnswers } : {}),
+      // Points (whole reward blocks) and store credit toward the order.
+      ...(points ? { points } : {}),
+      ...(creditCents ? { credit_cents: creditCents } : {}),
     },
   }));
 
-/** The shop's add-ons and the order priced by the API (with any discount code), before ordering. */
-export const quoteCheckout = ({ vendorId, items, discountCode = null }) =>
+/**
+ * The shop's add-ons and the order priced by the API (with any discount code), before
+ * ordering, plus the player's points and credit at the shop and what using some of them
+ * would leave to pay. Nothing is spent until the order is placed.
+ */
+export const quoteCheckout = ({ vendorId, items, discountCode = null, points = 0, creditCents = 0 }) =>
   unwrap(api("/player/restringing/quote", {
     method: "POST",
     json: {
       vendor_id: vendorId,
       items,
       ...(discountCode ? { discount_code: discountCode } : {}),
+      ...(points ? { points } : {}),
+      ...(creditCents ? { credit_cents: creditCents } : {}),
     },
   }));
 

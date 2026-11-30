@@ -79,6 +79,8 @@ export interface RestringingPayLinkOrder {
   wallet_credit_cents?: number | null;
   /** The player's points and credit at this shop, while this order can take them. Not counting what's on the order. */
   wallet?: RestringingPayLinkWallet | null;
+  /** Points this order will earn when it's collected; 0 or absent when it earns none. */
+  points_to_earn?: number | null;
   items: RestringingPayLinkItem[];
 }
 
@@ -233,6 +235,12 @@ const WALLET_ERRORS: Record<string, string> = {
   loyalty_not_enabled: "This shop isn't taking points right now.",
   payment_link_expired: "This payment link has expired.",
   payment_link_not_payable: "This order can no longer be changed.",
+};
+
+/** "You'll earn 48 points when you collect it.", or null when the order earns none. */
+export const payLinkPointsToEarnLine = (order: Pick<RestringingPayLinkOrder, "points_to_earn">) => {
+  const points = Number(order.points_to_earn || 0);
+  return points > 0 ? `You'll earn ${points} point${points === 1 ? "" : "s"} when you collect it.` : null;
 };
 
 /** What to tell the player when using points or credit fails. */

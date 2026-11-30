@@ -1,3 +1,5 @@
+import { CHECKOUT_WALLET_ERRORS } from "./checkoutWallet.js";
+
 export const GAUGES = ["15L", "16", "16L", "17", "17L", "18"];
 
 export const vendorImageSrc = (vendor) => String(vendor?.image_url || "").trim();
@@ -228,6 +230,7 @@ export function addOnCheckoutItems(quantities = {}) {
 }
 
 const CHECKOUT_ERRORS = {
+  ...CHECKOUT_WALLET_ERRORS,
   discount_code_invalid: "That code isn't valid at this shop.",
   discount_code_attempts_exceeded: "Too many tries. Try again in an hour, or ask the shop.",
   add_on_offer_not_found: "That item is no longer offered. It's been taken off your order.",
