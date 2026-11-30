@@ -58,6 +58,9 @@ const ENTRY_LABELS = {
   shop_adjustment: "Added by the shop",
   welcome: "Welcome points",
   expired: "Expired",
+  match_organised: "Organised a match",
+  match_played: "Played a match",
+  match_points_reversed: "Match cancelled",
 };
 
 /** One history line: what happened and the change, like "+48 points" or "−$5". */

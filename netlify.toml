@@ -42,6 +42,11 @@
 # structurally identical to the old home — DashboardPage was never modified for
 # the redesign — so there is nothing to undo beyond the flag itself.
 #
+# VITE_MATCH_POINTS_SHOP (not set yet) names the shop whose points players earn for
+# organising matches, e.g. VITE_MATCH_POINTS_SHOP = "The Tennis Garage". It adds "Organise
+# it, play it, and earn 25 points at <shop>." to the create-match screen. Set it only when
+# ttp-api's MATCH_POINTS_VENDOR_ID is on, so the line never promises points nobody gives.
+#
 # Values must be one of "1", "true", "on" or "yes" — src/utils/featureFlags.ts
 # matches those exactly. "TRUE", "enabled" and any other string read as off, and
 # an off flag is indistinguishable from an unset one.

@@ -50,4 +50,6 @@ test("history lines", () => {
   assert.deepEqual(walletEntryLine({ kind: "credit", amount: -500, reason: "order_redeemed" }), { label: "Used on an order", change: "−$5" });
   assert.deepEqual(walletEntryLine({ kind: "points", amount: -10, reason: "shop_adjustment" }), { label: "Taken off by the shop", change: "−10 points" });
   assert.deepEqual(walletEntryLine({ kind: "credit", amount: 8400, reason: "consignment_sale" }), { label: "Your consigned racket sold", change: "+$84" });
+  assert.deepEqual(walletEntryLine({ kind: "points", amount: 25, reason: "match_organised" }), { label: "Organised a match", change: "+25 points" });
+  assert.deepEqual(walletEntryLine({ kind: "points", amount: 5, reason: "match_played" }), { label: "Played a match", change: "+5 points" });
 });
