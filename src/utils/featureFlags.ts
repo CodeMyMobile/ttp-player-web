@@ -77,12 +77,6 @@ export const isRestringV2Enabled = () =>
 // unset/false the existing RestringingPlayerFlow renders for vendor links unchanged.
 export const isVendorPageEnabled = () => truthy(import.meta.env?.VITE_VENDOR_PAGE);
 
-// VITE_MATCH_POINTS_SHOP names the shop whose points players earn for organising
-// matches (ttp-api MATCH_POINTS_VENDOR_ID). Set it when that's switched on, so the
-// create-match line never promises points the API isn't giving. Unset = no line.
-export const matchPointsShopName = (): string | null =>
-  String(import.meta.env?.VITE_MATCH_POINTS_SHOP || "").trim() || null;
-
 // VITE_LEAGUE_COACHING_PROMPTS gates the league dashboard's lesson prompts: the "Group
 // lessons at your level" card, the ladder nudge and the unranked hero's clinic link.
 // Default OFF.

@@ -78,6 +78,11 @@ export const quoteCheckout = ({ vendorId, items, discountCode = null, points = 0
     },
   }));
 
+// For the create-match screen: whether organising earns points, where, how many, and
+// the player's balance there. { enabled: false } when match points are off.
+export const getMatchPoints = () =>
+  unwrap(api("/player/restringing/match-points"));
+
 // The player's points and store credit at every shop they've used (profile).
 export const listMyWallets = () =>
   unwrap(api("/player/restringing/wallets")).then((data) => data.wallets || []);
