@@ -57,6 +57,7 @@ import {
 } from "../utils/recentPlayers";
 import { getAvatarInitials, getAvatarUrlFromPlayer } from "../utils/avatar";
 import { getPlayerSearchName, getPlayerSearchRating } from "../utils/playerSearch";
+import { matchPointsShopName } from "../../utils/featureFlags";
 
 // Clamp to backend skill vocabulary (utils/matchOptions.js tops out at "4.5+").
 const NTRP = ["2.5", "3.0", "3.5", "4.0", "4.5+"];
@@ -678,6 +679,9 @@ function MultiMatchCreatorFlow({
     return matchId;
   };
 
+  // Points for organising, when a shop funds them (featureFlags.matchPointsShopName).
+  const matchPointsShop = matchPointsShopName();
+
   const runCreate = async (targetCards) => {
     if (creating) return;
     setCreating(true);
@@ -937,6 +941,11 @@ function MultiMatchCreatorFlow({
             </PrimaryBtn>
           </Footer>
         )}
+        {(screen === "share" || screen === "invite") && matchPointsShop ? (
+          <p className="px-5 pt-2 text-center text-xs font-semibold text-violet-700">
+            Organise it, play it, and earn 25 points at {matchPointsShop}.
+          </p>
+        ) : null}
         {screen === "share" && (
           <Footer>
             <GhostBtn onClick={() => setScreen("build")}>Back</GhostBtn>
