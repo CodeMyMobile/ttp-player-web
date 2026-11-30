@@ -69,6 +69,14 @@ export const quoteCheckout = ({ vendorId, items, discountCode = null }) =>
     },
   }));
 
+// The player's points and store credit at every shop they've used (profile).
+export const listMyWallets = () =>
+  unwrap(api("/player/restringing/wallets")).then((data) => data.wallets || []);
+
+// The player's points and store credit at one shop, with recent history (shop page).
+export const getMyWallet = (vendorId) =>
+  unwrap(api(`/player/restringing/vendors/${encodeURIComponent(vendorId)}/wallet`)).then((data) => data.wallet || null);
+
 export const listMyOrders = () =>
   unwrap(api("/player/restringing/orders")).then((data) => data.orders || []);
 

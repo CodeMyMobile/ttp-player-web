@@ -27,6 +27,7 @@ import {
   vendorOpenStatus,
 } from "./vendorPage.js";
 import { findVendorBySlug, vendorSlug } from "./vendorProfileRoutes.js";
+import VendorWalletCard from "./VendorWalletCard.jsx";
 import "./VendorPublicPage.css";
 
 const clean = (value) => String(value || "").trim();
@@ -680,6 +681,7 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
 
       <main className="vp-wrap vp-layout">
         <div className="vp-col">
+          {isAuthenticated && vendorId ? <VendorWalletCard vendorId={vendorId} vendorName={vendor.name} /> : null}
           {description || website || googleBusinessHref ? (
             <section className="vp-card">
               <h2>About the shop</h2>
