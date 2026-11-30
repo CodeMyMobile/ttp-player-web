@@ -1142,3 +1142,56 @@
   font-weight: 600;
   white-space: nowrap;
 }
+
+/* The signed-in player's points and store credit at this shop (VendorWalletCard). */
+.vp-wallet h2 {
+  margin: 0;
+}
+
+.vp-wallet-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 28px;
+}
+
+.vp-wallet-stat {
+  display: grid;
+  gap: 2px;
+}
+
+.vp-wallet-stat b {
+  font-size: 22px;
+}
+
+.vp-wallet-stat span {
+  color: #667085;
+  font-size: 13px;
+}
+
+.vp-wallet .vp-muted {
+  margin: 0;
+}
+
+.vp-wallet-history {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-wallet-history li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 8px 0;
+  border-top: 1px solid #eaecf0;
+  font-size: 13px;
+}
+
+.vp-wallet-history li span {
+  color: #667085;
+}
+
+.vp-wallet-history li b {
+  white-space: nowrap;
+}

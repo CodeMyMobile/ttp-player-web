@@ -4,6 +4,7 @@ import MainLayout from "../components/MainLayout";
 import ProfileManager from "../components/ProfileManager";
 import AccountSignInSection from "../components/AccountSignInSection";
 import PurchaseHistorySection from "../components/PurchaseHistorySection";
+import ShopWalletsSection from "../components/ShopWalletsSection";
 import BookedLessonsSection from "../components/BookedLessonsSection";
 import PublicLinkSetting from "../components/profileShare/PublicLinkSetting";
 import CircleTab from "../components/circle/CircleTab";
@@ -70,6 +71,7 @@ const AccountProfilePage = () => {
               </div>
             ) : (
               <div id="panel-history" role="tabpanel" aria-labelledby="tab-history" className="settings-panel">
+                <ShopWalletsSection />
                 <PurchaseHistorySection />
                 <BookedLessonsSection />
               </div>
