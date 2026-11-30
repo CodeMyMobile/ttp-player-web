@@ -21,13 +21,18 @@ import {
   payLinkItemDetail,
   payLinkCostLines,
   payLinkItemTitle,
+  payLinkWalletErrorMessage,
+  payLinkWalletOptions,
+  planPayLinkWallet,
   removeRestringingPayLinkDiscountCode,
   setRestringingPayLinkAddOnQuantity,
+  setRestringingPayLinkWallet,
   shouldShowAccountPrompt,
   type RestringingPayLinkAddOnOffer,
   type RestringingPayLinkCheckout,
   type RestringingPayLinkItem,
   type RestringingPayLinkSummary,
+  type PayLinkWalletPlan,
 } from "../api/restringingPayLinks";
 import {
   getPlayerStripePaymentMethods,
@@ -348,6 +353,11 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
   const [discountError, setDiscountError] = useState<string | null>(null);
   const [addOnBusy, setAddOnBusy] = useState(false);
   const [addOnError, setAddOnError] = useState<string | null>(null);
+  const [walletBusy, setWalletBusy] = useState(false);
+  const [walletError, setWalletError] = useState<string | null>(null);
+  // Points and credit that would pay the whole order: held here until the player
+  // confirms, because applying them pays the order.
+  const [walletToConfirm, setWalletToConfirm] = useState<PayLinkWalletPlan | null>(null);
   const paymentConfirmed = paid || isRestringingPayLinkPaid(summary);
   const accountLinked = summary?.account_link.status === "linked";
   const hasAuthToken = Boolean(authToken);
@@ -453,6 +463,36 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
       setAddOnBusy(false);
     }
   }, [addOnBusy, authToken, demoMode, summary, token]);
+
+  // Points and credit toward the order. Like a discount, the API reprices the
+  // order and its pending payment. Enough to pay it all waits for a confirm.
+  const putWallet = useCallback(async (plan: Pick<PayLinkWalletPlan, "points" | "creditCents">) => {
+    if (!token || demoMode) return;
+    setWalletBusy(true);
+    setWalletError(null);
+    try {
+      setSummary(await setRestringingPayLinkWallet(token, { points: plan.points, credit_cents: plan.creditCents }, authToken));
+      setWalletToConfirm(null);
+    } catch (err) {
+      setWalletError(payLinkWalletErrorMessage(err));
+    } finally {
+      setWalletBusy(false);
+    }
+  }, [authToken, demoMode, token]);
+
+  const changeWallet = useCallback((choice: { points: number; useCredit: boolean }) => {
+    const options = summary ? payLinkWalletOptions(summary.order) : null;
+    if (!options || walletBusy) return;
+    const plan = planPayLinkWallet(options, choice);
+    if (plan.coversAll) {
+      setWalletError(null);
+      setWalletToConfirm(plan);
+      return;
+    }
+    setWalletToConfirm(null);
+    if (plan.points === options.pointsOn && plan.creditCents === options.creditOn) return;
+    void putWallet(plan);
+  }, [putWallet, summary, walletBusy]);
 
   useEffect(() => {
     void loadCheckout();
@@ -564,6 +604,78 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
             <span>{formatPaymentMethodLabel(method)}</span>
           </label>
         ))}
+      </div>
+    );
+  };
+
+  const walletOptions = summary ? payLinkWalletOptions(summary.order) : null;
+  const shownPoints = walletToConfirm ? walletToConfirm.points : Number(summary?.order.wallet_points_used || 0);
+  const shownPointsCents = walletToConfirm ? walletToConfirm.pointsCents : Number(summary?.order.wallet_points_cents || 0);
+  const shownCreditCents = walletToConfirm ? walletToConfirm.creditCents : Number(summary?.order.wallet_credit_cents || 0);
+
+  const renderWallet = () => {
+    if (!summary || !walletOptions || demoMode) return null;
+    const wallet = summary.order.wallet;
+    const canUsePoints = walletOptions.maxPoints > 0 || shownPoints > 0;
+    const canUseCredit = walletOptions.availableCredit > 0;
+    if (!canUsePoints && !canUseCredit) {
+      // Loyalty is on but not enough points yet: say how close they are.
+      return wallet?.loyalty_enabled && wallet.points > 0 ? (
+        <p className="pay-link-points__hint">
+          You have {wallet.points} points at {summary.vendor.name}: {wallet.points_to_next_reward} more to your next {formatPayLinkMoney(walletOptions.blockCents)} off.
+        </p>
+      ) : null;
+    }
+    const usingCredit = shownCreditCents > 0;
+    const blockValue = (points: number) => (points / walletOptions.blockPoints) * walletOptions.blockCents;
+    return (
+      <div className="pay-link-points">
+        <span className="pay-link-add-on__eyebrow">Your points & credit at {summary.vendor.name}</span>
+        {canUsePoints ? (
+          <div className="pay-link-points__row">
+            <div>
+              <strong>{shownPoints ? `Use ${shownPoints} points (-${formatPayLinkMoney(blockValue(shownPoints))})` : "Use your points"}</strong>
+              <span className="pay-link-muted">
+                {walletOptions.availablePoints} points to use · {walletOptions.blockPoints} = {formatPayLinkMoney(walletOptions.blockCents)} off
+              </span>
+            </div>
+            <div className="pay-link-add-on__stepper" role="group" aria-label="Points to use">
+              <button
+                type="button"
+                aria-label={`Use ${walletOptions.blockPoints} fewer points`}
+                disabled={walletBusy || shownPoints === 0}
+                onClick={() => changeWallet({ points: shownPoints - walletOptions.blockPoints, useCredit: usingCredit })}
+              >
+                −
+              </button>
+              <output aria-live="polite">{shownPoints}</output>
+              <button
+                type="button"
+                aria-label={`Use ${walletOptions.blockPoints} more points`}
+                disabled={walletBusy || shownPoints >= walletOptions.maxPoints}
+                onClick={() => changeWallet({ points: shownPoints + walletOptions.blockPoints, useCredit: usingCredit })}
+              >
+                +
+              </button>
+            </div>
+          </div>
+        ) : null}
+        {canUseCredit ? (
+          <label className="pay-link-points__row pay-link-points__credit">
+            <div>
+              <strong>Use store credit</strong>
+              <span className="pay-link-muted">{formatPayLinkMoney(walletOptions.availableCredit)} available</span>
+            </div>
+            <input
+              type="checkbox"
+              role="switch"
+              checked={usingCredit}
+              disabled={walletBusy}
+              onChange={(event) => changeWallet({ points: shownPoints, useCredit: event.target.checked })}
+            />
+          </label>
+        ) : null}
+        {walletError ? <p className="pay-link-discount__error" role="alert">{walletError}</p> : null}
       </div>
     );
   };
@@ -757,9 +869,22 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
             <strong>{formatPayLinkMoney(summary.order.tax_cents)}</strong>
           </div>
         ) : null}
+        {!paymentConfirmed ? renderWallet() : null}
+        {shownPointsCents > 0 ? (
+          <div className="pay-link-total">
+            <span>Points ({shownPoints})</span>
+            <strong>-{formatPayLinkMoney(shownPointsCents)}</strong>
+          </div>
+        ) : null}
+        {shownCreditCents > 0 ? (
+          <div className="pay-link-total">
+            <span>Store credit</span>
+            <strong>-{formatPayLinkMoney(shownCreditCents)}</strong>
+          </div>
+        ) : null}
         <div className="pay-link-total">
           <span>Total</span>
-          <strong>{formatPayLinkMoney(summary.order.total_cents)}</strong>
+          <strong>{formatPayLinkMoney(walletToConfirm ? 0 : summary.order.total_cents)}</strong>
         </div>
       </section>
     );
@@ -767,6 +892,34 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
 
   const renderPayment = () => {
     if (!summary || paymentConfirmed) return null;
+    if (walletToConfirm) {
+      return (
+        <section className="pay-link-card pay-link-panel">
+          <h2>Payment</h2>
+          <p className="pay-link-muted">Your points and store credit cover this order. Nothing will be charged to a card.</p>
+          <button
+            type="button"
+            className="pay-link-btn pay-link-btn--primary pay-link-btn--block"
+            disabled={walletBusy}
+            onClick={() => void putWallet(walletToConfirm)}
+          >
+            {walletBusy ? "Paying..." : "Pay with points & credit"}
+          </button>
+          <button
+            type="button"
+            className="pay-link-btn pay-link-btn--white pay-link-btn--sm pay-link-points__back"
+            disabled={walletBusy}
+            onClick={() => {
+              setWalletToConfirm(null);
+              setWalletError(null);
+            }}
+          >
+            Pay by card instead
+          </button>
+          {walletError ? <p className="pay-link-discount__error" role="alert">{walletError}</p> : null}
+        </section>
+      );
+    }
     if (!demoMode && !stripePublishableKey) {
       return (
         <section className="pay-link-card pay-link-panel pay-link-alert" role="alert">
@@ -842,7 +995,9 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
                 <p>
                   Order #{summary.order.id} · {summary.order.total_cents > 0
                     ? `${formatPayLinkMoney(summary.order.total_cents)} · receipt sent by email.`
-                    : "No payment needed."}
+                    : Number(summary.order.wallet_points_cents || 0) + Number(summary.order.wallet_credit_cents || 0) > 0
+                      ? "Paid with your points and store credit."
+                      : "No payment needed."}
                 </p>
                 {accountLinked ? <span className="pay-link-pill pay-link-pill--green">Saved to your profile</span> : null}
               </section>

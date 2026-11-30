@@ -3,6 +3,9 @@ import test from "node:test";
 
 import {
   payLinkCostLines,
+  payLinkWalletOptions,
+  planPayLinkWallet,
+  payLinkWalletErrorMessage,
   addOnQuantity,
   payLinkAddOnErrorMessage,
   applyRestringingPayLinkDiscountCode,
@@ -234,4 +237,83 @@ test("payLinkCostLines splits the restrings into stringing and string, then list
   );
   // An older API without the split: no lines rather than a guess.
   assert.deepEqual(payLinkCostLines([{ id: 1, item_type: "restring", unit_price_cents: 4999, item_qty: 1 }]), []);
+});
+
+const walletOrder = (overrides = {}) => ({
+  id: 42,
+  customer_first_name: "Sam",
+  masked_phone: null,
+  payment_status: "unpaid",
+  fulfillment_status: "pending",
+  subtotal_cents: 4800,
+  tax_cents: 456,
+  total_cents: 5256,
+  wallet_points_used: 0,
+  wallet_points_cents: 0,
+  wallet_credit_cents: 0,
+  items: [],
+  wallet: {
+    loyalty_enabled: true,
+    points: 253,
+    redeemable_points: 200,
+    redeem_block_points: 100,
+    redeem_block_cents: 500,
+    points_to_next_reward: 47,
+    credit_cents: 8400,
+  },
+  ...overrides,
+});
+
+test("pay link wallet: what the player can use, counting what's already on the order", () => {
+  assert.equal(payLinkWalletOptions(walletOrder({ wallet: null })), null);
+  assert.deepEqual(payLinkWalletOptions(walletOrder()), {
+    fullTotalCents: 5256,
+    pointsOn: 0,
+    creditOn: 0,
+    availablePoints: 200,
+    availableCredit: 8400,
+    blockPoints: 100,
+    blockCents: 500,
+    maxPoints: 200,
+  });
+  // 100 points and $10 of credit already on it: $37.56 left to pay.
+  const applied = payLinkWalletOptions(walletOrder({
+    total_cents: 3756,
+    wallet_points_used: 100,
+    wallet_points_cents: 500,
+    wallet_credit_cents: 1000,
+    wallet: { ...walletOrder().wallet, redeemable_points: 100, credit_cents: 7400 },
+  }));
+  assert.equal(applied?.fullTotalCents, 5256);
+  assert.equal(applied?.availablePoints, 200);
+  assert.equal(applied?.availableCredit, 8400);
+  // A $12 order fits two $5 blocks at most.
+  assert.equal(payLinkWalletOptions(walletOrder({ total_cents: 1200, wallet: { ...walletOrder().wallet, redeemable_points: 500 } }))?.maxPoints, 200);
+});
+
+test("pay link wallet: credit takes what's left after points; covering it all needs a confirm", () => {
+  const options = payLinkWalletOptions(walletOrder());
+  assert.ok(options);
+  assert.deepEqual(planPayLinkWallet(options, { points: 100, useCredit: false }), {
+    points: 100, pointsCents: 500, creditCents: 0, coversAll: false,
+  });
+  assert.deepEqual(planPayLinkWallet(options, { points: 100, useCredit: true }), {
+    points: 100, pointsCents: 500, creditCents: 4756, coversAll: true,
+  });
+  // Never more points than fit.
+  assert.equal(planPayLinkWallet(options, { points: 900, useCredit: false }).points, 200);
+
+  const littleCredit = payLinkWalletOptions(walletOrder({ wallet: { ...walletOrder().wallet, credit_cents: 1000 } }));
+  assert.ok(littleCredit);
+  assert.deepEqual(planPayLinkWallet(littleCredit, { points: 0, useCredit: true }), {
+    points: 0, pointsCents: 0, creditCents: 1000, coversAll: false,
+  });
+});
+
+test("pay link wallet: API refusals become sentences", () => {
+  assert.equal(
+    payLinkWalletErrorMessage({ data: { detail: "payment_in_progress" } }),
+    "A payment is already going through. Try again in a minute.",
+  );
+  assert.equal(payLinkWalletErrorMessage(new Error("x")), "Your points and credit could not be updated. Try again.");
 });
