@@ -815,3 +815,11 @@
 .pay-link-points__back {
   margin-top: 8px;
 }
+
+.pay-link-points__earn {
+  margin: 10px 0 0;
+  color: var(--pay-violet-deep);
+  font-size: 13px;
+  font-weight: 700;
+  text-align: right;
+}

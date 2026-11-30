@@ -62,6 +62,7 @@ import {
   withRacketDetails,
   withRacketSetup,
 } from "./racketSetups.js";
+import { checkoutWalletOptions, planCheckoutWallet } from "./checkoutWallet.js";
 import {
   cancelOrder,
   captureVendorLead,
@@ -391,6 +392,13 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   const [codeError, setCodeError] = useState("");
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
+  // Points and store credit toward the order: points chosen in whole rewards, credit on
+  // or off. The quote checks them; they're spent when the order is placed.
+  const [walletChoice, setWalletChoice] = useState({ points: 0, useCredit: false });
+  const [walletError, setWalletError] = useState("");
+  // For the confirmation screen: the points the order will earn, and whether points and
+  // credit paid for all of it.
+  const [confirmedExtras, setConfirmedExtras] = useState(null);
 
   const tier = useMemo(() => tiers.find((item) => Number(item.id) === Number(tierId)) || null, [tierId, tiers]);
   const selectedString = useMemo(
@@ -422,8 +430,14 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   // The API's price once quoted (add-ons, discount and tax included); before that, the
   // restring alone, worked out here the way the API does.
   const pricing = quote?.pricing || null;
-  const totalCents = pricing ? Number(pricing.total_cents || 0) : subtotalCents + taxCents;
+  // The order's total after any code and tax, before points and credit.
+  const fullTotalCents = pricing ? Number(pricing.total_cents || 0) : subtotalCents + taxCents;
+  const walletOptions = checkoutWalletOptions(quote?.wallet, fullTotalCents);
+  const walletPlan = planCheckoutWallet(walletOptions, fullTotalCents, walletChoice);
+  // What's left to pay: the quote's figure once it has priced the points and credit.
+  const totalCents = pricing ? Number(pricing.amount_due_cents ?? pricing.total_cents ?? 0) : fullTotalCents;
   const totalLabel = formatMoneyCents(totalCents);
+  const walletUsedCents = pricing ? Number(pricing.wallet_points_cents || 0) + Number(pricing.wallet_credit_cents || 0) : 0;
 
   const go = useCallback((next) => {
     setHistory((items) => [...items, screen]);
@@ -1163,7 +1177,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
     setQuoting(true);
     setCodeError("");
     try {
-      const result = await quoteCheckout({ vendorId: selectedVendor.id, items: orderItems(), discountCode: code });
+      const result = await quoteCheckout({ vendorId: selectedVendor.id, items: orderItems(), discountCode: code, points: walletPlan.points, creditCents: walletPlan.creditCents });
       setQuote(result);
       setDiscountCode(code);
     } catch (err) {
@@ -1204,13 +1218,26 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
     if (!checkoutItemsKey || !isAuthenticated || !selectedVendor || checkoutResult) return undefined;
     let cancelled = false;
     setQuoting(true);
-    quoteCheckout({ vendorId: selectedVendor.id, items: JSON.parse(checkoutItemsKey), discountCode: discountCode || null })
+    quoteCheckout({
+      vendorId: selectedVendor.id,
+      items: JSON.parse(checkoutItemsKey),
+      discountCode: discountCode || null,
+      points: walletPlan.points,
+      creditCents: walletPlan.creditCents,
+    })
       .then((result) => {
         if (!cancelled) setQuote(result);
       })
       .catch((err) => {
         if (cancelled) return;
         const detail = err?.data?.detail;
+        // Points or credit the API won't take (spent elsewhere, or more than the order):
+        // take them off and say why; the next quote prices the order without them.
+        if (["insufficient_points", "insufficient_credit", "wallet_more_than_total", "invalid_points_to_use", "loyalty_not_enabled"].includes(detail)) {
+          setWalletChoice({ points: 0, useCredit: false });
+          setWalletError(checkoutErrorMessage(err));
+          return;
+        }
         if (detail === "add_on_offer_not_found") setAddOnQty({});
         if (detail === "discount_code_invalid" || detail === "discount_code_attempts_exceeded") {
           setDiscountCode("");
@@ -1226,7 +1253,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
     return () => {
       cancelled = true;
     };
-  }, [checkoutItemsKey, checkoutResult, discountCode, isAuthenticated, selectedVendor]);
+  }, [checkoutItemsKey, checkoutResult, discountCode, isAuthenticated, selectedVendor, walletPlan.points, walletPlan.creditCents]);
 
   const startCheckout = async (paymentMethodId = null) => {
     if (!isAuthenticated) {
@@ -1247,9 +1274,13 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
         paymentMethodId,
         discountCode: discountCode || null,
         quizAnswers: checkoutHandoff ? null : orderQuizAnswers,
+        // What the latest quote priced; the API checks them again as it places the order.
+        points: Number(pricing?.wallet_points_used || 0),
+        creditCents: Number(pricing?.wallet_credit_cents || 0),
       });
       setCheckoutResult(result);
       setConfirmedOrder(result.order);
+      setConfirmedExtras({ pointsToEarn: Number(pricing?.points_to_earn || 0), paidByWallet: Boolean(result.comp) && walletUsedCents > 0 });
       // A code made it free: it's already paid, and there's no card step.
       if (result.comp) {
         void refreshOrders();
@@ -2083,6 +2114,12 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
                   {(pricing ? pricing.tax_cents : taxCents) > 0 ? (
                     <span><span>Sales tax</span><span>{formatMoneyCents(pricing ? pricing.tax_cents : taxCents)}</span></span>
                   ) : null}
+                  {pricing?.wallet_points_cents > 0 ? (
+                    <span className="rsg-discount-line"><span>Points ({pricing.wallet_points_used})</span><span>−{formatMoneyCents(pricing.wallet_points_cents)}</span></span>
+                  ) : null}
+                  {pricing?.wallet_credit_cents > 0 ? (
+                    <span className="rsg-discount-line"><span>Store credit</span><span>−{formatMoneyCents(pricing.wallet_credit_cents)}</span></span>
+                  ) : null}
                 </div>
                 <strong className="rsg-total"><span>Total</span><span>{totalLabel}</span></strong>
               </div>
@@ -2153,6 +2190,46 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
                 )}
               </section>
             ) : null}
+            {isAuthenticated && !checkoutResult && walletOptions && (walletOptions.maxPoints > 0 || walletOptions.availableCredit > 0 || walletPlan.points > 0) ? (
+              <section className="rsg-card rsg-wallet">
+                <h2>Your points & credit at {selectedVendor?.name}</h2>
+                {walletOptions.maxPoints > 0 || walletPlan.points > 0 ? (
+                  <div className="rsg-wallet__row">
+                    <span className="rsg-addon__text">
+                      <b>{walletPlan.points ? `Use ${walletPlan.points} points (−${formatMoneyCents(walletPlan.pointsCents)})` : "Use your points"}</b>
+                      <small>{walletOptions.points} points · {walletOptions.blockPoints} = {formatMoneyCents(walletOptions.blockCents)} off</small>
+                    </span>
+                    <span className="rsg-stepper">
+                      <button type="button" aria-label={`Use ${walletOptions.blockPoints} fewer points`} disabled={busy || quoting || walletPlan.points === 0}
+                        onClick={() => { setWalletError(""); setWalletChoice((current) => ({ ...current, points: walletPlan.points - walletOptions.blockPoints })); }}><Minus size={16} /></button>
+                      <b aria-live="polite">{walletPlan.points}</b>
+                      <button type="button" aria-label={`Use ${walletOptions.blockPoints} more points`} disabled={busy || quoting || walletPlan.points >= walletOptions.maxPoints}
+                        onClick={() => { setWalletError(""); setWalletChoice((current) => ({ ...current, points: walletPlan.points + walletOptions.blockPoints })); }}><Plus size={16} /></button>
+                    </span>
+                  </div>
+                ) : null}
+                {walletOptions.availableCredit > 0 ? (
+                  <label className="rsg-wallet__row rsg-wallet__credit">
+                    <span className="rsg-addon__text">
+                      <b>Use store credit</b>
+                      <small>{formatMoneyCents(walletOptions.availableCredit)} available</small>
+                    </span>
+                    <input
+                      type="checkbox"
+                      role="switch"
+                      checked={walletChoice.useCredit}
+                      disabled={busy || quoting}
+                      onChange={(event) => { setWalletError(""); setWalletChoice((current) => ({ ...current, useCredit: event.target.checked })); }}
+                    />
+                  </label>
+                ) : null}
+                {walletError ? <p className="rsg-code__error" role="alert">{walletError}</p> : null}
+              </section>
+            ) : isAuthenticated && !checkoutResult && walletOptions?.loyaltyEnabled && walletOptions.points > 0 ? (
+              <p className="rsg-wallet__hint">
+                You have {walletOptions.points} points at {selectedVendor?.name}: {walletOptions.pointsToNextReward} more to your next {formatMoneyCents(walletOptions.blockCents)} off.
+              </p>
+            ) : null}
             {!isAuthenticated ? (
               <section className="rsg-card">
                 <h2>Create an account to track your order</h2>
@@ -2162,9 +2239,9 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
             ) : (
               <section className="rsg-card">
                 {!checkoutResult && pricing && totalCents === 0 ? (
-                  // A code made it free: nothing to pay, so no card step.
+                  // A code, or points and credit, cover it: nothing to pay, so no card step.
                   <button type="button" className="rsg-primary" disabled={busy || quoting} onClick={() => void startCheckout()}>
-                    {busy ? "Placing order..." : "Place order · Free"}
+                    {busy ? "Placing order..." : walletUsedCents > 0 ? "Pay with points & credit" : "Place order · Free"}
                   </button>
                 ) : !checkoutResult ? (
                   <>
@@ -2237,7 +2314,10 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
             <section className="rsg-card rsg-done">
               <CheckCircle2 size={42} />
               <h1>Order confirmed</h1>
-              <p>#{confirmedOrder?.id} · {totalLabel} · {selectedVendor?.name}</p>
+              <p>#{confirmedOrder?.id} · {confirmedExtras?.paidByWallet ? "Paid with your points & credit" : totalLabel} · {selectedVendor?.name}</p>
+              {confirmedExtras?.pointsToEarn > 0 ? (
+                <p>You'll earn {confirmedExtras.pointsToEarn} point{confirmedExtras.pointsToEarn === 1 ? "" : "s"} when you collect it.</p>
+              ) : null}
               <span className="rsg-pill">Saved to your profile</span>
             </section>
             <section className="rsg-card">
@@ -2297,6 +2377,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
       {showTabBar ? <MobileHomeBottomNav /> : null}
       <style>{`
         .restring-page{background:#f4f5f7;min-height:100vh}
+        .rsg-wallet__row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:10px}.rsg-wallet__credit{cursor:pointer}.rsg-wallet__credit input{width:22px;height:22px;margin:0;accent-color:#8b5cf6;flex-shrink:0}.rsg-wallet__hint{margin:0 4px 12px;color:#667085;font-size:13px}
         .rsg-shell{max-width:760px;margin:0 auto;padding:18px 16px 96px;color:var(--coach-color-heading);font-family:inherit}.rsg-shell--wide{max-width:1080px;width:100%;box-sizing:border-box}
         .rsg-mobile-only{display:none}
         @keyframes rsg-spin{to{transform:rotate(360deg)}}.rsg-spin{animation:rsg-spin .9s linear infinite}

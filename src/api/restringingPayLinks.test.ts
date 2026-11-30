@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   payLinkCostLines,
+  payLinkPointsToEarnLine,
   payLinkWalletOptions,
   planPayLinkWallet,
   payLinkWalletErrorMessage,
@@ -316,4 +317,11 @@ test("pay link wallet: API refusals become sentences", () => {
     "A payment is already going through. Try again in a minute.",
   );
   assert.equal(payLinkWalletErrorMessage(new Error("x")), "Your points and credit could not be updated. Try again.");
+});
+
+test("pay link: the points the order will earn", () => {
+  assert.equal(payLinkPointsToEarnLine({ points_to_earn: 48 }), "You'll earn 48 points when you collect it.");
+  assert.equal(payLinkPointsToEarnLine({ points_to_earn: 1 }), "You'll earn 1 point when you collect it.");
+  assert.equal(payLinkPointsToEarnLine({ points_to_earn: 0 }), null);
+  assert.equal(payLinkPointsToEarnLine({}), null);
 });

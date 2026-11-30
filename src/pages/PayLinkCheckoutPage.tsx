@@ -21,6 +21,7 @@ import {
   payLinkItemDetail,
   payLinkCostLines,
   payLinkItemTitle,
+  payLinkPointsToEarnLine,
   payLinkWalletErrorMessage,
   payLinkWalletOptions,
   planPayLinkWallet,
@@ -886,6 +887,9 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
           <span>Total</span>
           <strong>{formatPayLinkMoney(walletToConfirm ? 0 : summary.order.total_cents)}</strong>
         </div>
+        {!paymentConfirmed && payLinkPointsToEarnLine(summary.order) ? (
+          <p className="pay-link-points__earn">{payLinkPointsToEarnLine(summary.order)}</p>
+        ) : null}
       </section>
     );
   };
@@ -999,6 +1003,7 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
                       ? "Paid with your points and store credit."
                       : "No payment needed."}
                 </p>
+                {payLinkPointsToEarnLine(summary.order) ? <p>{payLinkPointsToEarnLine(summary.order)}</p> : null}
                 {accountLinked ? <span className="pay-link-pill pay-link-pill--green">Saved to your profile</span> : null}
               </section>
               <section className="pay-link-card pay-link-panel">
