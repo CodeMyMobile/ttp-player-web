@@ -8,11 +8,15 @@ name: smoke
 #   after a deploy      against production — catches the class a PR check cannot,
 #                       where config or environment differs from the preview, and
 #                       fails loudly instead of waiting for someone to look
+#
+# Production is Netlify. This used to start when the GitHub Pages "Build and Deploy"
+# workflow finished, which was only ever a delay: Pages wasn't production. That
+# workflow is gone, so a push to main starts this, and it waits for Netlify to
+# publish first (Netlify posts no status on main commits to wait on).
 on:
   pull_request:
-  workflow_run:
-    workflows: ["Build and Deploy"]
-    types: [completed]
+  push:
+    branches: [main]
   workflow_dispatch:
 
 jobs:
@@ -51,6 +55,12 @@ jobs:
           else
             echo "url=https://app.thetennisplan.com" >> "$GITHUB_OUTPUT"
           fi
+
+      # Production already answers 200 with the previous build, so after a push give
+      # Netlify time to build and publish this one (its builds take 2-3 minutes).
+      - name: Give Netlify time to publish
+        if: github.event_name == 'push'
+        run: sleep 300
 
       # A preview is not ready the instant the check starts.
       - name: Wait for the target to answer
