@@ -43,6 +43,11 @@
 # banner and /points. Only The Tennis Garage's wallet is shown. To roll back: delete the
 # line and redeploy; home is as before and /points goes home.
 #
+# VITE_SHOP_BOOKING_V2=true turns on the restring booking redesign: the shop page with
+# "Book a restring" in its header and a slim points line (no inline booking form), and the
+# four-step booking screen at /<shop>/restring. To roll back: delete the line and redeploy;
+# the shop page goes back to its inline form and /<shop>/restring sends people there.
+#
 # To roll back: delete the VITE_HOME_V2 line and redeploy. Flag off is
 # structurally identical to the old home — DashboardPage was never modified for
 # the redesign — so there is nothing to undo beyond the flag itself.
@@ -59,6 +64,7 @@
   VITE_MY_WEEK = "true"
   VITE_RESTRING_V2 = "true"
   VITE_HOME_POINTS = "true"
+  VITE_SHOP_BOOKING_V2 = "true"
 
 
 # Netlify Image CDN. Avatars are uploaded to S3 unresized (measured up to 2048x1536,
