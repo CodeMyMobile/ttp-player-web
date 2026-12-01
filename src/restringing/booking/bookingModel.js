@@ -3,7 +3,7 @@
 // sticky bar's summary, the saved draft and the checkout item. Pure, so it's tested; the
 // screen is RestringBookingPage.jsx.
 import { catalogGaugesForString, restringUnitPrice } from "../playerFlow.js";
-import { STRING_CHOICE, buildVendorPageCheckoutItem, tensionConfigForCategory } from "../vendorPage.js";
+import { STRING_CHOICE, STRINGER_TENSION_NOTE, buildVendorPageCheckoutItem, tensionConfigForCategory } from "../vendorPage.js";
 
 export const BOOKING_STEPS = [
   { key: "racket", title: "Racket" },
@@ -64,6 +64,13 @@ export const bookingPriceCents = (state, { tiers, catalog }) => {
 
 const shortStringName = (string) => clean(string?.name) || clean(string?.brand);
 
+/** "52 lbs", or "52/50 lbs" when the crosses differ. */
+export const tensionLabel = (state) => {
+  const mains = Number(state?.tensionLbs);
+  const crosses = Number(state?.tensionCrossesLbs);
+  return Number.isFinite(crosses) && crosses > 0 && crosses !== mains ? `${mains}/${crosses} lbs` : `${mains} lbs`;
+};
+
 /**
  * The sticky bar's summary of the choices so far: "Hyper-G 17 · 52 lbs", "Own string ·
  * stringer's tension", or the racket before a string is chosen.
@@ -74,7 +81,7 @@ export const bookingSummary = (state, { catalog }) => {
   if (state?.ownString) parts.push("Own string");
   else if (string) parts.push([shortStringName(string), clean(state.gauge)].filter(Boolean).join(" "));
   if (parts.length && state?.tensionMode === "stringer") parts.push("stringer's tension");
-  else if (parts.length && Number(state?.tensionLbs) > 0) parts.push(`${Number(state.tensionLbs)} lbs`);
+  else if (parts.length && Number(state?.tensionLbs) > 0) parts.push(tensionLabel(state));
   if (!parts.length && clean(state?.racketName)) parts.push(clean(state.racketName));
   return parts.join(" · ");
 };
@@ -115,7 +122,83 @@ export const bookingCheckoutItem = (state, { tiers, catalog }) => {
     stringerChoosesTension: state.tensionMode === "stringer",
     racketMakeModel: state.racketName,
   });
-  return state.racketId ? { ...item, player_racket_id: Number(state.racketId) } : item;
+  const crosses = Number(state.tensionCrossesLbs);
+  const withCrosses = state.tensionMode !== "stringer" && Number.isFinite(crosses) && crosses > 0
+    ? { ...item, tension_lbs_crosses: crosses }
+    : item;
+  return state.racketId ? { ...withCrosses, player_racket_id: Number(state.racketId) } : withCrosses;
+};
+
+// ----- "Same as last time" ------------------------------------------------------------
+
+/** The same rule as the API's saved rackets: lower case, letters and digits, single spaces. */
+export const normalizeRacketName = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+const lbs = (value) => {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? Math.round(number * 2) / 2 : null;
+};
+
+/**
+ * What this racket was last strung with at this shop, to offer as "Same as last time": the
+ * newest uncancelled restring of it (by saved racket, or by name for older orders), as
+ * booking-screen choices. Null when there isn't one, or when it can't be booked again as it
+ * was: the string is gone or that gauge isn't stocked, or it was a hybrid (not offered yet).
+ */
+export const lastSetupForRacket = (orders, { vendorId, racketId = null, racketName = "", tiers, catalog }) => {
+  const key = normalizeRacketName(racketName);
+  if (!racketId && !key) return null;
+  const candidates = [];
+  (Array.isArray(orders) ? orders : []).forEach((order) => {
+    if (!order || Number(order.vendor_id) !== Number(vendorId) || order.cancelled_at) return;
+    (Array.isArray(order.items) ? order.items : []).forEach((item) => {
+      if ((item?.item_type || "restring") !== "restring") return;
+      const sameRacket = racketId && item.player_racket_id
+        ? Number(item.player_racket_id) === Number(racketId)
+        : key && normalizeRacketName(item.racket_make_model) === key;
+      if (sameRacket) candidates.push({ item, at: new Date(order.created_at || 0).getTime(), orderId: Number(order.id) || 0 });
+    });
+  });
+  if (!candidates.length) return null;
+  candidates.sort((a, b) => b.at - a.at || b.orderId - a.orderId || Number(b.item.id) - Number(a.item.id));
+  const { item, at } = candidates[0];
+  if (item.crosses_string_id) return null;
+
+  const stringerTension = item.notes === STRINGER_TENSION_NOTE || (lbs(item.tension_lbs_mains) === null && !item.advice_requested);
+  const mains = lbs(item.tension_lbs_mains);
+  const crosses = lbs(item.tension_lbs_crosses);
+  const tension = stringerTension || mains === null
+    ? { tensionMode: "stringer", tensionLbs: null, tensionCrossesLbs: null }
+    : { tensionMode: "lbs", tensionLbs: mains, tensionCrossesLbs: crosses !== null && crosses !== mains ? crosses : null };
+
+  let choice;
+  if (clean(item.own_string_text) && !item.string_id) {
+    if (!ownStringTier(tiers)) return null;
+    choice = { ownString: true, ownStringText: clean(item.own_string_text), stringId: null, gauge: null };
+  } else {
+    const string = (Array.isArray(catalog) ? catalog : []).find((row) => Number(row.id) === Number(item.string_id));
+    const gauge = clean(item.gauge);
+    if (!string || string.in_stock === false || !tierForString(tiers, string) || !gaugesOf(string).includes(gauge)) return null;
+    choice = { ownString: false, ownStringText: "", stringId: string.id, gauge };
+  }
+  return { ...choice, ...tension, strungAt: Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : null };
+};
+
+/** The booking's choices with last time's string and tension filled in (racket unchanged). */
+export const applyLastSetup = (state, setup) => {
+  if (!setup) return state;
+  const choices = { ...setup };
+  delete choices.strungAt;
+  return { ...state, ...choices };
+};
+
+/** "Solinco Hyper-G 17 · 52 lbs" for the card. */
+export const lastSetupLabel = (setup, catalog) => {
+  if (!setup) return "";
+  const string = setup.ownString ? null : chosenString(setup, catalog);
+  const what = setup.ownString ? `Your own: ${setup.ownStringText}` : `${string?.brand ?? ""} ${string?.name ?? ""} ${setup.gauge ?? ""}`.replace(/\s+/g, " ").trim();
+  const tension = setup.tensionMode === "stringer" ? "stringer's tension" : tensionLabel(setup);
+  return `${what} · ${tension}`;
 };
 
 /** "Thu, Dec 3": when it's ready if dropped off today, from the shop's turnaround. */
