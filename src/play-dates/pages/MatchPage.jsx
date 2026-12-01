@@ -5,6 +5,7 @@ import { AlertCircle, LogIn } from "lucide-react";
 import { useQuery, useQueryClient } from "../utils/react-query-shim";
 import MatchDetailsModal from "../components/MatchDetailsModal.jsx";
 import { getMatch } from "../services/matches";
+import { takeFlashToast } from "../utils/flashToast";
 import { ARCHIVE_FILTER_VALUE, isMatchArchivedError } from "../utils/archive";
 import { useAuth } from "../../context/AuthContext";
 import MainLayout from "../../components/MainLayout";
@@ -151,6 +152,14 @@ const MatchPage = () => {
     return () => clearTimeout(timer);
   }, [toast]);
 
+  // Back from "Invite players": say how many went out, and reload so they show as invited.
+  useEffect(() => {
+    const message = takeFlashToast(id);
+    if (!message) return;
+    showToast(message);
+    handleReloadMatch(id).catch(() => {});
+  }, [handleReloadMatch, id, showToast]);
+
   const handleRequireSignIn = useCallback(() => {
     navigate("/login", { state: { from: location } });
   }, [location, navigate]);
@@ -158,7 +167,8 @@ const MatchPage = () => {
   const handleManageInvites = useCallback(
     (matchId) => {
       if (!matchId) return;
-      navigate(`/matches/${matchId}/invite`);
+      // Marked, so the invite screen's close and send come back here with the browser's back.
+      navigate(`/matches/${matchId}/invite`, { state: { fromMatchPage: true } });
     },
     [navigate],
   );

@@ -322,7 +322,8 @@ const PlayDatesAppRoute = () => {
           />
         </PlayDatesQueryClientProvider>
       </main>
-      {!isCreatingMatch ? <MobileHomeBottomNav /> : null}
+      {/* No tab bar over match creation or "Invite players", which has its own send bar. */}
+      {!isCreatingMatch && playDatesScreen !== "invite" ? <MobileHomeBottomNav /> : null}
     </div>
   );
 };
