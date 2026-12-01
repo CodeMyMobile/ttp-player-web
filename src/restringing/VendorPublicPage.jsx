@@ -26,7 +26,7 @@ import {
   tensionConfigForCategory,
   vendorOpenStatus,
 } from "./vendorPage.js";
-import { findVendorBySlug, vendorSlug } from "./vendorProfileRoutes.js";
+import { findVendorBySlug, vendorBookingPath, vendorSlug } from "./vendorProfileRoutes.js";
 import VendorWalletCard from "./VendorWalletCard.jsx";
 import StringQuizSheet from "./StringQuizSheet.jsx";
 import VendorPointsLine from "./VendorPointsLine.jsx";
@@ -648,7 +648,7 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
   );
 
   if (shopBookingV2) {
-    const bookPath = `/${vendorSlug(vendor)}/restring`;
+    const bookPath = vendorBookingPath(vendor) || `/${slug}/restring`;
     return (
       <div className="dashboard-page vp-page vp-page--v2">
         {/* As on home: no truncated wordmark, and no "New match" on a shop page on phones.
