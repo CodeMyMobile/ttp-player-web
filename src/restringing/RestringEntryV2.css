@@ -618,3 +618,77 @@ a.rsx-again__btn {
   font-weight: 700;
   cursor: pointer;
 }
+
+/* New restring: one grouped list of two full-width rows; side by side from 768px. */
+.rsx-new h2 {
+  margin: 0 0 10px;
+  color: var(--coach-color-heading);
+  font-size: 18px;
+  font-weight: 700;
+}
+
+.rsx-new__list {
+  border: 1px solid var(--coach-color-border);
+  border-radius: 16px;
+  background: var(--coach-color-surface);
+  overflow: hidden;
+}
+
+.rsx-new__row {
+  display: flex;
+  width: 100%;
+  min-height: 64px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 0;
+  background: none;
+  color: var(--coach-color-heading);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rsx-new__row + .rsx-new__row {
+  border-top: 1px solid var(--coach-color-border);
+}
+
+.rsx-new__row:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: -2px;
+}
+
+.rsx-new__text {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.rsx-new__text b {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.rsx-new__text small {
+  color: var(--coach-color-subtle);
+  font-size: 14px;
+}
+
+.rsx-new__row > svg {
+  flex: none;
+  color: var(--coach-color-subtle);
+}
+
+@media (min-width: 768px) {
+  .rsx-new__list {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+
+  .rsx-new__row + .rsx-new__row {
+    border-top: 0;
+    border-left: 1px solid var(--coach-color-border);
+  }
+}

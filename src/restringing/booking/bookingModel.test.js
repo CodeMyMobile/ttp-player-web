@@ -470,10 +470,13 @@ test("a Reorder link opens Review with the racket's last setup; a search link op
   assert.equal(review.step, 3);
   assert.deepEqual([review.state.racketId, review.state.stringId, review.state.gauge, review.state.tensionLbs, review.state.tensionCrossesLbs], [7, 21, "17", 52, 50]);
   assert.equal(review.focusSearch, false);
+  assert.equal(review.openQuiz, false);
   // No restring of this racket here: the string step, racket chosen.
-  assert.deepEqual(startFromLink({ ...args, start: "review", racketId: "8" }), { state: { racketId: 8, racketName: "Wilson Blade 98" }, step: 1, focusSearch: true });
+  assert.deepEqual(startFromLink({ ...args, start: "review", racketId: "8" }), { state: { racketId: 8, racketName: "Wilson Blade 98" }, step: 1, focusSearch: true, openQuiz: false });
   // Search: with two rackets and none linked, the racket step first.
-  assert.deepEqual(startFromLink({ ...args, start: "string" }), { state: {}, step: 0, focusSearch: true });
+  assert.deepEqual(startFromLink({ ...args, start: "string" }), { state: {}, step: 0, focusSearch: true, openQuiz: false });
+  // Help me choose: the string step with the quiz open instead of the search focused.
+  assert.deepEqual(startFromLink({ ...args, rackets: [rackets[0]], start: "quiz" }), { state: { racketId: 7, racketName: "Babolat Pure Aero 98" }, step: 1, focusSearch: false, openQuiz: true });
   assert.equal(startFromLink({ ...args, rackets: [rackets[0]], start: "string" }).step, 1);
   assert.equal(startFromLink({ ...args, start: null }), null);
 });

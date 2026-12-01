@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { ChevronRight, ClipboardList, Lightbulb, MapPin, RotateCcw, Target } from "lucide-react";
+import { ChevronRight, ClipboardList, Lightbulb, MapPin, RotateCcw, Search } from "lucide-react";
 import { formatMoneyCents, isPresetCompositionTier } from "./playerFlow.js";
+import { bookableStrings } from "./booking/bookingModel.js";
+import { QUIZ_QUESTIONS } from "./quizV2.js";
 import {
   headerPointsLine,
   lastRestringOf,
@@ -35,7 +37,7 @@ const takesOwnString = (tiers) =>
  * The shops to list (see stringerListing for which, and why), each with how many strings it
  * has in stock. Loads again when the player changes their location, and on retry.
  */
-function useNearbyStringers() {
+function useNearbyStringers(tiers) {
   const [state, setState] = useState({ loading: true, error: false, mode: "all", radius: null, vendors: [], stringCounts: {} });
   const [attempt, setAttempt] = useState(0);
   const retry = useCallback(() => setAttempt((count) => count + 1), []);
@@ -56,7 +58,7 @@ function useNearbyStringers() {
         const counts = await Promise.all(
           vendors.map((vendor) =>
             listVendorStrings({ vendorId: vendor.id })
-              .then((data) => (Array.isArray(data?.catalog) ? data.catalog.length : null))
+              .then((data) => (Array.isArray(data?.catalog) ? bookableStrings(data.catalog, tiers).length : null))
               .catch(() => null),
           ),
         );
@@ -77,7 +79,8 @@ function useNearbyStringers() {
     return () => {
       cancelled = true;
     };
-  }, [attempt]);
+    // Tiers arrive with the page; counting needs them.
+  }, [attempt, tiers]);
   return { ...state, retry };
 }
 
@@ -191,7 +194,11 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
     setChosenRacket(racket);
     setPickerOpen(false);
   };
-  const nearby = useNearbyStringers();
+  const nearby = useNearbyStringers(tiers);
+  // Where "New restring" books: the shop they last used, else the first stringer listed.
+  const newShop = (entry && nearby.vendors.find((vendor) => Number(vendor.id) === Number(entry.order.vendor_id))) || nearby.vendors[0] || null;
+  const newPath = isShopBookingV2Enabled() ? vendorBookingPath(newShop) : null;
+  const inStock = newShop ? nearby.stringCounts[newShop.id] : null;
   const ownString = takesOwnString(tiers);
 
   return (
@@ -306,18 +313,49 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
         </div>
       ) : null}
 
-      <div className="rsx-choices">
-        <button type="button" className="rsx-choice" onClick={onKnow}>
-          <span className="rsx-icon"><Target size={22} aria-hidden="true" /></span>
-          <b>I know what I want</b>
-          <small>Pick your string from what’s in stock</small>
-        </button>
-        <button type="button" className="rsx-choice" onClick={onHelp}>
-          <span className="rsx-icon"><Lightbulb size={22} aria-hidden="true" /></span>
-          <b>Help me choose</b>
-          <small>4 quick questions</small>
-        </button>
-      </div>
+      <section className="rsx-new" aria-labelledby="rsx-new-title">
+        <h2 id="rsx-new-title">New restring</h2>
+        <div className="rsx-new__list">
+          {newPath ? (
+            <Link className="rsx-new__row" to={`${newPath}?start=string`}>
+              <span className="rsx-icon"><Search size={20} aria-hidden="true" /></span>
+              <span className="rsx-new__text">
+                <b>I know my string</b>
+                <small>{Number(inStock) > 0 ? `Search ${inStock} in stock` : "Search what’s in stock"}</small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          ) : (
+            <button type="button" className="rsx-new__row" onClick={onKnow}>
+              <span className="rsx-icon"><Search size={20} aria-hidden="true" /></span>
+              <span className="rsx-new__text">
+                <b>I know my string</b>
+                <small>Search what’s in stock</small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          )}
+          {newPath ? (
+            <Link className="rsx-new__row" to={`${newPath}?start=quiz`}>
+              <span className="rsx-icon"><Lightbulb size={20} aria-hidden="true" /></span>
+              <span className="rsx-new__text">
+                <b>Help me choose</b>
+                <small>{QUIZ_QUESTIONS.length} quick questions</small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </Link>
+          ) : (
+            <button type="button" className="rsx-new__row" onClick={onHelp}>
+              <span className="rsx-icon"><Lightbulb size={20} aria-hidden="true" /></span>
+              <span className="rsx-new__text">
+                <b>Help me choose</b>
+                <small>4 quick questions</small>
+              </span>
+              <ChevronRight size={18} aria-hidden="true" />
+            </button>
+          )}
+        </div>
+      </section>
 
       <section className="rsx-section" aria-label={nearby.mode === "all" ? "Stringers" : "Stringers near you"}>
         <h2>{nearby.mode === "all" && !nearby.loading ? "Stringers" : "Stringers near you"}</h2>
