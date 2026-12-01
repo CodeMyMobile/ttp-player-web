@@ -150,3 +150,110 @@ export const distanceLabel = (vendor) => {
     ? `${miles.toFixed(1)} mi`
     : "";
 };
+
+// ----- Restring page: header, in-progress status, Restring again -----------------------
+
+const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
+const dollars = (cents) => {
+  const value = Number(cents) || 0;
+  return value % 100 === 0 ? `$${value / 100}` : `$${(value / 100).toFixed(2)}`;
+};
+
+/**
+ * The header's points line from their Garage wallet: "192 points · $5 off ready to use", or
+ * "45 points · 55 more to $5 off". Null without points (the page says what it's for instead).
+ */
+export function headerPointsLine(wallet) {
+  const points = Number(wallet?.points) || 0;
+  if (points <= 0) return null;
+  const ready = Number(wallet?.redeemable_cents) || 0;
+  if (ready > 0) return `${plural(points, "point")} · ${dollars(ready)} off ready to use`;
+  const toNext = Number(wallet?.points_to_next_reward) || 0;
+  const block = Number(wallet?.redeem_block_cents) || 0;
+  return toNext > 0 && block > 0 ? `${plural(points, "point")} · ${toNext} more to ${dollars(block)} off` : plural(points, "point");
+}
+
+// Names that aren't a racket: typed to get past the field, or test data.
+const PLACEHOLDER_RACKET = /^(test(ing)?|racket|my racket|n\/?a|none|x+|-+|\.+|\?+)$/i;
+
+/**
+ * The racket's name for the page: their saved racket's name (player_rackets) when the order
+ * is linked to one, else the name typed on the order unless it's a placeholder ("Test"),
+ * else "Your racket".
+ */
+export function racketDisplayName(item, rackets = []) {
+  const saved = (Array.isArray(rackets) ? rackets : []).find(
+    (row) => item?.player_racket_id != null && String(row.id) === String(item.player_racket_id),
+  );
+  if (clean(saved?.display_name)) return clean(saved.display_name);
+  const typed = clean(item?.racket_make_model);
+  return typed && !PLACEHOLDER_RACKET.test(typed) ? typed : "Your racket";
+}
+
+const racketKey = (value) => clean(value).toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+const sameRacket = (item, racket) => {
+  if (!racket) return true;
+  if (item?.player_racket_id != null) return String(item.player_racket_id) === String(racket.id);
+  return Boolean(racketKey(racket.display_name)) && racketKey(item?.racket_make_model) === racketKey(racket.display_name);
+};
+
+/** The newest picked-up restring of this saved racket ({ order, item }), or of any racket without one. */
+export function lastRestringOf(orders, racket = null) {
+  let best = null;
+  (Array.isArray(orders) ? orders : [])
+    .filter((order) => COMPLETED_STATUSES.includes(statusOf(order)))
+    .forEach((order) => {
+      const item = (Array.isArray(order.items) ? order.items : []).find((row) => isRestringItem(row) && sameRacket(row, racket));
+      if (!item) return;
+      const time = timeOf(order);
+      if (!best || time > best.time) best = { order, item, time };
+    });
+  return best ? { order: best.order, item: best.item } : null;
+}
+
+/** "Head Syn Gut 16 · 54 lbs": the string, its gauge and the tension. */
+export function stringSetupLine(item) {
+  const gauge = clean(item?.gauge);
+  const name = [itemStringName(item), item?.crosses_string_name ? "" : gauge].filter(Boolean).join(" ");
+  const tension = formatTension(item?.tension_lbs_mains, item?.tension_lbs_crosses) || "stringer’s tension";
+  return `${name} · ${tension}`;
+}
+
+/** Today's price with the points they could use on it, by checkout's rules; null when none fit. */
+export function priceWithPointsCents(priceCents, wallet) {
+  const price = Number(priceCents) || 0;
+  const block = Number(wallet?.redeem_block_cents) || 0;
+  const blockPoints = Math.max(1, Number(wallet?.redeem_block_points) || 100);
+  if (!wallet || block <= 0 || price <= 0) return null;
+  const blocks = Math.min(Math.floor((Number(wallet.redeemable_points) || 0) / blockPoints), Math.floor(price / block));
+  return blocks > 0 ? price - blocks * block : null;
+}
+
+const ACTIVE = ["pending", "dropped_off", "in_progress", "ready_for_pickup"];
+const RANK = { ready_for_pickup: 0, in_progress: 1, dropped_off: 1, pending: 2 };
+
+/**
+ * Restrings not collected yet, for the top of the page: ready ones first, then newest. Each
+ * is { id, tone: "green" | "neutral", title, detail }. Racket purchases aren't restrings.
+ */
+export function restringStatusRows(orders, rackets = [], estimateReady = () => null) {
+  return (Array.isArray(orders) ? orders : [])
+    .filter((order) => ACTIVE.includes(statusOf(order)))
+    .map((order) => ({ order, item: (Array.isArray(order.items) ? order.items : []).find(isRestringItem) }))
+    .filter(({ item }) => Boolean(item))
+    .sort((a, b) => RANK[statusOf(a.order)] - RANK[statusOf(b.order)] || timeOf(b.order) - timeOf(a.order))
+    .map(({ order, item }) => {
+      const status = statusOf(order);
+      const racket = racketDisplayName(item, rackets);
+      const shop = clean(order.vendor_name);
+      if (status === "ready_for_pickup") {
+        return { id: order.id, tone: "green", title: "Ready to pick up", detail: [racket, shop].filter(Boolean).join(" · ") };
+      }
+      if (status === "pending") {
+        return { id: order.id, tone: "neutral", title: "Drop off your racket", detail: [racket, shop].filter(Boolean).join(" · ") };
+      }
+      const ready = estimateReady(order);
+      return { id: order.id, tone: "neutral", title: "Being strung", detail: [ready ? `ready ${ready}` : "", racket].filter(Boolean).join(" · ") };
+    });
+}
