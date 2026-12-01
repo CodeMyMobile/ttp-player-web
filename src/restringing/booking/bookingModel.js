@@ -521,3 +521,50 @@ export const tensionGuide = (category, stringName = "") => {
     unsure: "Not sure? Pick the middle, or let the stringer decide.",
   };
 };
+
+// ----- Tension stepper ------------------------------------------------------------------
+
+/** One step of the − / + buttons: a pound, kept within 40 to 70. */
+export const stepTension = (value, delta) => {
+  const current = parseTension(value) ?? tensionChoices(null).defaultLbs;
+  const next = Math.round((current + delta) * 2) / 2;
+  return Math.min(TENSION_LIMITS.maxLbs, Math.max(TENSION_LIMITS.minLbs, next));
+};
+
+/** The string's suggested range: { minLbs, maxLbs, middleLbs }. */
+export const suggestedTension = (category) => {
+  const { chips, defaultLbs } = tensionChoices(category);
+  return { minLbs: Math.min(...chips), maxLbs: Math.max(...chips), middleLbs: defaultLbs };
+};
+
+/**
+ * Where a newly chosen string's tension starts: last time's when it's the same string
+ * (and not a hybrid then or now), else what they had if it suits this string, else the
+ * middle of its range.
+ */
+export const startingTension = (row, state, lastSetup) => {
+  const fromLast = lastSetup && !lastSetup.ownString && !lastSetup.hybrid && !state?.hybrid
+    && Number(lastSetup.stringId) === Number(row?.id);
+  if (fromLast) {
+    return {
+      tensionMode: lastSetup.tensionMode,
+      tensionLbs: lastSetup.tensionLbs ?? suggestedTension(row?.category).middleLbs,
+      tensionCrossesLbs: lastSetup.tensionCrossesLbs ?? null,
+    };
+  }
+  const { minLbs, maxLbs, middleLbs } = suggestedTension(row?.category);
+  const current = parseTension(state?.tensionLbs);
+  return {
+    tensionMode: state?.tensionMode || "lbs",
+    tensionLbs: current !== null && current >= minLbs && current <= maxLbs ? current : middleLbs,
+    tensionCrossesLbs: null,
+  };
+};
+
+/** The line under the value: in or out of the suggested range. */
+export const tensionNote = (value, category) => {
+  const lbs = parseTension(value);
+  if (lbs === null) return null;
+  const { minLbs, maxLbs } = suggestedTension(category);
+  return lbs >= minLbs && lbs <= maxLbs ? "In the suggested range" : `Outside the suggested ${minLbs}–${maxLbs} lbs`;
+};

@@ -24,13 +24,17 @@ import {
   saveBookingDraft,
   searchStrings,
   startingPoint,
+  startingTension,
   stepComplete,
+  stepTension,
+  suggestedTension,
   stringMatchScore,
   stringsInGroup,
   tensionAdvancedByDefault,
   tensionChoices,
   tensionGuide,
   tensionLabel,
+  tensionNote,
   tensionProblem,
   tierForString,
 } from "./bookingModel.js";
@@ -423,4 +427,32 @@ test("their own tension: a typed single tension uses its box, not Advanced", () 
   assert.equal(tensionAdvancedByDefault({ tensionMode: "lbs", tensionCustom: true, tensionLbs: "56", tensionCrossesLbs: "54" }, chips), true);
   const item = bookingCheckoutItem({ racketName: "Blade", stringId: 21, gauge: "17", tensionMode: "lbs", tensionCustom: true, tensionLbs: "56.5" }, ctx);
   assert.deepEqual([item.tension_lbs_mains, item.tension_lbs_crosses], [56.5, 56.5]);
+});
+
+// ----- Tension stepper -----
+test("the − / + buttons move a pound, never past 40 or 70", () => {
+  assert.equal(stepTension(50, 1), 51);
+  assert.equal(stepTension("52.5", -1), 51.5);
+  assert.equal(stepTension(70, 1), 70);
+  assert.equal(stepTension(40, -1), 40);
+  assert.equal(stepTension("", 1), 53, "nothing usable: from 52");
+});
+
+test("a new string starts at the middle of its range, or last time's for the same string", () => {
+  const hyper = { id: 21, category: "std_poly" };
+  const mlt = { id: 24, category: "std_multi" };
+  assert.deepEqual(suggestedTension("std_poly"), { minLbs: 48, maxLbs: 52, middleLbs: 50 });
+  assert.deepEqual(startingTension(hyper, {}, null), { tensionMode: "lbs", tensionLbs: 50, tensionCrossesLbs: null });
+  assert.equal(startingTension(mlt, { tensionLbs: 50 }, null).tensionLbs, 54, "50 doesn't suit a multi: its middle");
+  assert.equal(startingTension(hyper, { tensionLbs: 51 }, null).tensionLbs, 51, "kept when it suits");
+  const last = { stringId: 21, tensionMode: "lbs", tensionLbs: 52, tensionCrossesLbs: 50 };
+  assert.deepEqual(startingTension(hyper, {}, last), { tensionMode: "lbs", tensionLbs: 52, tensionCrossesLbs: 50 });
+  assert.equal(startingTension(mlt, {}, last).tensionLbs, 54, "another string: not last time's");
+  assert.equal(startingTension(hyper, {}, { ...last, tensionMode: "stringer", tensionLbs: null }).tensionMode, "stringer");
+});
+
+test("the line under the value", () => {
+  assert.equal(tensionNote(50, "std_poly"), "In the suggested range");
+  assert.equal(tensionNote(55, "std_poly"), "Outside the suggested 48–52 lbs");
+  assert.equal(tensionNote("", "std_poly"), null);
 });
