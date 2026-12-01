@@ -113,6 +113,8 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const linkRacket = searchParams.get("racket");
   // Focus the string search once, for "I know my string".
   const [focusSearch, setFocusSearch] = useState(false);
+  // Open the quiz once the string step shows, for "Help me choose".
+  const [quizFromLink, setQuizFromLink] = useState(false);
   // Their points and store credit at this shop, for Review (signed in only).
   const [wallet, setWallet] = useState(null);
   const [state, setState] = useState({});
@@ -220,6 +222,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         setState(fromLink.state);
         setStep(fromLink.step);
         setFocusSearch(fromLink.focusSearch);
+        setQuizFromLink(fromLink.openQuiz);
         setReady(true);
         navigate(`/${slug}/restring`, { replace: true });
         return;
@@ -244,6 +247,12 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   }, [focusSearch, ready, step]);
 
   useEffect(() => {
+    if (!quizFromLink || !ready || step !== 1) return;
+    setQuizOpen(true);
+    setQuizFromLink(false);
+  }, [quizFromLink, ready, step]);
+
+  useEffect(() => {
     if (ready && vendor && !checkout) saveBookingDraft(vendor.id, { step, state });
   }, [checkout, ready, state, step, vendor]);
 
@@ -253,7 +262,9 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
 
   // Each step's heading takes focus, so a screen reader starts there.
   useEffect(() => {
-    if (ready) headingRef.current?.focus({ preventScroll: true });
+    // Not when the string search is about to take focus ("I know my string").
+    if (ready && !(focusSearch && step === 1)) headingRef.current?.focus({ preventScroll: true });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only on a new step, not when the search flag clears
   }, [ready, step]);
 
   const ctx = useMemo(() => ({ tiers, catalog }), [tiers, catalog]);
