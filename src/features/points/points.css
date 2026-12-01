@@ -248,3 +248,65 @@
     bottom: 32px;
   }
 }
+
+/* /points (pages/PointsPage.tsx) */
+.home-v2 .points-page__note {
+  margin: 0;
+  font-size: 14px;
+  color: var(--home-ink-2);
+}
+
+.home-v2 .points-page__credit {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--home-ink);
+}
+
+.home-v2 .points-page__history {
+  margin: 0;
+  padding: 4px 16px;
+  list-style: none;
+}
+
+.home-v2 .points-page__history li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 12px 0;
+  border-top: 1px solid var(--home-divider);
+}
+
+.home-v2 .points-page__history li:first-child {
+  border-top: 0;
+}
+
+.home-v2 .points-page__history-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-v2 .points-page__history-label {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--home-ink);
+}
+
+.home-v2 .points-page__history-date {
+  font-size: 13px;
+  color: var(--home-ink-2);
+}
+
+.home-v2 .points-page__history-change {
+  font-size: 15px;
+  font-weight: 700;
+  white-space: nowrap;
+  color: var(--home-primary-soft-ink);
+}
+
+.home-v2 .points-page__history-change.is-negative {
+  color: var(--home-ink-2);
+}

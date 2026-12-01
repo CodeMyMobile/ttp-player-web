@@ -48,7 +48,10 @@ export function PointsCard({ state }: { state: HomePointsState }) {
           <Link className="home-sec__link" to="/points">How it works</Link>
         </div>
         <div className="home-card home-points__card">
-          <p className="home-points__intro">Earn points you can spend at {shopName}. 100 points is $5 off.</p>
+          <p className="home-points__intro">
+            Earn points you can spend at {shopName}. {plural(Number(wallet.redeem_block_points) || 100, "point")} is{" "}
+            {formatDollars(rewardProgress(wallet).blockCents)} off.
+          </p>
           <ul className="home-points__ways">
             {ways.map((way) => (
               <li key={way.key}>
