@@ -11,6 +11,7 @@ import {
   pointsToCents,
   rewardProgress,
 } from "./pointsMath";
+import { hostedMatchInfo } from "./hostedMatch";
 
 const wallet = {
   points: 240,
@@ -96,4 +97,20 @@ test("how to earn includes the monthly cap", () => {
     "1 point for every $1 you spend",
   ]);
   assert.deepEqual(howToEarn({ enabled: false }).map((way) => way.key), ["shop"]);
+});
+
+test("the viewer's own match on Up next: hosting, singles and open spots", () => {
+  const item = (match: Record<string, unknown>) => ({ source: "match", raw: match });
+  const doubles = { host_id: 10, player_limit: 4, match_format: "Doubles", participants: [
+    { player_id: 10, status: "hosting" }, { player_id: 11, status: "confirmed" }, { player_id: 12, status: "left" },
+  ] };
+  assert.deepEqual(hostedMatchInfo(item(doubles), 10), { hosting: true, singles: false, openSpots: 2 });
+  assert.equal(hostedMatchInfo(item(doubles), 11), null);
+  assert.deepEqual(
+    hostedMatchInfo(item({ host_id: 10, player_limit: 2, match_format: "Singles", participants: [{ player_id: 10, status: "hosting" }, { player_id: 11, status: "confirmed" }] }), 10),
+    { hosting: true, singles: true, openSpots: 0 },
+  );
+  // A lesson or an invite isn't a match the viewer organises.
+  assert.equal(hostedMatchInfo({ source: "lesson", raw: doubles }, 10), null);
+  assert.equal(hostedMatchInfo(item(doubles), null), null);
 });

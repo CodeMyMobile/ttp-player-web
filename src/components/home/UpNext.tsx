@@ -1,7 +1,9 @@
-import { Check, ChevronRight } from "lucide-react";
+import { Check, ChevronRight, Coins } from "lucide-react";
 import { Link } from "react-router-dom";
 
 import type { WeekDayItems } from "../../features/myWeek/types";
+import { hostedMatchInfo } from "../../features/points/hostedMatch";
+import { organiserStrip, type MatchPointsSummary } from "../../features/points/pointsMath";
 import { buildUpNext } from "../../utils/homeUpNext";
 import { toInitials } from "../../utils/suggestedPlayer";
 import { PlayerPhoto } from "./PlayerPhoto";
@@ -14,6 +16,12 @@ interface UpNextProps {
   weekLabel: string;
   /** Scrolls to Play this week, for the empty state. */
   onFindSomething: () => void;
+  /**
+   * Points on home (VITE_HOME_POINTS): the match-points summary and the viewer, so a match
+   * they're organising can say what it earns and put "Invite players" first while it has
+   * open spots. Left out, the card is as before.
+   */
+  points?: { summary: MatchPointsSummary | null; viewerId: number | null } | null;
 }
 
 /**
@@ -23,8 +31,12 @@ interface UpNextProps {
  *
  * "Message players" isn't drawn: the app has no messaging yet.
  */
-export function UpNext({ days, loading, weekHref, weekLabel, onFindSomething }: UpNextProps) {
+export function UpNext({ days, loading, weekHref, weekLabel, onFindSomething, points = null }: UpNextProps) {
   const { hero, rest } = buildUpNext(days, Date.now());
+  const hosted = points && hero ? hostedMatchInfo(hero.item, points.viewerId) : null;
+  const hasOpenSpots = Boolean(hosted && hosted.openSpots !== null && hosted.openSpots > 0);
+  const earnStrip = hosted && hasOpenSpots ? organiserStrip(points?.summary, hosted) : null;
+  const matchHref = hero?.item.href ?? weekHref;
 
   return (
     <section className="home-sec home-upnext" aria-labelledby="home-upnext-title" aria-busy={loading}>
@@ -77,7 +89,25 @@ export function UpNext({ days, loading, weekHref, weekLabel, onFindSomething }: 
                 </span>
               </div>
             ) : null}
-            {hero.directionsUrl ? (
+            {earnStrip ? (
+              <p className="home-upnext__earn">
+                <Coins size={16} aria-hidden="true" />
+                <span>{earnStrip}</span>
+              </p>
+            ) : null}
+            {hasOpenSpots ? (
+              // Organising with spots to fill: inviting is the job, directions can wait.
+              <div className="home-upnext__actions">
+                <Link className="home-btn home-btn--fill" to={matchHref}>
+                  Invite players
+                </Link>
+                {hero.directionsUrl ? (
+                  <a className="home-btn home-btn--outline" href={hero.directionsUrl} target="_blank" rel="noreferrer">
+                    Directions
+                  </a>
+                ) : null}
+              </div>
+            ) : hero.directionsUrl ? (
               <div className="home-upnext__actions">
                 <a className="home-btn home-btn--outline" href={hero.directionsUrl} target="_blank" rel="noreferrer">
                   Directions
