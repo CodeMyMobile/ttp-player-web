@@ -412,3 +412,8 @@
     padding-left: 52px;
   }
 }
+
+/* The stringer card is a link to the shop's page. */
+a.rsx-shop__pick {
+  text-decoration: none;
+}
