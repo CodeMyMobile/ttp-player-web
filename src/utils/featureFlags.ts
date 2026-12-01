@@ -19,6 +19,7 @@ const FLAG_OVERRIDES = {
   restringv2: "ttp_flag_restring_v2",
   homepoints: "ttp_flag_home_points",
   shopbooking: "ttp_flag_shop_booking",
+  homev3: "ttp_flag_home_v3",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -63,6 +64,12 @@ export const applyFlagOverridesFromUrl = (
 
 export const isHomeV2Enabled = () =>
   truthy(import.meta.env?.VITE_HOME_V2) || isOverridden(FLAG_OVERRIDES.homev2);
+
+// VITE_HOME_V3 gates the next home page (docs/Refined.dc.html): shortcut row, Up next, your
+// league, racket, circle, lessons and coaches, coming up. Default OFF; try it with ?homev3=1.
+// Desktop keeps the current top bar until mobile ships.
+export const isHomeV3Enabled = () =>
+  truthy(import.meta.env?.VITE_HOME_V3) || isOverridden(FLAG_OVERRIDES.homev3);
 
 // VITE_MY_WEEK gates My Week: the Play and My Week tabs in place of Leagues and Schedule,
 // /play, /my-week, and /player/calendar redirecting to /my-week. Default OFF.
