@@ -1,0 +1,75 @@
+/* Home v3 (VITE_HOME_V3; design docs/Refined.dc.html). */
+.home-v3 {
+  min-height: 100vh;
+  background: #f4f5f8;
+}
+
+.home-v3__main {
+  display: flex;
+  flex-direction: column;
+  gap: 28px;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 18px 16px 120px;
+}
+
+/* Shortcuts: one row under the header, scrolling sideways when it doesn't fit. */
+.home-v3-shortcuts {
+  display: flex;
+  gap: 18px;
+  padding: 2px 16px 8px;
+  overflow-x: auto;
+  border-bottom: 1px solid #ecedf2;
+  background: #fff;
+  scrollbar-width: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+.home-v3-shortcuts::-webkit-scrollbar {
+  display: none;
+}
+
+.home-v3-shortcut {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  color: #374151;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+.home-v3-shortcut:hover {
+  color: #111827;
+}
+
+.home-v3-shortcut:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+  border-radius: 10px;
+}
+
+.home-v3-shortcut__icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  border-radius: 10px;
+}
+
+.home-v3-shortcut--restring .home-v3-shortcut__icon { background: #ede9fe; color: #6d28d9; }
+.home-v3-shortcut--shop .home-v3-shortcut__icon { background: #ffedd5; color: #c2410c; }
+.home-v3-shortcut--lessons .home-v3-shortcut__icon { background: #dcfce7; color: #15803d; }
+.home-v3-shortcut--coaches .home-v3-shortcut__icon { background: #dbeafe; color: #1d4ed8; }
+.home-v3-shortcut--leagues .home-v3-shortcut__icon { background: #fef3c7; color: #b45309; }
+
+@media (min-width: 768px) {
+  .home-v3-shortcuts {
+    justify-content: center;
+  }
+}

@@ -6,7 +6,8 @@ import { AuthDrawerProvider, useAuthDrawer } from "./context/AuthDrawerContext";
 import DashboardPage from "./pages/DashboardPage";
 import LandingPage from "./pages/LandingPage";
 import HomePage from "./pages/HomePage";
-import { isHomeV2Enabled, isMyWeekEnabled, isVendorPageEnabled } from "./utils/featureFlags";
+import HomeV3Page from "./pages/HomeV3Page";
+import { isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isVendorPageEnabled } from "./utils/featureFlags";
 import { MY_WEEK_PATH, PLAY_PATH, SCHEDULE_PATH } from "./utils/navTabs";
 import { readDirectPage } from "./utils/directPage";
 import PlayDatesMatchesApp from "./play-dates/TennisMatchApp";
@@ -232,7 +233,7 @@ const RootRoute = () => {
 
   return (
     <ProtectedRoute>
-      {isHomeV2Enabled() ? <HomePage /> : <DashboardPage />}
+      {isHomeV3Enabled() ? <HomeV3Page /> : isHomeV2Enabled() ? <HomePage /> : <DashboardPage />}
     </ProtectedRoute>
   );
 };
