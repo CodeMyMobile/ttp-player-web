@@ -548,7 +548,7 @@ const AppNav = ({
         />
       ) : null}
       <header
-        className={`app-nav${homeHeader ? " app-nav--home" : ""}${compactBrand ? " app-nav--compact-brand" : ""}${mobileCenter ? " app-nav--has-mobile-center" : ""}${
+        className={`app-nav${homeHeader ? " app-nav--home" : ""}${homeHeader && !hideMobileNotifications ? " app-nav--home-bell" : ""}${compactBrand ? " app-nav--compact-brand" : ""}${mobileCenter ? " app-nav--has-mobile-center" : ""}${
           isUserMenuOpen || isNotificationsOpen ? " app-nav--menu-open" : ""
         }`}
       >

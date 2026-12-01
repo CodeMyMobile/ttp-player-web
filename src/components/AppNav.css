@@ -1285,3 +1285,16 @@
     flex-shrink: 0;
   }
 }
+
+/* Home with the bell showing on a phone (home v3): under 400px there's no room for the area's
+   name, which would cut to "M…", so the pill is just the pin. Its label still names the area. */
+@media (max-width: 399px) {
+  .app-nav--home-bell .app-nav__location-area {
+    display: none;
+  }
+
+  .app-nav--home-bell .app-nav__location--home {
+    gap: 2px;
+    padding: 0 9px;
+  }
+}
