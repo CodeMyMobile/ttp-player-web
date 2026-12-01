@@ -24,7 +24,9 @@ import {
   usePlayerCircle,
 } from "../hooks/useHomeStatus";
 import { useRestringActivity } from "../hooks/useRestringActivity";
-import { isHomeFindPlayersEnabled, isMyWeekEnabled } from "../utils/featureFlags";
+import { isHomeFindPlayersEnabled, isHomePointsEnabled, isMyWeekEnabled } from "../utils/featureFlags";
+import { PointsChip } from "../features/points/PointsChip";
+import { useHomePoints } from "../features/points/useHomePoints";
 import { useMyWeek } from "../features/myWeek/useMyWeek";
 import { buildActionRows } from "../utils/homeActionNeeded";
 import { bookedKeysFromWeekItems } from "../utils/homeBookingState";
@@ -85,12 +87,16 @@ export default function HomePage() {
     viewerLoaded: connect.matchProfileCheckLoaded,
   });
 
+  // Points at The Tennis Garage (VITE_HOME_POINTS): loaded once here, shared by the header
+  // chip and the home sections.
+  const points = useHomePoints({ enabled: isHomePointsEnabled() && Boolean(viewerId) });
+
   const scrollToPlay = () =>
     document.getElementById(PLAY_THIS_WEEK_ID)?.scrollIntoView({ behavior: "smooth", block: "start" });
 
   return (
     <div className="player-home home-v2">
-      <AppNav homeHeader hideMobileNewMatch hideMobileNotifications />
+      <AppNav homeHeader hideMobileNewMatch hideMobileNotifications pointsChip={<PointsChip state={points} />} />
       <ActionGrid />
 
       <main className="home-v2__main">

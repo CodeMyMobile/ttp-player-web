@@ -123,6 +123,9 @@ const AppNav = ({
   // Home's header (home v2): a greeting in place of the wordmark, and a short area name on
   // the location pill.
   homeHeader = false,
+  // Home's points pill (features/points/PointsChip), beside New match; stays visible on
+  // mobile, next to the avatar. Home passes it; every other page leaves it out.
+  pointsChip = null,
 }) => {
   const { isAuthenticated, logout, user } = useAuth();
   const myWeekOn = isMyWeekEnabled();
@@ -652,6 +655,8 @@ const AppNav = ({
               <span>New match</span>
             </button>
           ) : null}
+
+          {authNavState.isAuthenticated && pointsChip ? pointsChip : null}
 
           {authNavState.isAuthenticated ? (
             <div
