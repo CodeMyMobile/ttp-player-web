@@ -876,3 +876,99 @@
   max-width: 220px;
   margin-top: 12px;
 }
+
+/* Tension: one value with − and +, typed if they like; a note under it. */
+.rb-stepper-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.rb-stepper {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rb-stepper__btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--rb-ink);
+  cursor: pointer;
+}
+
+.rb-stepper__btn:hover:not(:disabled) {
+  border-color: var(--rb-purple);
+  color: var(--rb-purple-dark);
+}
+
+.rb-stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.rb-stepper__value {
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+  max-width: 150px;
+  padding: 6px 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+}
+
+.rb-stepper__value:focus-within {
+  border-color: var(--rb-purple);
+  outline: 2px solid var(--rb-purple-tint);
+}
+
+.rb-stepper__value input {
+  width: 3.2em;
+  min-width: 0;
+  border: 0;
+  background: none;
+  color: var(--rb-ink);
+  font: inherit;
+  font-size: 28px;
+  font-weight: 700;
+  text-align: right;
+  outline: none;
+}
+
+.rb-stepper__value input[aria-invalid="true"] {
+  color: #b42318;
+}
+
+.rb-stepper__value span {
+  font-size: 15px;
+  color: var(--rb-muted);
+}
+
+.rb-stepper__note {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--rb-body);
+}
+
+.rb-split {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.rb-toggle--stringer {
+  margin-top: 16px;
+}
