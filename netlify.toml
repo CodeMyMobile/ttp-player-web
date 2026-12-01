@@ -38,6 +38,11 @@
 # the line and redeploy; /restring is as before. As with My Week, ?restringv2=0 can't turn
 # it off for one browser while this line is in.
 #
+# VITE_HOME_POINTS=true turns on points on home (src/features/points): the header chip, the
+# "Your points" card, the organiser strip and Restring badge, the earned toast, the intro
+# banner and /points. Only The Tennis Garage's wallet is shown. To roll back: delete the
+# line and redeploy; home is as before and /points goes home.
+#
 # To roll back: delete the VITE_HOME_V2 line and redeploy. Flag off is
 # structurally identical to the old home — DashboardPage was never modified for
 # the redesign — so there is nothing to undo beyond the flag itself.
@@ -53,6 +58,7 @@
   VITE_HOME_FIND_PLAYERS = "true"
   VITE_MY_WEEK = "true"
   VITE_RESTRING_V2 = "true"
+  VITE_HOME_POINTS = "true"
 
 
 # Netlify Image CDN. Avatars are uploaded to S3 unresized (measured up to 2048x1536,
