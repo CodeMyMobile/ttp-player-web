@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ChevronRight, ClipboardList, Lightbulb, MapPin, RotateCcw, Search } from "lucide-react";
-import { formatMoneyCents, isPresetCompositionTier } from "./playerFlow.js";
+import { formatMoneyCents } from "./playerFlow.js";
 import { bookableStrings } from "./booking/bookingModel.js";
 import { QUIZ_QUESTIONS } from "./quizV2.js";
 import {
@@ -12,11 +12,10 @@ import {
   racketDisplayName,
   restringStatusRows,
   stringerListing,
-  stringerTags,
   stringSetupLine,
 } from "./entryV2.js";
 import { estimatedReadyDate, formatShopDate } from "./myOrders.js";
-import { getMyWallet, listMyRackets, listVendorStrings, listVendors } from "./restringingService.js";
+import { getMyWallet, getVendorProfile, listMyRackets, listVendorStrings, listVendors } from "./restringingService.js";
 import { vendorBookingPath } from "./vendorProfileRoutes.js";
 import { useHomePoints } from "../features/points/useHomePoints";
 import { isShopBookingV2Enabled } from "../utils/featureFlags";
@@ -30,8 +29,26 @@ import {
 import RestringShopCard from "./RestringShopCard.jsx";
 import "./RestringEntryV2.css";
 
-const takesOwnString = (tiers) =>
-  (Array.isArray(tiers) ? tiers : []).some((tier) => tier.string_category == null && !isPresetCompositionTier(tier));
+// Each shop's Google rating, from its profile (cached by the API). Loaded after the list,
+// so a slow lookup never holds the cards back; a card shows its rating once it's in.
+function useShopRatings(vendors) {
+  const [ratings, setRatings] = useState({});
+  const key = vendors.map((vendor) => vendor.id).join(",");
+  useEffect(() => {
+    if (!key) return undefined;
+    let cancelled = false;
+    key.split(",").forEach((id) => {
+      getVendorProfile(id)
+        .then((profile) => {
+          const rating = Number(profile?.google?.rating);
+          if (!cancelled && Number.isFinite(rating) && rating > 0) setRatings((current) => ({ ...current, [id]: rating }));
+        })
+        .catch(() => {});
+    });
+    return () => { cancelled = true; };
+  }, [key]);
+  return ratings;
+}
 
 /**
  * The shops to list (see stringerListing for which, and why), each with how many strings it
@@ -199,7 +216,7 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
   const newShop = (entry && nearby.vendors.find((vendor) => Number(vendor.id) === Number(entry.order.vendor_id))) || nearby.vendors[0] || null;
   const newPath = isShopBookingV2Enabled() ? vendorBookingPath(newShop) : null;
   const inStock = newShop ? nearby.stringCounts[newShop.id] : null;
-  const ownString = takesOwnString(tiers);
+  const ratings = useShopRatings(nearby.vendors);
 
   return (
     <div className="rsx">
@@ -357,8 +374,8 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
         </div>
       </section>
 
-      <section className="rsx-section" aria-label={nearby.mode === "all" ? "Stringers" : "Stringers near you"}>
-        <h2>{nearby.mode === "all" && !nearby.loading ? "Stringers" : "Stringers near you"}</h2>
+      <section className="rsx-section" aria-labelledby="rsx-stringers-title">
+        <h2 id="rsx-stringers-title">{nearby.vendors.length === 1 ? "Your stringer" : "Stringers near you"}</h2>
         {!nearby.loading && !nearby.error && nearby.mode === "all" ? (
           <div className="rsx-note">
             <MapPin size={18} aria-hidden="true" />
@@ -402,7 +419,7 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
             <RestringShopCard
               key={vendor.id}
               vendor={vendor}
-              tags={stringerTags(vendor, { stringCount: nearby.stringCounts[vendor.id], takesOwnString: ownString })}
+              rating={ratings[vendor.id] ?? null}
             />
           ))
         )}
