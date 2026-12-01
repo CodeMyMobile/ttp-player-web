@@ -54,7 +54,7 @@ import {
 } from "../utils/activityFeed";
 import { buildHomeAlerts, type HomeAlert } from "../utils/homeAlertStack";
 import { selectHomeInvite, sortInvitesBySoonest, type HomeInviteItem } from "../utils/homeInvite";
-import { buildCircleRows, type CircleRow } from "../utils/homeCircle";
+import { buildCircleRows, type CircleResponse, type CircleRow } from "../utils/homeCircle";
 import { useApiRequest } from "./useApiRequest";
 import { ntrpEquivalentLabel, type RatingState } from "../utils/homeTiles";
 
@@ -441,10 +441,14 @@ const circleFetcher = () => getPlayerCircle({ token: getStoredAuthToken() ?? und
  * "Your tennis circle". A failed request shows nothing rather than an error: the section
  * is a nicety, and an empty one is hidden anyway.
  */
-export function usePlayerCircle(viewerId: number | null = null, skip = false): { loading: boolean; rows: CircleRow[] } {
+export function usePlayerCircle(
+  viewerId: number | null = null,
+  skip = false,
+): { loading: boolean; rows: CircleRow[]; data: CircleResponse | null } {
   const { data, loading } = useApiRequest(circleFetcher, NO_PARAMS, { skip });
   const rows = useMemo(() => buildCircleRows(data, { viewerId }), [data, viewerId]);
-  return { loading, rows };
+  // Home v3 words the same answer its own way (components/homeV3/circleModel).
+  return { loading, rows, data: data ?? null };
 }
 
 export function useActivityFeed(skip = false) {
