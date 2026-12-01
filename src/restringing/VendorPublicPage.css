@@ -1230,3 +1230,124 @@
 .vp-points {
   scroll-margin-top: 84px;
 }
+
+/* ----- Shop booking v2 (VITE_SHOP_BOOKING_V2): booking moves to /<shop>/restring ----- */
+
+.vp-page--v2 .vp-hero .vp-btn {
+  height: 42px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid var(--vp-line);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.vp-page--v2 .vp-hero .vp-btn--grey {
+  background: var(--vp-bg);
+  border-color: var(--vp-bg);
+  color: var(--vp-ink);
+}
+
+.vp-page--v2 .vp-hero .vp-book-lg {
+  height: 50px;
+  font-size: 16px;
+  font-weight: 700;
+  background: var(--vp-purple);
+  border-color: var(--vp-purple);
+  color: #fff;
+}
+
+.vp-page--v2 .vp-hero .vp-book-lg:hover {
+  background: var(--vp-purple-dark);
+}
+
+/* One column, in the brief's order: points, reviews, about, hours, address, contact. */
+.vp-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  max-width: 760px;
+  padding-bottom: 48px;
+}
+
+.vp-points-line-card {
+  padding: 14px 18px;
+  gap: 0;
+}
+
+.vp-points-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vp-points-line__coin {
+  flex-shrink: 0;
+  color: var(--vp-purple-dark);
+}
+
+.vp-points-line__text {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--vp-ink);
+}
+
+.vp-points-line__details {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 36px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  color: var(--vp-purple-dark);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vp-points-line__details svg {
+  transition: transform 0.15s ease;
+}
+
+.vp-points-line__details svg.is-open {
+  transform: rotate(180deg);
+}
+
+.vp-points-details {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid var(--vp-line);
+}
+
+/* The wallet card and the explainer sit inside the line's card, not as cards of their own. */
+.vp-points-details .vp-card {
+  padding: 0;
+  background: none;
+  box-shadow: none;
+}
+
+.vp-points-details .vp-card h2 {
+  font-size: 17px;
+}
+
+/* Sentence case in the v2 layout (the old "Drop-off & pickup" label was all caps). */
+.vp-page--v2 .vp-step-h {
+  text-transform: none;
+  letter-spacing: 0;
+  font-size: 14px;
+}

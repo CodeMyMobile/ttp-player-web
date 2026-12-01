@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { useLocation, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { Check, ChevronLeft, Lightbulb, MessageCircle, Minus, Navigation, Phone, Plus, Share2, X } from "lucide-react";
 import AppNav from "../components/AppNav.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
@@ -28,6 +28,8 @@ import {
 } from "./vendorPage.js";
 import { findVendorBySlug, vendorSlug } from "./vendorProfileRoutes.js";
 import VendorWalletCard from "./VendorWalletCard.jsx";
+import VendorPointsLine from "./VendorPointsLine.jsx";
+import { isShopBookingV2Enabled } from "../utils/featureFlags";
 import { pointsExplainerRows } from "./pointsExplainer.js";
 import "./VendorPublicPage.css";
 
@@ -321,6 +323,9 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
   }, []);
 
   const vendorId = vendor?.id || null;
+  const navigate = useNavigate();
+  // The restring booking redesign: booking moves to its own screen (/<shop>/restring).
+  const shopBookingV2 = isShopBookingV2Enabled();
   // "How points work", when the shop has points on (pointsExplainer.js).
   const pointsRows = useMemo(() => pointsExplainerRows(vendor?.points, vendor?.name), [vendor]);
   // The welcome-points text and email link to /<shop>#how-points-work: scroll there once it's drawn.
@@ -636,6 +641,147 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
     await copyLink();
   };
 
+  // Cards both layouts show (the v2 layout reorders them; see shopBookingV2).
+  const aboutCard = (
+    description || website || googleBusinessHref ? (
+      <section className="vp-card">
+        <h2>About the shop</h2>
+        {description ? <p className="vp-lead">{description}</p> : null}
+        {website || googleBusinessHref ? (
+          <div className="vp-links">
+            {website ? <a href={website} target="_blank" rel="noreferrer">{webLabel(website)} ↗</a> : null}
+            {googleBusinessHref ? <a href={googleBusinessHref} target="_blank" rel="noreferrer">Google Business profile ↗</a> : null}
+          </div>
+        ) : null}
+      </section>
+    ) : null
+  );
+  const pointsExplainerCard = (
+    pointsRows ? (
+      <section className="vp-card vp-points" id="how-points-work" aria-labelledby="vp-points-title">
+        <h2 id="vp-points-title">How points work</h2>
+        <ul className="vp-points-list">
+          {pointsRows.map((row) => (
+            <li key={row.key}>
+              <b>{row.title}</b>
+              <span>{row.detail}</span>
+            </li>
+          ))}
+        </ul>
+      </section>
+    ) : null
+  );
+  const placeCards = (
+    <>
+      {hours ? (
+        <section className="vp-card">
+          <div className="vp-card-head">
+            <h3>Hours</h3>
+            {openStatus ? (
+              <span className={`vp-tag ${openStatus.isOpen ? "vp-tag--open" : ""}`}>{openStatus.isOpen ? "Open now" : "Closed"}</span>
+            ) : null}
+          </div>
+          <div className="vp-hours">
+            {hours.map((day) => (
+              <div key={day.key} className={day.key === openStatus?.todayKey ? "is-today" : ""}>
+                <span>{day.label}{day.key === openStatus?.todayKey ? " · today" : ""}</span>
+                <span>{day.text}</span>
+              </div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+
+      {address || collection ? (
+        <section className="vp-card">
+          {address ? <div className="vp-map-addr">{address}</div> : null}
+          {directions ? <a className="vp-small" href={directions} target="_blank" rel="noreferrer">Get directions ↗</a> : null}
+          {collection ? (
+            <>
+              <div className="vp-step-h">Drop-off &amp; pickup</div>
+              <p className="vp-body">{collection}</p>
+            </>
+          ) : null}
+        </section>
+      ) : null}
+
+      {contactRows.length ? (
+        <section className="vp-card vp-card--tight">
+          <h3>Contact</h3>
+          <div className="vp-rows">
+            {contactRows.map(([label, value]) => (
+              <div key={label}><span>{label}</span>{value}</div>
+            ))}
+          </div>
+        </section>
+      ) : null}
+    </>
+  );
+
+  if (shopBookingV2) {
+    const bookPath = `/${vendorSlug(vendor)}/restring`;
+    return (
+      <div className="dashboard-page vp-page vp-page--v2">
+        {/* As on home: no truncated wordmark, and no "New match" on a shop page on phones.
+            The bell stays, since this page has no tab bar to reach alerts from. */}
+        <AppNav compactBrand hideMobileNewMatch />
+
+        <section className="vp-hero">
+          <div className="vp-wrap">
+            <div className="vp-hero-top">
+              {image ? (
+                <img className="vp-logo" src={image} alt={`${vendor.name} logo`} />
+              ) : (
+                <div className="vp-logo vp-logo--empty" aria-hidden="true">{clean(vendor.name).slice(0, 1).toUpperCase()}</div>
+              )}
+              <div className="vp-hero-main">
+                <div className="vp-eyebrow">Racket stringing{city ? ` · ${city}` : ""}</div>
+                <div className="vp-title">
+                  <h1>{vendor.name}</h1>
+                  <VerifiedMark />
+                </div>
+                {address ? <div className="vp-addr">{address}</div> : null}
+                <div className="vp-tags">
+                  {openStatus ? (
+                    <span className={`vp-tag ${openStatus.isOpen ? "vp-tag--open" : ""}`}>{openStatus.label}</span>
+                  ) : null}
+                  {ready ? <span className="vp-tag">{ready}</span> : null}
+                  {hasGoogleSummary(vendor) ? (
+                    <a className="vp-tag vp-tag--google" href="#reviews" onClick={(event) => {
+                      event.preventDefault();
+                      document.getElementById("reviews")?.scrollIntoView({ behavior: "smooth" });
+                    }}>
+                      ★ {Number(vendor.google.rating).toFixed(1)} · {Number(vendor.google.user_ratings_total)} Google reviews
+                    </a>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+            <div className="vp-actions vp-actions--v2">
+              <button type="button" className="vp-btn vp-btn--primary vp-book-lg" onClick={() => navigate(bookPath)}>
+                Book a restring
+              </button>
+              <div className="vp-actions-row">
+                {vendor.phone_href ? <a className="vp-btn vp-btn--grey" href={vendor.phone_href}><Phone size={16} /> Call</a> : null}
+                {vendor.sms_href ? <a className="vp-btn vp-btn--grey" href={vendor.sms_href}><MessageCircle size={16} /> Text</a> : null}
+                {directions ? <a className="vp-btn vp-btn--grey" href={directions} target="_blank" rel="noreferrer"><Navigation size={16} /> Directions</a> : null}
+                <button type="button" className="vp-btn vp-btn--grey" onClick={share}><Share2 size={16} /> Share</button>
+              </div>
+              {shareNote ? <div className="vp-share-note" role="status">{shareNote}</div> : null}
+            </div>
+          </div>
+        </section>
+
+        <main className="vp-wrap vp-stack">
+          <VendorPointsLine vendor={vendor} isAuthenticated={isAuthenticated} explainer={pointsExplainerCard} />
+          <ReviewsSection vendor={vendor} />
+          {aboutCard}
+          {placeCards}
+        </main>
+      </div>
+    );
+  }
+
   return (
     <div className="dashboard-page vp-page">
       <AppNav />
@@ -690,32 +836,10 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
       <main className="vp-wrap vp-layout">
         <div className="vp-col">
           {isAuthenticated && vendorId ? <VendorWalletCard vendorId={vendorId} vendorName={vendor.name} /> : null}
-          {description || website || googleBusinessHref ? (
-            <section className="vp-card">
-              <h2>About the shop</h2>
-              {description ? <p className="vp-lead">{description}</p> : null}
-              {website || googleBusinessHref ? (
-                <div className="vp-links">
-                  {website ? <a href={website} target="_blank" rel="noreferrer">{webLabel(website)} ↗</a> : null}
-                  {googleBusinessHref ? <a href={googleBusinessHref} target="_blank" rel="noreferrer">Google Business profile ↗</a> : null}
-                </div>
-              ) : null}
-            </section>
-          ) : null}
+          {aboutCard}
 
-          {pointsRows ? (
-            <section className="vp-card vp-points" id="how-points-work" aria-labelledby="vp-points-title">
-              <h2 id="vp-points-title">How points work</h2>
-              <ul className="vp-points-list">
-                {pointsRows.map((row) => (
-                  <li key={row.key}>
-                    <b>{row.title}</b>
-                    <span>{row.detail}</span>
-                  </li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
+          {pointsExplainerCard}
+
 
           {tiers.length ? (
             <section className="vp-card vp-booking">
@@ -946,48 +1070,7 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
             </section>
           ) : null}
 
-          {hours ? (
-            <section className="vp-card">
-              <div className="vp-card-head">
-                <h3>Hours</h3>
-                {openStatus ? (
-                  <span className={`vp-tag ${openStatus.isOpen ? "vp-tag--open" : ""}`}>{openStatus.isOpen ? "Open now" : "Closed"}</span>
-                ) : null}
-              </div>
-              <div className="vp-hours">
-                {hours.map((day) => (
-                  <div key={day.key} className={day.key === openStatus?.todayKey ? "is-today" : ""}>
-                    <span>{day.label}{day.key === openStatus?.todayKey ? " · today" : ""}</span>
-                    <span>{day.text}</span>
-                  </div>
-                ))}
-              </div>
-            </section>
-          ) : null}
-
-          {address || collection ? (
-            <section className="vp-card">
-              {address ? <div className="vp-map-addr">{address}</div> : null}
-              {directions ? <a className="vp-small" href={directions} target="_blank" rel="noreferrer">Get directions ↗</a> : null}
-              {collection ? (
-                <>
-                  <div className="vp-step-h">Drop-off &amp; pickup</div>
-                  <p className="vp-body">{collection}</p>
-                </>
-              ) : null}
-            </section>
-          ) : null}
-
-          {contactRows.length ? (
-            <section className="vp-card vp-card--tight">
-              <h3>Contact</h3>
-              <div className="vp-rows">
-                {contactRows.map(([label, value]) => (
-                  <div key={label}><span>{label}</span>{value}</div>
-                ))}
-              </div>
-            </section>
-          ) : null}
+          {placeCards}
         </aside>
       </main>
 

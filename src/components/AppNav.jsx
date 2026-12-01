@@ -127,6 +127,9 @@ const AppNav = ({
   // Home's points pill (features/points/PointsChip), beside New match; stays visible on
   // mobile, next to the avatar. Home passes it; every other page leaves it out.
   pointsChip = null,
+  // Phones (under 480px): the logo without the wordmark, so the location pill and the
+  // buttons fit in one row without a truncated "The Tennis Pl…". The shop page uses it.
+  compactBrand = false,
 }) => {
   const { isAuthenticated, logout, user } = useAuth();
   const myWeekOn = isMyWeekEnabled();
@@ -545,7 +548,7 @@ const AppNav = ({
         />
       ) : null}
       <header
-        className={`app-nav${homeHeader ? " app-nav--home" : ""}${mobileCenter ? " app-nav--has-mobile-center" : ""}${
+        className={`app-nav${homeHeader ? " app-nav--home" : ""}${compactBrand ? " app-nav--compact-brand" : ""}${mobileCenter ? " app-nav--has-mobile-center" : ""}${
           isUserMenuOpen || isNotificationsOpen ? " app-nav--menu-open" : ""
         }`}
       >

@@ -73,3 +73,25 @@ export const walletEntryLine = (entry) => {
   const change = entry?.kind === "credit" ? `${sign}${walletDollars(size)}` : `${sign}${plural(size, "point")}`;
   return { label, change };
 };
+
+/**
+ * The shop page's slim points line (shop booking v2), before "Details":
+ * "192 points · $5 off ready", "45 points · 55 more to $5 off", with " · $12 store credit"
+ * when they hold some. Signed out, or no wallet yet: "Earn 1 point per $1 here" from the
+ * shop's own settings. Null when the shop doesn't do points and they hold nothing.
+ */
+export const shopPointsLine = (wallet, shopPoints) => {
+  if (wallet && (wallet.loyalty_enabled || num(wallet.points) > 0 || num(wallet.credit_cents) > 0)) {
+    const parts = [];
+    if (wallet.loyalty_enabled || num(wallet.points) > 0) {
+      parts.push(plural(num(wallet.points), "point"));
+      parts.push(num(wallet.redeemable_cents) > 0
+        ? `${walletDollars(wallet.redeemable_cents)} off ready`
+        : `${num(wallet.points_to_next_reward)} more to ${walletDollars(wallet.redeem_block_cents)} off`);
+    }
+    if (num(wallet.credit_cents) > 0) parts.push(`${walletDollars(wallet.credit_cents)} store credit`);
+    return parts.join(" · ");
+  }
+  const perDollar = num(shopPoints?.points_per_dollar);
+  return perDollar > 0 ? `Earn ${plural(perDollar, "point")} per $1 here` : null;
+};
