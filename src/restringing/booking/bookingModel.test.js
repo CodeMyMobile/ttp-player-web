@@ -33,6 +33,7 @@ import {
   tensionAdvancedByDefault,
   tensionChoices,
   tensionGuide,
+  walletBalance,
   tensionLabel,
   tensionNote,
   tensionProblem,
@@ -455,4 +456,16 @@ test("the line under the value", () => {
   assert.equal(tensionNote(50, "std_poly"), "In the suggested range");
   assert.equal(tensionNote(55, "std_poly"), "Outside the suggested 48–52 lbs");
   assert.equal(tensionNote("", "std_poly"), null);
+});
+
+// ----- Review: their balance -----
+test("Review shows what they hold, and what's left once they use some", () => {
+  const wallet = { loyalty_enabled: true, points: 192, credit_cents: 100, points_to_next_reward: 8, redeem_block_cents: 500 };
+  assert.deepEqual(walletBalance(wallet, { points: 0, creditCents: 0, pointsOffer: { points: 100 } }), {
+    have: "You have 192 points and $1 store credit", after: null, next: null,
+  });
+  assert.equal(walletBalance(wallet, { points: 100, creditCents: 100, pointsOffer: { points: 100 } }).after, "Left after this: 92 points · $0 store credit");
+  assert.equal(walletBalance({ ...wallet, points: 40, credit_cents: 0, points_to_next_reward: 60 }, { pointsOffer: null }).next, "60 points more to your next $5 off");
+  assert.equal(walletBalance({ points: 0, credit_cents: 0 }, {}), null);
+  assert.equal(walletBalance(null, {}), null);
 });

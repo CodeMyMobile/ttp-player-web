@@ -972,3 +972,18 @@
 .rb-toggle--stringer {
   margin-top: 16px;
 }
+
+/* Review: what they hold, above the points and credit switches. */
+.rb-wallet__balance {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0 0 4px;
+  font-size: 14px;
+  color: var(--rb-body);
+}
+
+.rb-wallet__balance b {
+  color: var(--rb-ink);
+  font-weight: 600;
+}
