@@ -173,3 +173,78 @@
   line-height: 1.5;
   white-space: nowrap;
 }
+
+/* The one-time intro banner at the top of home. */
+.home-v2 .home-points-intro {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  border: 1px solid var(--home-primary-border);
+  border-radius: 14px;
+  background: var(--home-primary-soft);
+  color: var(--home-primary-soft-ink);
+}
+
+.home-v2 .home-points-intro p {
+  flex: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.home-v2 .home-points-intro a {
+  color: var(--home-primary-soft-ink);
+  font-weight: 700;
+}
+
+.home-v2 .home-points-intro__close,
+.home-v2 .home-points-toast__close {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  margin: -6px -6px -6px 0;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+/* "+25 points for organising a match": bottom centre, above the mobile tab bar. */
+.home-v2 .home-points-toast-region {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+  z-index: 60;
+  display: flex;
+  justify-content: center;
+  padding: 0 16px;
+  pointer-events: none;
+}
+
+.home-v2 .home-points-toast {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 420px;
+  padding: 10px 12px 10px 14px;
+  border-radius: 14px;
+  background: var(--home-primary-soft-ink);
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 600;
+  box-shadow: 0 10px 24px rgba(17, 24, 39, 0.2);
+  pointer-events: auto;
+}
+
+@media (min-width: 768px) {
+  .home-v2 .home-points-toast-region {
+    bottom: 32px;
+  }
+}

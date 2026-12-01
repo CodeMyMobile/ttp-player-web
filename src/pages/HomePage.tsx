@@ -27,6 +27,8 @@ import { useRestringActivity } from "../hooks/useRestringActivity";
 import { isHomeFindPlayersEnabled, isHomePointsEnabled, isMyWeekEnabled } from "../utils/featureFlags";
 import { PointsCard } from "../features/points/PointsCard";
 import { PointsChip } from "../features/points/PointsChip";
+import { PointsIntroBanner } from "../features/points/PointsIntroBanner";
+import { PointsToast } from "../features/points/PointsToast";
 import { useHomePoints } from "../features/points/useHomePoints";
 import { useMyWeek } from "../features/myWeek/useMyWeek";
 import { buildActionRows } from "../utils/homeActionNeeded";
@@ -103,6 +105,8 @@ export default function HomePage() {
       />
 
       <main className="home-v2__main">
+        <PointsIntroBanner state={points} />
+
         <UpNext
           days={week.days}
           loading={week.loading}
@@ -149,6 +153,8 @@ export default function HomePage() {
       </main>
 
       {findPlayersOn ? connect.modals : null}
+
+      <PointsToast state={points} />
 
       <MobileHomeBottomNav />
     </div>
