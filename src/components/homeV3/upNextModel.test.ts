@@ -95,6 +95,15 @@ test("nothing booked: no card", () => {
 
 test("the forecast goes after the venue", () => {
   const upNext = buildUpNext(week([dingles()]), MORNING);
-  assert.equal(upNextCard(upNext, "64° sunny")?.detail, "Penmar Rec Center · 64° sunny · 2 of 8 in");
+  const sunny = { text: "64° sunny", icon: "sun" as const, warm: true };
+  assert.equal(upNextCard(upNext, sunny)?.detail, "Penmar Rec Center · 64° sunny · 2 of 8 in");
+  assert.deepEqual(upNextCard(upNext, sunny)?.detailParts, { before: "Penmar Rec Center", weather: sunny, after: "2 of 8 in" });
   assert.equal(upNextCard(upNext, null)?.detail, "Penmar Rec Center · 2 of 8 in");
+});
+
+test("one spot left: the button says so", () => {
+  const card = upNextCard(buildUpNext(week([dingles({ player_limit: 3 })]), MORNING));
+  assert.equal(card?.detail, "Penmar Rec Center · 2 of 3 in");
+  assert.equal(card?.shareLabel, "1 spot left · Share");
+  assert.equal(upNextCard(buildUpNext(week([dingles()]), MORNING))?.shareLabel, "Share to fill");
 });

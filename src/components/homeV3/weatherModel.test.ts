@@ -3,7 +3,7 @@ import test from "node:test";
 
 import type { WeekItem } from "../../features/myWeek/types";
 import type { UpNextEntry } from "../../utils/homeUpNext";
-import { weatherLabel, weatherQuery } from "./weatherModel";
+import { weatherLabel, weatherQuery, weatherView } from "./weatherModel";
 
 const entry = (item: Partial<WeekItem>): UpNextEntry =>
   ({
@@ -47,7 +47,28 @@ test("no coordinates, or no set time: no weather", () => {
 
 test("the words: temperature and the forecast in lower case", () => {
   assert.equal(weatherLabel({ temperature_f: 64, short_forecast: "Sunny" }), "64° sunny");
-  assert.equal(weatherLabel({ temperature_f: 58, short_forecast: "Chance Light Rain" }), "58° chance light rain");
+  assert.equal(weatherLabel({ temperature_f: 58, short_forecast: "Chance Light Rain" }), "58° rain");
   assert.equal(weatherLabel({ temperature_f: null, short_forecast: "Sunny" }), "sunny");
   assert.equal(weatherLabel(null), null);
+});
+
+test("the icon, the short word and the colour from NWS's forecast", () => {
+  const view = (short_forecast: string, extra = {}) => weatherView({ temperature_f: 64, short_forecast, is_daytime: true, wind_mph: 5, ...extra });
+  assert.deepEqual(view("Sunny"), { text: "64° sunny", icon: "sun", warm: true });
+  assert.deepEqual(view("Mostly Sunny"), { text: "64° sunny", icon: "sun", warm: true });
+  assert.deepEqual(view("Partly Sunny"), { text: "64° partly cloudy", icon: "partSun", warm: true });
+  assert.deepEqual(view("Mostly Cloudy"), { text: "64° cloudy", icon: "cloud", warm: false });
+  assert.deepEqual(view("Chance Rain Showers"), { text: "64° showers", icon: "rain", warm: false });
+  assert.deepEqual(view("Light Rain"), { text: "64° rain", icon: "rain", warm: false });
+  // Night: a moon, and not warm.
+  assert.deepEqual(view("Clear", { is_daytime: false }), { text: "64° clear", icon: "moon", warm: false });
+  assert.deepEqual(view("Partly Cloudy", { is_daytime: false }), { text: "64° partly cloudy", icon: "partMoon", warm: false });
+  // Windy over 15 mph: the wind icon, and "· windy" after the condition.
+  assert.deepEqual(view("Sunny", { wind_mph: 20 }), { text: "64° sunny · windy", icon: "wind", warm: true });
+  assert.equal(view("Sunny", { wind_mph: 15 })?.icon, "sun", "15 mph isn't over 15");
+  // Anything else: the words, no icon.
+  assert.deepEqual(view("Patchy Fog"), { text: "64° patchy fog", icon: null, warm: false });
+  assert.deepEqual(view("Chance Showers And Thunderstorms"), { text: "64° chance showers and thunderstorms", icon: null, warm: false });
+  // An older API without isDaytime or wind: day, not windy.
+  assert.deepEqual(weatherView({ temperature_f: 64, short_forecast: "Sunny" }), { text: "64° sunny", icon: "sun", warm: true });
 });

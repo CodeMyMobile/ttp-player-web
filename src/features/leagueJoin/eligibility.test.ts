@@ -122,7 +122,7 @@ test("API-shaped league and profile fields are accepted", () => {
   });
 });
 
-test("calculated NTRP qualifies a rated player before TRP fields or missing USTA", () => {
+test("calculated NTRP qualifies a rated player before TPR fields or missing USTA", () => {
   const result = evaluateLeagueEligibility({
     league: {
       gender: "men",

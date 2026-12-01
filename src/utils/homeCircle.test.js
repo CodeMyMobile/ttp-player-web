@@ -118,10 +118,10 @@ test("a class from my coach shows the coach, price and spots, and only claims my
   assert.equal(rows[1].chip, null);
 });
 
-test("a class half a level from mine is near my level, and an older API's bare flag claims nothing", () => {
+test("a class a quarter from mine is near my level, and an older API's bare flag claims nothing", () => {
   const rows = buildCircleRows({
     group_lessons: [
-      { lesson_id: 1, title: "4.0 Culver Liveball", level_min: 4, level_max: 4, viewer_level: 4.5, at_your_level: true },
+      { lesson_id: 1, title: "4.25 Culver Liveball", level_min: 4.25, level_max: 4.25, viewer_level: 4.5, at_your_level: true },
       { lesson_id: 2, title: "4.0 Drills", at_your_level: true },
     ],
   });

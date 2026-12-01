@@ -3,6 +3,10 @@ import { request } from "./http";
 export interface Forecast {
   temperature_f: number | null;
   short_forecast: string | null;
+  /** NWS's isDaytime for that hour; false after sunset. Absent from older API builds. */
+  is_daytime?: boolean | null;
+  /** The hour's wind, the top of NWS's range ("10 to 15 mph" -> 15). */
+  wind_mph?: number | null;
 }
 
 /**

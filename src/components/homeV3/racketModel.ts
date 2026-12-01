@@ -10,6 +10,8 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 export interface RacketDue {
   due: boolean;
+  /** Past the rule: more matches, or more days, than it takes to be due. */
+  overdue?: boolean;
   /** 0–100: how far towards due, the larger of matches and days. */
   percent: number;
   matches: number;
@@ -26,15 +28,22 @@ export const racketDue = (
   const played = Math.max(0, Math.floor(Number(matches) || 0));
   const days = Math.max(0, Math.floor((now - sinceMs) / DAY_MS));
   const share = Math.max(played / rule.matches, days / rule.days);
-  return { due: played >= rule.matches || days >= rule.days, percent: Math.min(100, Math.round(share * 100)), matches: played, days };
+  return {
+    due: played >= rule.matches || days >= rule.days,
+    overdue: played > rule.matches || days > rule.days,
+    percent: Math.min(100, Math.round(share * 100)),
+    matches: played,
+    days,
+  };
 };
 
 /** "11 matches since your last restring", or the days when that's what made it due. */
 export const sinceLine = (state: RacketDue): string => {
-  if (state.matches > 0 || state.days < RESTRING_DUE_DAYS) {
-    return `${state.matches} match${state.matches === 1 ? "" : "es"} since your last restring`;
-  }
-  return `${state.days} days since your last restring`;
+  const since =
+    state.matches > 0 || state.days < RESTRING_DUE_DAYS
+      ? `${state.matches} match${state.matches === 1 ? "" : "es"} since your last restring`
+      : `${state.days} days since your last restring`;
+  return state.overdue ? `Overdue · ${since}` : since;
 };
 
 /** The bar's label: progress towards the due rule, never "string wear" (we don't measure it). */

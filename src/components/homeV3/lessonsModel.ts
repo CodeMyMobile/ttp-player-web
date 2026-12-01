@@ -4,7 +4,7 @@
 // API's matched suggestions (POST /player/getchecklocation, already scored with level in it).
 // No ranking beyond that yet. Pure, so it's tested.
 import type { LevelMatchedLesson } from "../../features/leagueDashboard/levelMatchedLessons";
-import { formatPlayerLevel } from "../../utils/groupLessonLevelFit";
+import { formatPlayerLevel, levelBandFromText } from "../../utils/groupLessonLevelFit";
 import { levelMatch } from "../../utils/levelMatch";
 
 export interface HomeLessonRow {
@@ -48,6 +48,18 @@ export const tennisPlanCoachIds = (value: unknown): Set<number> =>
       .filter((id) => Number.isInteger(id) && id > 0),
   );
 
+/**
+ * A class's title for one line, and what was in brackets for the subline: "Liveball Intensive
+ * (2h, curated 3.5-4.0 group)" -> { title: "Liveball Intensive", extra: "2h, curated 3.5-4.0 group" }.
+ */
+export const splitLessonTitle = (title: string): { title: string; extra: string | null } => {
+  const match = title.match(/^(.*?)\s*\(([^)]*)\)\s*(.*)$/);
+  if (!match) return { title: title.trim(), extra: null };
+  const head = `${match[1]} ${match[3]}`.replace(/\s{2,}/g, " ").trim();
+  const extra = match[2].trim();
+  return head ? { title: head, extra: extra || null } : { title: title.trim(), extra: null };
+};
+
 export const homeLessonRows = (
   lessons: LevelMatchedLesson[],
   level: number | null,
@@ -60,6 +72,10 @@ export const homeLessonRows = (
       fit === "exact" && level !== null ? `Your level · ${formatPlayerLevel(level)}` : fit === "near" ? "Near your level" : null,
       lesson.coachId && ownCoachIds.has(lesson.coachId) ? "Tennis Plan class" : null,
     ].filter((tag): tag is string => Boolean(tag));
+    const { title, extra } = splitLessonTitle(lesson.title);
+    // The class's level only when nothing else on the row says it: not in the title or its
+    // bracket, and not already "Your level · 4.5".
+    const levelShown = Boolean(levelBandFromText(lesson.title)) || fit === "exact";
     const startsAt = lesson.startsAt;
     const day = sameDay(startsAt, now)
       ? "Today"
@@ -68,8 +84,8 @@ export const homeLessonRows = (
       id: lesson.id,
       day,
       time: startsAt.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }),
-      title: lesson.title,
-      detail: [lesson.levelPill, lesson.coachName, lesson.price ?? null].filter(Boolean).join(" · "),
+      title,
+      detail: [extra, levelShown ? null : lesson.levelPill, lesson.coachName, lesson.price ?? null].filter(Boolean).join(" · "),
       tags,
       path: lesson.path,
     };

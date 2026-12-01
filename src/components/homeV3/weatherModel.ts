@@ -61,11 +61,67 @@ export const weatherQuery = (entry: UpNextEntry | null): WeatherQuery | null => 
   return { lat, lng, at };
 };
 
-/** "64° sunny", "58° chance light rain"; null when there's nothing to say. */
-export const weatherLabel = (forecast: Forecast | null | undefined): string | null => {
+export type WeatherIcon = "sun" | "moon" | "partSun" | "partMoon" | "cloud" | "rain" | "wind";
+
+export interface WeatherView {
+  /** "64° sunny", "58° showers · windy", "61° clear". */
+  text: string;
+  /** Null for anything without one of ours (fog, snow, storms): text only. */
+  icon: WeatherIcon | null;
+  /** Amber text for sunny and partly sunny daytime weather, grey for the rest. */
+  warm: boolean;
+}
+
+/** Wind over this is "windy". */
+export const WINDY_MPH = 15;
+
+type Condition = "sunny" | "partly cloudy" | "cloudy" | "showers" | "rain" | "clear";
+
+/** NWS's phrase as one of a few short words, or null when it isn't one of them. */
+const conditionOf = (phrase: string, day: boolean): Condition | null => {
+  const text = phrase.toLowerCase();
+  if (!text) return null;
+  if (/thunder|snow|sleet|ice|flurr|fog|haze|smoke|dust|blizzard|hail/.test(text)) return null;
+  if (/shower/.test(text)) return "showers";
+  if (/rain|drizzle/.test(text)) return "rain";
+  if (/partly (sunny|cloudy|clear)/.test(text)) return "partly cloudy";
+  if (/mostly cloudy|cloudy|overcast/.test(text)) return "cloudy";
+  if (/sunny|clear|fair/.test(text)) return day ? "sunny" : "clear";
+  return null;
+};
+
+/**
+ * What Up next shows for the forecast: the temperature and a short condition, an icon, and
+ * whether it's warm-coloured. Night (NWS's isDaytime false) gets a moon, not a sun. Wind over
+ * 15 mph adds "· windy" and the wind icon. A phrase we don't map is shown as NWS says it,
+ * lower case, with no icon. Null when there's nothing to show.
+ */
+export const weatherView = (forecast: Forecast | null | undefined): WeatherView | null => {
   if (!forecast) return null;
   const temperature = Number(forecast.temperature_f);
-  const summary = String(forecast.short_forecast ?? "").trim().toLowerCase();
-  const parts = [Number.isFinite(temperature) && forecast.temperature_f !== null ? `${Math.round(temperature)}°` : null, summary || null];
-  return parts.some(Boolean) ? parts.filter(Boolean).join(" ") : null;
+  const hasTemperature = forecast.temperature_f !== null && forecast.temperature_f !== undefined && Number.isFinite(temperature);
+  const phrase = String(forecast.short_forecast ?? "").trim();
+  const day = forecast.is_daytime !== false;
+  const condition = conditionOf(phrase, day);
+  const windy = Number(forecast.wind_mph) > WINDY_MPH;
+  const words = condition ?? (phrase ? phrase.toLowerCase() : null);
+  const text = [hasTemperature ? `${Math.round(temperature)}°` : null, words, windy ? "· windy" : null].filter(Boolean).join(" ");
+  if (!text) return null;
+  const icon: WeatherIcon | null = windy
+    ? "wind"
+    : condition === "sunny"
+      ? "sun"
+      : condition === "clear"
+        ? "moon"
+        : condition === "partly cloudy"
+          ? day ? "partSun" : "partMoon"
+          : condition === "cloudy"
+            ? "cloud"
+            : condition === "showers" || condition === "rain"
+              ? "rain"
+              : null;
+  return { text, icon, warm: day && (condition === "sunny" || condition === "partly cloudy") };
 };
+
+/** The words alone ("64° sunny"), for places that don't draw the icon. */
+export const weatherLabel = (forecast: Forecast | null | undefined): string | null => weatherView(forecast)?.text ?? null;

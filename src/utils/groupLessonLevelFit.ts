@@ -91,6 +91,13 @@ export const PLAY_UP = 0.25;
 const PLUS_REACH = 0;
 
 /**
+ * A class with an upper level ("3.5-4.0", or a single "4.0") must reach within a quarter of the
+ * player: its top at least their level less 0.25. So a 4.5 doesn't see 3.5-4.0 or 4.0 classes,
+ * which playing down alone would allow. Open bands ("4.0+") have no top and aren't affected.
+ */
+export const UPPER_REACH = 0.25;
+
+/**
  * Whether a class suits a player of this level. Compared at the level the player is shown
  * (the nearest half, as on the "Your level" chip), so a played 4.6 listed as 4.5 gets the
  * same classes as a 4.5.
@@ -98,6 +105,7 @@ const PLUS_REACH = 0;
 export const fitsPlayerLevel = (band: LevelBand | null, playerLevel: number): boolean => {
   if (band === null) return true;
   const level = Math.round(playerLevel * 2) / 2;
+  if (band.max !== null && band.max < level - UPPER_REACH) return false;
   const top = band.max ?? band.min + PLUS_REACH;
   return level >= band.min - PLAY_UP && level <= top + PLAY_DOWN;
 };

@@ -5,9 +5,13 @@ import type { HomeSeason } from "../../hooks/useHomeStatus";
 
 export interface HomeLeagueRow {
   id: string;
+  /** The league's full name, for labels. */
   name: string;
-  /** { place: "5th", of: "of 16" }, or null before the season has a table. */
-  badge: { place: string; of: string } | null;
+  /** "4.5 · Fall Flex", "Women's 3.5–4.0 · Fall Flex": no "League" or year. */
+  shortName: string;
+  /** { place: "5th", of: "of 16" }, or { place: "8", of: "to play" } before their first match;
+   *  null before the season has a table. */
+  badge: { place: string; of: string; label: string } | null;
   /** "4 of 15 played · 2 weeks left", or "Fixtures aren't out yet". */
   line: string;
   href: string;
@@ -30,6 +34,22 @@ export const ordinal = (value: number): string => {
   }
 };
 
+/**
+ * The league's name for home's list: without "League" or a year, and the level (with anything
+ * before it, like "Women's") set off with a dot. "4.5 Fall Flex League" -> "4.5 · Fall Flex",
+ * "Women's 3.5–4.0 Fall Flex League 2026" -> "Women's 3.5–4.0 · Fall Flex". A name without a
+ * level just loses "League" and the year. The league's own page keeps the full name.
+ */
+export const shortLeagueName = (name: string): string => {
+  const trimmed = name
+    .replace(/\b(19|20)\d{2}\b/g, "")
+    .replace(/\bleague\b/gi, "")
+    .replace(/\s{2,}/g, " ")
+    .trim();
+  const match = trimmed.match(/^(.*?\d\.\d+(?:\s*[–-]\s*\d\.\d+)?\+?)\s+(.+)$/);
+  return (match ? `${match[1]} · ${match[2]}` : trimmed) || name;
+};
+
 const weeksLine = (weeks: number | null): string | null => {
   if (weeks === null || !Number.isFinite(weeks) || weeks < 0) return null;
   if (weeks === 0) return "Ends this week";
@@ -39,14 +59,21 @@ const weeksLine = (weeks: number | null): string | null => {
 export const homeLeagueRows = (seasons: HomeSeason[]): HomeLeagueRow[] =>
   seasons.map((season) => {
     const { rank, total, matchesPlayed = 0, matchesTotal = 0, preSeason } = season.enrichment;
-    const ranked = !preSeason && Number(rank) > 0 && Number(total) > 0;
+    // Before their first match a place means nothing (everyone's tied): say what's left.
+    const toPlay = !preSeason && matchesPlayed === 0 && matchesTotal > 0;
+    const ranked = !preSeason && !toPlay && Number(rank) > 0 && Number(total) > 0;
     const parts = preSeason
       ? ["Fixtures aren't out yet"]
       : [matchesTotal > 0 ? `${matchesPlayed} of ${matchesTotal} played` : null, weeksLine(season.weeksLeft)];
     return {
       id: season.id,
       name: season.name || "League",
-      badge: ranked ? { place: ordinal(Number(rank)), of: `of ${total}` } : null,
+      shortName: shortLeagueName(season.name || "League"),
+      badge: toPlay
+        ? { place: String(matchesTotal), of: "to play", label: `${matchesTotal} to play` }
+        : ranked
+          ? { place: ordinal(Number(rank)), of: `of ${total}`, label: `${ordinal(Number(rank))} of ${total}` }
+          : null,
       line: parts.filter(Boolean).join(" · "),
       href: `/leagues/${season.id}/dashboard`,
     };
