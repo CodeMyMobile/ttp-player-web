@@ -74,17 +74,17 @@ test("at most three rows; the players line", () => {
   assert.equal(playersNearLine(0), null);
 });
 
-test("circle wins: the winner, score with dashes, when, and their rating after", () => {
+test("circle wins: who beat whom, score with dashes, when, and their level after (NTRP, never raw TPR)", () => {
   const rows = circleWinRows(
     [
-      { result_id: 1, played_at: "2026-11-30", winner: { id: 20, full_name: "Artur Chen", picture: null }, loser: { id: 21, full_name: "Ben Ito" }, score: "6-4, 7-5", retired: false, rating_after: 4.1234 },
+      { result_id: 1, played_at: "2026-11-30", winner: { id: 20, full_name: "Artur Chen", picture: null }, loser: { id: 21, full_name: "Ben Ito" }, score: "6-4, 7-5", retired: false, rating_after: 6.5, ntrp_after: 4.25 },
       { result_id: 2, played_at: "2026-11-28", winner: { id: 22, full_name: "Cara Diaz", picture: "https://x/c.jpg" }, loser: { id: 23, full_name: "Dee Fox" }, score: "6-1", retired: true, rating_after: null },
     ],
     NOW,
   );
   assert.deepEqual(rows.map((row) => [row.title, row.detail, row.href, row.cta]), [
-    ["Artur won 6–4, 7–5", "Yesterday · now TPR 4.1", "/players/20", null],
-    ["Cara won 6–1 (retired)", "Sat", "/players/22", null],
+    ["Artur beat Ben 6–4, 7–5", "Yesterday · now NTRP 4.25", "/players/20", null],
+    ["Cara beat Dee 6–1 (retired)", "Sat", "/players/22", null],
   ]);
   assert.equal(rows[0].initials, "AC");
 });
@@ -99,4 +99,12 @@ test("open matches come before results, three rows in all", () => {
   const three = circleActivityRows({ matches: [1, 2, 3].map((id) => match({ match_id: id })) }, { now: NOW });
   assert.deepEqual(circleRows(three, wins).map((row) => row.key), ["match-1", "match-2", "result-1"], "a result isn't crowded out");
   assert.deepEqual(circleRows(three, []).map((row) => row.key), ["match-1", "match-2", "match-3"]);
+});
+
+test("a raw TPR is never shown: no NTRP equivalent, no rating", () => {
+  const [row] = circleWinRows(
+    [{ result_id: 3, played_at: "2026-11-30", winner: { id: 20, full_name: "Artur Chen", picture: null }, loser: { id: 21, full_name: "Ben Ito" }, score: "6-4", retired: false, rating_after: 6.5, ntrp_after: null }],
+    NOW,
+  );
+  assert.equal(row.detail, "Yesterday");
 });

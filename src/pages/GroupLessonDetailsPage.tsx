@@ -962,7 +962,7 @@ const GroupLessonDetailsPage = () => {
    * `usta_rating` and ONLY `usta_rating`. It is the one rating field a player can
    * write, it is on the NTRP scale the quiz produces, and the seeding logic
    * converts it properly through RATING_CONFIG.seedLookup when it needs a ladder
-   * seed. `self_rated_seed`, `starting_rating` and `current_rating` are all TRP
+   * seed. `self_rated_seed`, `starting_rating` and `current_rating` are all TPR
    * and are written by the rating engine — putting an NTRP number in any of them
    * seeds the player about a level and a half low.
    *

@@ -36,8 +36,9 @@ test("reads the external listings' ranges, including quarter levels", () => {
   assert.deepEqual(classLevelBand({ title: "3.5-4.0 Ladies Liveball" }), { min: 3.5, max: 4 });
   assert.equal(fitsPlayerLevel(classLevelBand({ title: "2.75 - 3.25 Live Ball" }), 3), true);
   assert.equal(fitsPlayerLevel(classLevelBand({ title: "2.75 - 3.25 Live Ball" }), 3.5), true);
-  // Half a level down: a 3.5 can play in a class that tops out at 3.0.
-  assert.equal(fitsPlayerLevel(classLevelBand({ title: "Skills & Drills: 2.5 - 3.0" }), 3.5), true);
+  // A class with a top must reach within a quarter: one topping out at 3.0 is for up to 3.25.
+  assert.equal(fitsPlayerLevel(classLevelBand({ title: "Skills & Drills: 2.5 - 3.0" }), 3.5), false);
+  assert.equal(fitsPlayerLevel(classLevelBand({ title: "Skills & Drills: 2.75 - 3.25" }), 3.5), true);
   assert.equal(fitsPlayerLevel(classLevelBand({ title: "Skills & Drills: 2.5 - 3.0" }), 4), false);
   assert.equal(fitsPlayerLevel(classLevelBand({ title: "2.75 - 3.25 Live Ball" }), 4.5), false);
 });
@@ -47,12 +48,13 @@ const fitsFor = (level) =>
     .filter(([, lesson]) => fitsPlayerLevel(classLevelBand(lesson), level))
     .map(([name]) => name);
 
-test("a 3.5 player sees the 3.5 and 3.0 classes, not the 4.0 and 4.5+ liveballs", () => {
-  assert.deepEqual(fitsFor(3.5), ["sal35", "advBeginner", "intensive", "chaparal"]);
+test("a 3.5 player sees the 3.5 classes, not the 3.0 class or the 4.0 and 4.5+ liveballs", () => {
+  assert.deepEqual(fitsFor(3.5), ["sal35", "intensive", "chaparal"]);
 });
 
-test("a 4.5 player sees the 4.0 and 4.5 classes, not the 3.5+ liveball", () => {
-  assert.deepEqual(fitsFor(4.5), ["liveball40", "liveball45", "intensive", "chaparal"]);
+test("a 4.5 player sees the 4.5+ liveball, not the 4.0, the 3.5-4.0 intensive or the 3.5+", () => {
+  // Paul: a class's top must be at least the player's level less 0.25.
+  assert.deepEqual(fitsFor(4.5), ["liveball45", "chaparal"]);
 });
 
 test("a 4.0 player may join a 3.5+ class; a 3.5+ isn't half a level below a 4.5", () => {

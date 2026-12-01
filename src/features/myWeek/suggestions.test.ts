@@ -152,7 +152,7 @@ test("a coach class claims a level only from its band, never from the old at_you
   const reasons = coachClassSuggestions(
     [
       { ...base, lesson_id: 14, at_your_level: true },
-      { ...base, lesson_id: 15, level_min: 4, level_max: 4, viewer_level: 4.5 },
+      { ...base, lesson_id: 15, level_min: 4.25, level_max: 4.25, viewer_level: 4.5 },
       { ...base, lesson_id: 16, level_min: 3, level_max: 3, viewer_level: 4.5 },
     ],
     DAYS,
@@ -180,7 +180,8 @@ test("nearby classes say 'At your level' only when their band holds the player's
     nearbyClassSuggestions([{ ...lesson, band }], DAYS, [], level)[0].reason;
   assert.equal(reasonAt({ min: 4, max: 4 }, 4), "At your level · 2 spots left");
   // The bug this fixes: a 4.0 class read "At your level" to a 4.5.
-  assert.equal(reasonAt({ min: 4, max: 4 }, 4.5), "Near your level · 2 spots left");
+  assert.equal(reasonAt({ min: 4.25, max: 4.25 }, 4.5), "Near your level · 2 spots left");
+  assert.equal(reasonAt({ min: 4, max: 4 }, 4.5), "2 spots left", "a 4.0 class's top is more than a quarter below a 4.5");
 });
 
 test("the training plan: one start item until started, then a session a day and the rest day", () => {

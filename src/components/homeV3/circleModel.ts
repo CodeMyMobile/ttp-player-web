@@ -1,7 +1,7 @@
 // Home v3's "Your circle": what people the player knows are up to. Open matches
 // from GET /matches/circle (people they've added or played, in a match that still has room):
 // "Federico is looking to hit" (singles or no format), "Samuel is hosting Dingles"; then recent
-// wins (GET /player/circle/results): "Artur won 6–4, 7–5 · now TPR 4.1". A coach's classes
+// wins (GET /player/circle/results): "Artur beat Ben 6–4, 7–5 · now NTRP 4.25". A coach's classes
 // from that endpoint belong to "Lessons and coaches", not here. Pure, so it's tested.
 import type { CircleWin } from "../../api/circle";
 import type { CircleMatch, CirclePerson, CircleResponse } from "../../utils/homeCircle";
@@ -110,15 +110,24 @@ const dayLabel = (date: string, now: Date): string => {
   return played.toLocaleDateString("en-US", { weekday: "short" });
 };
 
-/** "Artur won 6–4, 7–5", "Yesterday · now TPR 4.1", to the winner's profile. */
+/** "4.25" or "4.5": a level as levels are written (halves to one place, quarters to two). */
+const ntrpText = (value: number) => (Number.isInteger(value * 2) ? value.toFixed(1) : value.toFixed(2));
+
+/**
+ * "Artur beat Ben 6–4, 7–5", "Yesterday · now NTRP 4.25", to the winner's profile. The rating
+ * is shown on the NTRP scale levels use (the API's conversion of the Tennis Plan Rating), never
+ * as a raw TPR, which is on a different scale (a 6.5 TPR isn't a 6.5 level).
+ */
 export const circleWinRows = (wins: CircleWin[], now: Date = new Date()): CircleActivityRow[] =>
   wins.map((win) => {
     const score = win.score ? win.score.replace(/(\d)\s*-\s*(\d)/g, "$1–$2") : null;
-    const rating = Number(win.rating_after);
+    const ntrp = Number(win.ntrp_after);
+    const hasNtrp = win.ntrp_after !== null && win.ntrp_after !== undefined && Number.isFinite(ntrp) && ntrp > 0;
+    const loser = firstName(win.loser.full_name);
     return {
       key: `result-${win.result_id}`,
-      title: `${firstName(win.winner.full_name) || "Someone you know"} won${score ? ` ${score}` : ""}${win.retired ? " (retired)" : ""}`,
-      detail: [dayLabel(win.played_at, now), win.rating_after !== null && Number.isFinite(rating) ? `now TPR ${rating.toFixed(1)}` : null]
+      title: `${firstName(win.winner.full_name) || "Someone you know"} beat ${loser || "their opponent"}${score ? ` ${score}` : ""}${win.retired ? " (retired)" : ""}`,
+      detail: [dayLabel(win.played_at, now), hasNtrp ? `now NTRP ${ntrpText(ntrp)}` : null]
         .filter(Boolean)
         .join(" · ") || null,
       avatarUrl: win.winner.picture || null,

@@ -43,8 +43,10 @@ export interface CircleWin {
   loser: { id: number; full_name: string | null };
   score: string | null;
   retired: boolean;
-  /** The winner's Tennis Plan Rating after the match, or null. */
+  /** The winner's Tennis Plan Rating (TPR) after the match, or null. */
   rating_after: number | null;
+  /** The same on the NTRP scale levels use (needs the winner's rating gender), or null. */
+  ntrp_after?: number | null;
 }
 
 /** Recent wins by people in the circle (last 7 days, not the player's own), for home. */

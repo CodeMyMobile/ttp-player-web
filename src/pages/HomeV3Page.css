@@ -263,7 +263,7 @@
   display: flex;
   align-items: center;
   gap: 12px;
-  padding: 12px 14px;
+  padding-right: 14px;
 }
 
 .home-v3-league__row + .home-v3-league__row {
@@ -274,8 +274,10 @@
   display: flex;
   flex: 1;
   min-width: 0;
+  align-self: stretch;
   align-items: center;
   gap: 12px;
+  padding: 12px 0 12px 14px;
   color: inherit;
   text-decoration: none;
 }
@@ -670,4 +672,62 @@
 .home-v3-latest__line b {
   font-weight: 600;
   color: #111827;
+}
+
+/* Before their first match: "8 / to play", quieter than a place. */
+.home-v3-league__badge--toplay {
+  background: #f3f4f6;
+}
+
+.home-v3-league__badge--toplay b {
+  color: #374151;
+}
+
+.home-v3-league__all {
+  border-top: 1px solid #f0f1f4;
+}
+
+/* Lesson titles stay on one line. */
+.home-v3-lesson__main b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Up next's buttons: Share takes the room its label needs ("1 spot left · Share" on one
+   line), Directions what's left. */
+.home-v3-upnext__actions .home-v3-btn {
+  white-space: nowrap;
+}
+
+.home-v3-upnext__actions .home-v3-btn--primary {
+  flex: 1 1 auto;
+}
+
+.home-v3-upnext__actions .home-v3-btn--secondary {
+  flex: 0 1 auto;
+  padding: 0 16px;
+}
+
+.home-v3-upnext__actions .home-v3-btn:only-child {
+  flex: 1 1 auto;
+}
+
+/* Up next's forecast: an 18px icon before "64° sunny", amber for sunny weather. */
+.home-v3-wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-weight: 600;
+  color: #374151;
+  white-space: nowrap;
+  vertical-align: bottom;
+}
+
+.home-v3-wx--warm {
+  color: #92400e;
+}
+
+.home-v3-wx__icon {
+  flex: none;
 }
