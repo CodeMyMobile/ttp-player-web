@@ -361,3 +361,15 @@
   font-size: 13px;
   font-weight: 700;
 }
+
+/* Play's dot: someone the player knows has a new open match (features/play). */
+.mbn__dot {
+  position: absolute;
+  top: -2px;
+  right: -4px;
+  width: 10px;
+  height: 10px;
+  border: 2px solid #ffffff;
+  border-radius: 9999px;
+  background: #f04438;
+}

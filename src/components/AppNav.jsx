@@ -65,6 +65,7 @@ import { isMyWeekEnabled } from "../utils/featureFlags";
 import { isTabActive, primaryNavTabs } from "../utils/navTabs";
 import { isPlaySectionsEnabled } from "../utils/playSections";
 import { badgeLabel, useMyWeekBadge } from "../features/myWeek/useMyWeek";
+import { usePlayCircleDot } from "../features/play/usePlayCircleDot";
 import "./AppNav.css";
 
 // The desktop links, from the same list as the mobile tabs (utils/navTabs). Leagues isn't one:
@@ -148,6 +149,12 @@ const AppNav = ({
   const [failedAvatarUrl, setFailedAvatarUrl] = useState(null);
   const avatarUrl = resolvedAvatarUrl && resolvedAvatarUrl !== failedAvatarUrl ? resolvedAvatarUrl : null;
   const location = useLocation();
+  // A dot on Play when someone the player knows has a new open match (features/play).
+  const playItem = navItems.find((item) => item.key === "play");
+  const playDot = usePlayCircleDot(
+    Boolean(playItem) && Boolean(isAuthenticated),
+    Boolean(playItem) && isTabActive(location.pathname, playItem.match),
+  );
   const navigate = useNavigate();
   const [isUserMenuOpen, setUserMenuOpen] = useState(false);
   const [isNotificationsOpen, setNotificationsOpen] = useState(false);
@@ -598,6 +605,9 @@ const AppNav = ({
               >
                 {createElement(item.icon, { size: 16 })}
                 <span>{item.label}</span>
+                {item.key === "play" && playDot ? (
+                  <span className="app-nav__play-dot" role="img" aria-label="New from your circle" />
+                ) : null}
                 {item.key === "my-week" && waitingCount > 0 ? (
                   <span className="app-nav__badge" aria-label={`${waitingCount} waiting on you`}>
                     {badgeLabel(waitingCount)}
