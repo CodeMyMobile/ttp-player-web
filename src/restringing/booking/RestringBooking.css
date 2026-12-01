@@ -563,3 +563,95 @@
   font-size: 15px;
   font-weight: 600;
 }
+
+/* "Or pick by feel": a 2 x 2 grid of the four groups. */
+.rb-feel {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+
+.rb-feel__tile {
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+  min-height: 78px;
+  padding: 12px 14px;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--rb-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rb-feel__tile:hover {
+  border-color: var(--rb-purple);
+  background: var(--rb-purple-soft);
+}
+
+.rb-feel__title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.25;
+}
+
+.rb-feel__from {
+  font-size: 13px;
+  color: var(--rb-body);
+}
+
+.rb-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  margin: 0 0 12px;
+}
+
+.rb-backlink {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin: 0 0 6px;
+}
+
+/* The quiz's pick: like "Same as last time", but chosen by its gauge chips. */
+.rb-again--static {
+  cursor: default;
+}
+
+.rb-again--static:hover {
+  background: var(--rb-purple-soft);
+}
+
+.rb-again--static .rb-gauges {
+  align-items: center;
+  margin-top: 8px;
+  gap: 8px;
+}
+
+/* The recommendation quiz (StringQuizSheet, styled by the shop page's CSS): its colours,
+   and above the booking screen. */
+.rb-screen .vp-quiz-backdrop {
+  --vp-ink: #101828;
+  --vp-body: #475467;
+  --vp-muted: #667085;
+  --vp-line: #e4e7ec;
+  --vp-bg: #f5f7fb;
+  --vp-soft: #f9fafb;
+  --vp-purple: #8b5cf6;
+  --vp-purple-dark: #7c3aed;
+  --vp-purple-soft: #f7f5ff;
+  --vp-purple-tint: #f1ecff;
+  z-index: 400;
+  color: var(--vp-ink);
+}
+
+.rb-screen .vp-quiz-sheet h2 {
+  margin: 8px 0 14px;
+  font-size: 20px;
+  font-weight: 700;
+}

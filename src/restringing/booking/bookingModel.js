@@ -320,3 +320,48 @@ export const displayPhone = (value) => {
   const local = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
   return local.length === 10 ? `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}` : null;
 };
+
+// ----- Pick by feel -------------------------------------------------------------------
+
+/** The four groups strings are sorted into in admin (restringing_strings.feel_group). */
+export const FEEL_GROUPS = [
+  { key: "spin", title: "Spin and bite" },
+  { key: "control", title: "Control and feel" },
+  { key: "comfort", title: "Comfort" },
+  { key: "premium", title: "Premium feel" },
+];
+
+const priceOf = (string, ctx) => bookingPriceCents({ stringId: string.id, gauge: gaugesOf(string)[0] }, ctx);
+
+/** A group's strings, cheapest first, then by brand and name. */
+export const stringsInGroup = (strings, key, ctx) =>
+  (Array.isArray(strings) ? strings : [])
+    .filter((string) => string?.feel_group === key)
+    .sort((a, b) => (priceOf(a, ctx) ?? 0) - (priceOf(b, ctx) ?? 0) || `${a.brand} ${a.name}`.localeCompare(`${b.brand} ${b.name}`));
+
+/** The grid: each group with a string in it, its count and its lowest price ("from $42.98"). */
+export const feelGroupTiles = (strings, ctx) =>
+  FEEL_GROUPS.map((group) => {
+    const members = stringsInGroup(strings, group.key, ctx);
+    const prices = members.map((string) => priceOf(string, ctx)).filter((cents) => Number.isFinite(cents));
+    return { ...group, count: members.length, fromCents: prices.length ? Math.min(...prices) : null };
+  }).filter((tile) => tile.count > 0);
+
+/**
+ * The recommendation engine's answer as booking choices: the pick's string and its suggested
+ * tension, when the shop can book that string. Null otherwise.
+ */
+export const recommendedChoice = (option, ctx) => {
+  const string = (Array.isArray(ctx?.catalog) ? ctx.catalog : []).find((row) => Number(row.id) === Number(option?.string?.id));
+  if (!string || string.in_stock === false || !tierForString(ctx.tiers, string)) return null;
+  const gauges = gaugesOf(string);
+  if (!gauges.length) return null;
+  const { chips, defaultLbs } = tensionChoices(string.category);
+  const suggested = Number(option.tension_lbs);
+  return {
+    string,
+    gauges,
+    tensionLbs: chips.includes(suggested) ? suggested : defaultLbs,
+    reasons: Array.isArray(option.reasons) ? option.reasons : [],
+  };
+};
