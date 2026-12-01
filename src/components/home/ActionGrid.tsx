@@ -1,4 +1,4 @@
-import { GraduationCap, Trophy, Users, UserSearch, Wrench } from "lucide-react";
+import { Coins, GraduationCap, Trophy, Users, UserSearch, Wrench } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ANALYTICS_EVENTS, track } from "../../utils/analytics";
@@ -41,7 +41,11 @@ export function ActionGrid({ restringBadge = null }: { restringBadge?: string | 
             <span className="home-shortcuts__tile" aria-hidden="true">
               <Icon size={24} strokeWidth={1.9} />
               {key === "restring" && restringBadge ? (
-                <span className="home-shortcuts__badge">{restringBadge}</span>
+                // A coin in the tile's corner: the words ("Use points") don't fit in a 52px
+                // tile, so they're in the link's accessible name above.
+                <span className="home-shortcuts__badge" title={restringBadge}>
+                  <Coins size={10} strokeWidth={2.5} />
+                </span>
               ) : null}
             </span>
             <span className="home-shortcuts__label">{label}</span>

@@ -1,4 +1,4 @@
-import { createElement, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createElement, useEffect, useRef, useState } from "react";
 import Autocomplete from "react-google-autocomplete";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import {
@@ -183,26 +183,11 @@ const AppNav = ({
   const openLocationPickerRef = useRef(null);
   const firstName = displayName?.split(" ")?.[0] || "Player";
 
-  // Home's pill shows the short area only when it fits untruncated; otherwise the pin alone.
-  // Re-measured when the name or the window changes.
+  // Home's pill: the short area, cut with an ellipsis when it's long (AppNav.css); the full
+  // name is in the button's title and accessible name.
   const homeArea = homeHeader
     ? homeAreaLabel({ area: locationArea, label: locationLabel === "Set location" ? null : locationLabel })
     : null;
-  const homeAreaRef = useRef(null);
-  const [homeAreaFits, setHomeAreaFits] = useState(true);
-  useLayoutEffect(() => {
-    if (!homeHeader) return undefined;
-    const measure = () => {
-      setHomeAreaFits(true);
-      requestAnimationFrame(() => {
-        const node = homeAreaRef.current;
-        setHomeAreaFits(!node || node.scrollWidth <= node.clientWidth);
-      });
-    };
-    measure();
-    window.addEventListener("resize", measure);
-    return () => window.removeEventListener("resize", measure);
-  }, [homeHeader, homeArea]);
   const ownUserId = user?.user_id ?? user?.id ?? null;
   const canShareProfile = Boolean(publicLink && publicLink.enabled && publicLink.slug);
   // The platform's computed NTRP first. calculated_ntrp is derived per request
@@ -629,11 +614,7 @@ const AppNav = ({
                 onClick={() => openLocationPickerRef.current?.()}
               >
                 <MapPin size={16} aria-hidden="true" />
-                {homeArea && homeAreaFits ? (
-                  <span ref={homeAreaRef} className="app-nav__location-area">
-                    {homeArea}
-                  </span>
-                ) : null}
+                {homeArea ? <span className="app-nav__location-area">{homeArea}</span> : null}
                 <ChevronDown size={14} aria-hidden="true" />
               </button>
             ) : (
