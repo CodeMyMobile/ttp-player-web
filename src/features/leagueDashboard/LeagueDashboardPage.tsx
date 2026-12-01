@@ -7,7 +7,7 @@
 // whole page repopulates from the new dataset.
 
 import { useEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 
 import MainLayout from "../../components/MainLayout";
 import { useAuth } from "../../context/AuthContext";
@@ -102,7 +102,10 @@ const LeagueDashboardPage = () => {
   const [section, setSection] = useState<SectionKey>("overview");
   // Home v2: the page is Schedule · Standings · Results (LeagueSectionsV2), on both branches.
   const scheduleOn = isHomeV2Enabled();
-  const [schedSection, setSchedSection] = useState<ScheduleSectionKey>("schedule");
+  // ?section=standings (home v3's "Standings" link) opens on the table.
+  const [searchParams] = useSearchParams();
+  const linkedSection: ScheduleSectionKey = searchParams.get("section") === "standings" ? "standings" : "schedule";
+  const [schedSection, setSchedSection] = useState<ScheduleSectionKey>(linkedSection);
   const bestBets = useBestBets(data?.summary.id, scheduleOn && Boolean(data) && !data?.summary.archived);
 
   // "See full standings" (mobile Overview preview) switches to the Standings
@@ -126,7 +129,8 @@ const LeagueDashboardPage = () => {
   useEffect(() => {
     setActiveTab("ladder");
     setSection("overview");
-    setSchedSection("schedule");
+    setSchedSection(linkedSection);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- only when the league changes
   }, [data?.summary.id]);
 
   // Jump to the Pending list from either branch's affordances (banner "View",
