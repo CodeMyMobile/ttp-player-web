@@ -65,6 +65,10 @@
   VITE_RESTRING_V2 = "true"
   VITE_HOME_POINTS = "true"
   VITE_SHOP_BOOKING_V2 = "true"
+  # The new home (docs/Refined.dc.html): shortcuts, Up next with weather, your league with
+  # Latest, your racket, your circle, lessons and coaches, coming up; tabs Home, Play, +,
+  # Garage, My Week on phones. Roll back: delete this line and redeploy (home v2 returns).
+  VITE_HOME_V3 = "true"
   # Not a flag: the coach accounts whose classes home v3 tags "Tennis Plan class" (Paul's).
   VITE_TENNIS_PLAN_COACH_IDS = "26"
 
