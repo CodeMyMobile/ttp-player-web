@@ -3,16 +3,22 @@ import AppNav from "../components/AppNav";
 import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
+import { YourCircle } from "../components/homeV3/YourCircle";
 import { YourLeague } from "../components/homeV3/YourLeague";
+import { circleActivityRows, playersNearLine } from "../components/homeV3/circleModel";
 import { homeLeagueRows } from "../components/homeV3/leagueModel";
 import { upNextCard } from "../components/homeV3/upNextModel";
 import { useMyWeek } from "../features/myWeek/useMyWeek";
 import { buildUpNext } from "../utils/homeUpNext";
 import { useAuth } from "../context/AuthContext";
-import { readViewerId, useActiveSeasons } from "../hooks/useHomeStatus";
+import { readViewerId, useActiveSeasons, usePlayerCircle } from "../hooks/useHomeStatus";
+import useHomePlayers from "../hooks/useHomePlayers";
+import usePlayerConnect from "../hooks/usePlayerConnect";
+import { bookedKeysFromWeekItems } from "../utils/homeBookingState";
+import { DEFAULT_HOME_RADIUS_MILES, findPlayersHref } from "../utils/homePlayerSuggestions";
 import { PointsChip } from "../features/points/PointsChip";
 import { useHomePoints } from "../features/points/useHomePoints";
-import { isHomePointsEnabled } from "../utils/featureFlags";
+import { isHomeFindPlayersEnabled, isHomePointsEnabled } from "../utils/featureFlags";
 import "./HomeV3Page.css";
 
 /**
@@ -36,6 +42,26 @@ export default function HomeV3Page() {
   const { seasons, loading: seasonsLoading } = useActiveSeasons(user);
   const leagueRows = useMemo(() => homeLeagueRows(seasons), [seasons]);
 
+  // Your circle: open matches people they know are in, then how many players are near them
+  // (Find Players' count, as home v2's carousel showed).
+  const bookedKeys = useMemo(
+    () => bookedKeysFromWeekItems([...week.days.flatMap((day) => day.items), ...week.later]),
+    [week.days, week.later],
+  );
+  const circle = usePlayerCircle(viewerId);
+  const circleRows = useMemo(() => circleActivityRows(circle.data, { bookedKeys }), [circle.data, bookedKeys]);
+  const findPlayersOn = isHomeFindPlayersEnabled();
+  const connect = usePlayerConnect({ enabled: findPlayersOn, source: "home" });
+  const homePlayers = useHomePlayers({
+    enabled: findPlayersOn,
+    token: connect.playerToken,
+    viewer: connect.matchProfile,
+    viewerLoaded: connect.matchProfileCheckLoaded,
+  });
+  const playersTotal =
+    homePlayers.status === "ready" && (homePlayers.state === "suggestions" || homePlayers.state === "hidden") ? homePlayers.total : null;
+  const playersRadius = homePlayers.status === "ready" ? homePlayers.radiusMiles : DEFAULT_HOME_RADIUS_MILES;
+
   return (
     <div className="player-home home-v3">
       {/* Logo, location, points, notifications, avatar; no greeting on a phone. */}
@@ -45,7 +71,15 @@ export default function HomeV3Page() {
       <main className="home-v3__main" aria-label="Home">
         <UpNextCard card={upNext} loading={week.loading} />
         <YourLeague rows={leagueRows} loading={seasonsLoading} />
+        <YourCircle
+          rows={circleRows}
+          playersLine={playersNearLine(playersTotal)}
+          playersHref={findPlayersHref(playersRadius)}
+          loading={circle.loading}
+        />
       </main>
+
+      {findPlayersOn ? connect.modals : null}
 
       <MobileHomeBottomNav />
     </div>
