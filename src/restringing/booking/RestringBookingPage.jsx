@@ -47,6 +47,8 @@ import {
   startingPoint,
   stepComplete,
   stringsInGroup,
+  tensionAdvancedByDefault,
+  tensionProblem,
   tensionChoices,
   tensionLabel,
 } from "./bookingModel.js";
@@ -107,6 +109,11 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   // shop can't book what it picked).
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizResult, setQuizResult] = useState(null);
+  // Tension "Advanced" (separate mains and crosses, any tension): null follows the default
+  // (open for a hybrid, a split or an off-chip tension); true or false once they toggle it.
+  const [advancedOpen, setAdvancedOpen] = useState(null);
+  // Which typed tension boxes they've left, so a problem shows after typing, not during.
+  const [tensionTouched, setTensionTouched] = useState({});
 
   // The shop, its services and its strings.
   useEffect(() => {
@@ -550,50 +557,92 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   );
   const lastTensionChosen = offerLastTension && state.tensionMode !== "stringer" &&
     Number(state.tensionLbs) === lastSetup.tensionLbs && (state.tensionCrossesLbs ?? null) === lastSetup.tensionCrossesLbs;
+  const showAdvanced = advancedOpen ?? tensionAdvancedByDefault(state, tensionChips);
+  const chipChosen = (lbs) => state.tensionMode !== "stringer" && Number(state.tensionLbs) === lbs &&
+    (state.tensionCrossesLbs === null || state.tensionCrossesLbs === undefined || state.tensionCrossesLbs === "");
+  const tensionBox = (key, label) => {
+    const value = state[key] ?? "";
+    const problem = tensionTouched[key] ? tensionProblem(value) : null;
+    return (
+      <label className="rb-field rb-field--tension">
+        <span className="rb-field__label">{label}</span>
+        <span className="rb-tension-box">
+          <input
+            type="text"
+            inputMode="decimal"
+            autoComplete="off"
+            placeholder={key === "tensionCrossesLbs" ? "Same as mains" : "52"}
+            value={value}
+            aria-invalid={Boolean(problem)}
+            onChange={(event) => update({ tensionMode: "lbs", [key]: event.target.value })}
+            onBlur={() => setTensionTouched((touched) => ({ ...touched, [key]: true }))}
+            className="rb-input"
+          />
+          <span className="rb-tension-box__unit" aria-hidden="true">lbs</span>
+        </span>
+        {problem ? <span className="rb-field__error" role="alert">{problem}</span> : null}
+      </label>
+    );
+  };
   const tensionStep = (
     <section>
       {heading("What tension?")}
-      {offerLastTension ? (
-        <button
-          type="button"
-          role="radio"
-          aria-checked={lastTensionChosen}
-          className={`rb-row rb-row--single rb-row--first${lastTensionChosen ? " is-selected" : ""}`}
-          onClick={() => update({ tensionMode: "lbs", tensionLbs: lastSetup.tensionLbs, tensionCrossesLbs: lastSetup.tensionCrossesLbs })}
-        >
-          <span className="rb-row__main">Same as last time · {tensionLabel(lastSetup)}</span>
-          <span className="rb-radio" aria-hidden="true">
-            {lastTensionChosen ? <Check size={14} strokeWidth={3} /> : null}
-          </span>
-        </button>
-      ) : null}
-      <div role="radiogroup" aria-label="Tension" className="rb-tension">
-        {tensionChips.map((lbs) => {
-          const selected = state.tensionMode !== "stringer" && Number(state.tensionLbs) === lbs && !state.tensionCrossesLbs;
-          return (
+      <div role="radiogroup" aria-label="Tension" className="rb-tension-options">
+        {offerLastTension ? (
+          <button
+            type="button"
+            role="radio"
+            aria-checked={lastTensionChosen}
+            className={`rb-row rb-row--single rb-row--first${lastTensionChosen ? " is-selected" : ""}`}
+            onClick={() => update({ tensionMode: "lbs", tensionLbs: lastSetup.tensionLbs, tensionCrossesLbs: lastSetup.tensionCrossesLbs })}
+          >
+            <span className="rb-row__main">Same as last time · {tensionLabel(lastSetup)}</span>
+            <span className="rb-radio" aria-hidden="true">
+              {lastTensionChosen ? <Check size={14} strokeWidth={3} /> : null}
+            </span>
+          </button>
+        ) : null}
+        <div className="rb-tension">
+          {tensionChips.map((lbs) => (
             <button
               key={lbs}
               type="button"
               role="radio"
-              aria-checked={selected}
-              className={`rb-chip rb-chip--lg${selected ? " is-selected" : ""}`}
+              aria-checked={chipChosen(lbs)}
+              className={`rb-chip rb-chip--lg${chipChosen(lbs) ? " is-selected" : ""}`}
               onClick={() => update({ tensionMode: "lbs", tensionLbs: lbs, tensionCrossesLbs: null })}
             >
               {lbs} lbs
             </button>
-          );
-        })}
+          ))}
+        </div>
+        <button
+          type="button"
+          role="radio"
+          aria-checked={state.tensionMode === "stringer"}
+          className={`rb-row rb-row--single${state.tensionMode === "stringer" ? " is-selected" : ""}`}
+          onClick={() => update({ tensionMode: "stringer", tensionCrossesLbs: null })}
+        >
+          <span className="rb-row__main">Let the stringer decide</span>
+          <span className="rb-radio" aria-hidden="true">{state.tensionMode === "stringer" ? <Check size={14} strokeWidth={3} /> : null}</span>
+        </button>
       </div>
       <button
         type="button"
-        role="radio"
-        aria-checked={state.tensionMode === "stringer"}
-        className={`rb-row rb-row--single${state.tensionMode === "stringer" ? " is-selected" : ""}`}
-        onClick={() => update({ tensionMode: "stringer", tensionCrossesLbs: null })}
+        className="rb-link rb-advanced-toggle"
+        aria-expanded={showAdvanced}
+        aria-controls="rb-advanced"
+        onClick={() => setAdvancedOpen(!showAdvanced)}
       >
-        <span className="rb-row__main">Let the stringer decide</span>
-        <span className="rb-radio" aria-hidden="true">{state.tensionMode === "stringer" ? <Check size={14} strokeWidth={3} /> : null}</span>
+        {showAdvanced ? "Hide advanced" : "Advanced: separate mains and crosses, any tension"}
       </button>
+      {showAdvanced ? (
+        <div id="rb-advanced" className="rb-advanced">
+          {tensionBox("tensionLbs", "Mains")}
+          {tensionBox("tensionCrossesLbs", "Crosses")}
+          <p className="rb-note rb-advanced__note">40 to 70 lbs. Leave crosses empty to match the mains.</p>
+        </div>
+      ) : null}
     </section>
   );
 

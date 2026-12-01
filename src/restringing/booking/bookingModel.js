@@ -81,7 +81,8 @@ export const bookingSummary = (state, { catalog }) => {
   if (state?.ownString) parts.push("Own string");
   else if (string) parts.push([shortStringName(string), clean(state.gauge)].filter(Boolean).join(" "));
   if (parts.length && state?.tensionMode === "stringer") parts.push("stringer's tension");
-  else if (parts.length && Number(state?.tensionLbs) > 0) parts.push(tensionLabel(state));
+  // Only a tension that can be booked (a half-typed or out-of-range one isn't shown).
+  else if (parts.length && parseTension(state?.tensionLbs) !== null) parts.push(tensionLabel(state));
   if (!parts.length && clean(state?.racketName)) parts.push(clean(state.racketName));
   return parts.join(" · ");
 };
@@ -94,7 +95,12 @@ export const stepComplete = (stepKey, state, { tiers, catalog }) => {
     const string = chosenString(state, catalog);
     return Boolean(string && tierForString(tiers, string) && gaugesOf(string).includes(clean(state.gauge)));
   }
-  if (stepKey === "tension") return state?.tensionMode === "stringer" || Number(state?.tensionLbs) > 0;
+  if (stepKey === "tension") {
+    if (state?.tensionMode === "stringer") return true;
+    const crossesOk = state?.tensionCrossesLbs === null || state?.tensionCrossesLbs === undefined || state?.tensionCrossesLbs === ""
+      || parseTension(state.tensionCrossesLbs) !== null;
+    return parseTension(state?.tensionLbs) !== null && crossesOk;
+  }
   return BOOKING_STEPS.slice(0, 3).every((step) => stepComplete(step.key, state, { tiers, catalog }));
 };
 
@@ -122,11 +128,48 @@ export const bookingCheckoutItem = (state, { tiers, catalog }) => {
     stringerChoosesTension: state.tensionMode === "stringer",
     racketMakeModel: state.racketName,
   });
-  const crosses = Number(state.tensionCrossesLbs);
-  const withCrosses = state.tensionMode !== "stringer" && Number.isFinite(crosses) && crosses > 0
-    ? { ...item, tension_lbs_crosses: crosses }
+  // Exactly the tension they chose (the shared builder would clamp it to the string's
+  // suggested range, undoing a typed 56 on a poly); the API checks 40-70.
+  const mains = parseTension(state.tensionLbs);
+  const crosses = parseTension(state.tensionCrossesLbs);
+  const withTension = state.tensionMode !== "stringer" && mains !== null
+    ? { ...item, tension_lbs_mains: mains, tension_lbs_crosses: crosses ?? mains }
     : item;
-  return state.racketId ? { ...withCrosses, player_racket_id: Number(state.racketId) } : withCrosses;
+  return state.racketId ? { ...withTension, player_racket_id: Number(state.racketId) } : withTension;
+};
+
+/** What the API accepts: 40 to 70 lbs. */
+export const TENSION_LIMITS = { minLbs: 40, maxLbs: 70 };
+
+/**
+ * A typed or chosen tension as pounds: a number from 40 to 70, to the nearest half pound
+ * ("52", "52.5", " 51.7 " -> 51.5). Null when it isn't one.
+ */
+export const parseTension = (value) => {
+  if (value === null || value === undefined || value === "") return null;
+  const number = Number(String(value).trim().replace(/\s*lbs?$/i, ""));
+  if (!Number.isFinite(number)) return null;
+  const rounded = Math.round(number * 2) / 2;
+  return rounded >= TENSION_LIMITS.minLbs && rounded <= TENSION_LIMITS.maxLbs ? rounded : null;
+};
+
+/** Why a typed tension can't be used, or null when it's fine (or still empty). */
+export const tensionProblem = (value) => {
+  if (value === null || value === undefined || String(value).trim() === "") return null;
+  return parseTension(value) === null ? `Enter a tension from ${TENSION_LIMITS.minLbs} to ${TENSION_LIMITS.maxLbs} lbs.` : null;
+};
+
+/**
+ * Whether the tension step opens with separate mains and crosses showing: a hybrid, a split
+ * they already have, or a tension the chips don't offer.
+ */
+export const tensionAdvancedByDefault = (state, chips) => {
+  if (state?.crossesStringId) return true;
+  if (state?.tensionMode === "stringer") return false;
+  const mains = parseTension(state?.tensionLbs);
+  const crosses = parseTension(state?.tensionCrossesLbs);
+  if (crosses !== null && crosses !== mains) return true;
+  return mains !== null && !(Array.isArray(chips) ? chips : []).includes(mains);
 };
 
 // ----- "Same as last time" ------------------------------------------------------------

@@ -13,6 +13,7 @@ import {
   lastSetupForRacket,
   lastSetupLabel,
   loadBookingDraft,
+  parseTension,
   readyByLabel,
   recommendedChoice,
   recentStrings,
@@ -22,8 +23,10 @@ import {
   stepComplete,
   stringMatchScore,
   stringsInGroup,
+  tensionAdvancedByDefault,
   tensionChoices,
   tensionLabel,
+  tensionProblem,
   tierForString,
 } from "./bookingModel.js";
 
@@ -270,4 +273,49 @@ test("the quiz's pick as choices: the string and its suggested tension, if booka
   assert.deepEqual([choice.string.name, choice.gauges, choice.tensionLbs, choice.reasons], ["Hyper-G", ["17"], 52, ["Spin for big hitters."]]);
   assert.equal(recommendedChoice({ string: { id: 1 }, tension_lbs: 61 }, feelCtx).tensionLbs, 50, "outside the range: the default");
   assert.equal(recommendedChoice({ string: { id: 99 } }, feelCtx), null);
+});
+
+// ----- Tension -----
+test("typed tension: 40 to 70 lbs, to the nearest half pound", () => {
+  assert.equal(parseTension("52"), 52);
+  assert.equal(parseTension(" 52.5 lbs"), 52.5);
+  assert.equal(parseTension("51.7"), 51.5);
+  assert.equal(parseTension(56), 56);
+  assert.equal(parseTension("39"), null);
+  assert.equal(parseTension("71"), null);
+  assert.equal(parseTension("abc"), null);
+  assert.equal(parseTension(""), null);
+  assert.equal(tensionProblem("75"), "Enter a tension from 40 to 70 lbs.");
+  assert.equal(tensionProblem(""), null);
+  assert.equal(tensionProblem("55"), null);
+});
+
+test("the order sends exactly the tension chosen, even outside the string's suggested range", () => {
+  const typed = bookingCheckoutItem({ racketName: "Blade", stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: "56", tensionCrossesLbs: "54.5" }, ctx);
+  assert.deepEqual([typed.tension_lbs_mains, typed.tension_lbs_crosses], [56, 54.5]);
+  const same = bookingCheckoutItem({ racketName: "Blade", stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: 50 }, ctx);
+  assert.deepEqual([same.tension_lbs_mains, same.tension_lbs_crosses], [50, 50]);
+  const stringer = bookingCheckoutItem({ racketName: "Blade", stringId: 21, gauge: "17", tensionMode: "stringer", tensionLbs: 50 }, ctx);
+  assert.deepEqual([stringer.tension_lbs_mains, stringer.tension_lbs_crosses], [null, null]);
+});
+
+test("the tension step is complete only with a usable tension (and crosses, if given)", () => {
+  assert.equal(stepComplete("tension", { tensionMode: "lbs", tensionLbs: "80" }, ctx), false);
+  assert.equal(stepComplete("tension", { tensionMode: "lbs", tensionLbs: "55", tensionCrossesLbs: "x" }, ctx), false);
+  assert.equal(stepComplete("tension", { tensionMode: "lbs", tensionLbs: "55", tensionCrossesLbs: "53" }, ctx), true);
+});
+
+test("advanced opens by itself for a hybrid, a split, or a tension the chips don't offer", () => {
+  const chips = [48, 50, 52];
+  assert.equal(tensionAdvancedByDefault({ tensionMode: "lbs", tensionLbs: 50 }, chips), false);
+  assert.equal(tensionAdvancedByDefault({ tensionMode: "lbs", tensionLbs: 56 }, chips), true);
+  assert.equal(tensionAdvancedByDefault({ tensionMode: "lbs", tensionLbs: 50, tensionCrossesLbs: 48 }, chips), true);
+  assert.equal(tensionAdvancedByDefault({ crossesStringId: 3, tensionMode: "lbs", tensionLbs: 50 }, chips), true);
+  assert.equal(tensionAdvancedByDefault({ tensionMode: "stringer" }, chips), false);
+});
+
+test("the bar leaves out a tension that can't be booked", () => {
+  assert.equal(bookingSummary({ stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: "75" }, ctx), "Hyper-G 17");
+  assert.equal(bookingSummary({ stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: "5" }, ctx), "Hyper-G 17");
+  assert.equal(bookingSummary({ stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: "56", tensionCrossesLbs: "54" }, ctx), "Hyper-G 17 · 56/54 lbs");
 });
