@@ -6,6 +6,9 @@ export const readDirectPage = ({ pathname = "", hash = "" } = {}) => {
   if (hashPath.startsWith("/") && hashPath !== "/") return null;
   const payMatch = pathname.match(/^\/pay\/([^/?#]+)/);
   if (payMatch) return { payToken: decodeURIComponent(payMatch[1]) };
+  // A shop's booking screen (/thetennisgarage/restring), from texts and emails.
+  const bookingMatch = pathname.match(/^\/([^/?#]+)\/restring\/?$/);
+  if (bookingMatch && bookingMatch[1] !== "pay") return { vendorSlug: decodeURIComponent(bookingMatch[1]), booking: true };
   const vendorMatch = pathname.match(/^\/([^/?#]+)\/?$/);
   if (vendorMatch && vendorMatch[1] !== "pay") return { vendorSlug: decodeURIComponent(vendorMatch[1]) };
   return null;

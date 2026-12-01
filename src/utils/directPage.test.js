@@ -20,3 +20,9 @@ test("the app root is not a direct page", () => {
   assert.equal(readDirectPage({ pathname: "/", hash: "#/" }), null);
   assert.equal(readDirectPage({ pathname: "/pay", hash: "" }), null);
 });
+
+test("a shop's booking screen opens from its direct link", () => {
+  assert.deepEqual(readDirectPage({ pathname: "/thetennisgarage/restring", hash: "" }), { vendorSlug: "thetennisgarage", booking: true });
+  assert.deepEqual(readDirectPage({ pathname: "/thetennisgarage/restring/", hash: "#/" }), { vendorSlug: "thetennisgarage", booking: true });
+  assert.equal(readDirectPage({ pathname: "/thetennisgarage/other", hash: "" }), null);
+});

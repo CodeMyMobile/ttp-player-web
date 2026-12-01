@@ -1,0 +1,476 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Check, X } from "lucide-react";
+
+import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
+import { isShopBookingV2Enabled } from "../../utils/featureFlags";
+import RestringingPlayerFlow from "../RestringingPlayerFlow.jsx";
+import { addMyRacket, getVendorProfile, listMyRackets, listServiceTiers, listVendorStrings, listVendors } from "../restringingService.js";
+import { collectionDetailsForPage } from "../vendorPage.js";
+import { findVendorBySlug } from "../vendorProfileRoutes.js";
+import {
+  BOOKING_STEPS,
+  bookableStrings,
+  bookingCheckoutItem,
+  bookingDollars,
+  bookingPriceCents,
+  bookingSummary,
+  bookingTier,
+  chosenString,
+  clearBookingDraft,
+  gaugesOf,
+  loadBookingDraft,
+  ownStringTier,
+  readyByLabel,
+  saveBookingDraft,
+  startingPoint,
+  stepComplete,
+  tensionChoices,
+} from "./bookingModel.js";
+import "./RestringBooking.css";
+
+/** The part of the screen the keyboard leaves visible, so the bar sits above it. */
+const useVisibleViewport = () => {
+  const [box, setBox] = useState(null);
+  useEffect(() => {
+    const viewport = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!viewport) return undefined;
+    const update = () => setBox({ height: Math.round(viewport.height), top: Math.round(viewport.offsetTop) });
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+  return box;
+};
+
+const clean = (value) => String(value ?? "").trim();
+
+/**
+ * Book a restring at a shop (/<shop>/restring, VITE_SHOP_BOOKING_V2): four steps on one full
+ * screen (racket, string, tension, review) with a bar that sums up the choices and the price.
+ * Choices are kept for the tab, so signing in at Book loses nothing; Book hands the order to
+ * the existing checkout (RestringingPlayerFlow), which takes payment, points and credit.
+ */
+export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
+  const { vendorSlug: routeSlug = "" } = useParams();
+  const slug = directSlug || routeSlug;
+  const navigate = useNavigate();
+  const { isAuthenticated, loading: authLoading } = useAuth();
+  const authDrawer = useAuthDrawer();
+  const viewport = useVisibleViewport();
+  const headingRef = useRef(null);
+
+  const [vendor, setVendor] = useState(null);
+  const [status, setStatus] = useState("loading");
+  const [tiers, setTiers] = useState([]);
+  const [catalog, setCatalog] = useState([]);
+  const [rackets, setRackets] = useState(null);
+  const [state, setState] = useState({});
+  const [step, setStep] = useState(0);
+  const [ready, setReady] = useState(false);
+  const [checkout, setCheckout] = useState(false);
+  const [savingRacket, setSavingRacket] = useState(false);
+
+  // The shop, its services and its strings.
+  useEffect(() => {
+    let cancelled = false;
+    setStatus("loading");
+    listVendors()
+      .then((vendors) => {
+        const match = findVendorBySlug(vendors, slug);
+        if (!match) return null;
+        return getVendorProfile(match.id).then((profile) => profile || match).catch(() => match);
+      })
+      .then((profile) => {
+        if (cancelled) return;
+        setVendor(profile);
+        setStatus(profile ? "ready" : "missing");
+        if (!profile) return;
+        listVendorStrings({ vendorId: profile.id })
+          .then((data) => { if (!cancelled) setCatalog(Array.isArray(data?.catalog) ? data.catalog : []); })
+          .catch(() => {});
+      })
+      .catch(() => { if (!cancelled) setStatus("missing"); });
+    listServiceTiers()
+      .then((rows) => { if (!cancelled) setTiers(Array.isArray(rows) ? rows : []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [slug]);
+
+  // Their saved rackets, once we know who they are; none when signed out.
+  useEffect(() => {
+    if (authLoading) return undefined;
+    if (!isAuthenticated) {
+      setRackets([]);
+      return undefined;
+    }
+    let cancelled = false;
+    listMyRackets()
+      .then((rows) => { if (!cancelled) setRackets(rows); })
+      .catch(() => { if (!cancelled) setRackets([]); });
+    return () => { cancelled = true; };
+  }, [authLoading, isAuthenticated]);
+
+  // Where to start, once: a saved draft (carrying on to checkout if they were mid-Book), else
+  // their one racket chosen and straight to the string.
+  useEffect(() => {
+    if (ready || !vendor || rackets === null) return;
+    const draft = loadBookingDraft(vendor.id);
+    const start = startingPoint({ draft, rackets });
+    setState(start.state);
+    setStep(start.step);
+    setReady(true);
+    if (draft?.pendingBook && isAuthenticated) setCheckout(true);
+  }, [isAuthenticated, rackets, ready, vendor]);
+
+  useEffect(() => {
+    if (ready && vendor && !checkout) saveBookingDraft(vendor.id, { step, state });
+  }, [checkout, ready, state, step, vendor]);
+
+  useEffect(() => {
+    if (checkout && vendor) clearBookingDraft(vendor.id);
+  }, [checkout, vendor]);
+
+  // Each step's heading takes focus, so a screen reader starts there.
+  useEffect(() => {
+    if (ready) headingRef.current?.focus({ preventScroll: true });
+  }, [ready, step]);
+
+  const ctx = useMemo(() => ({ tiers, catalog }), [tiers, catalog]);
+  const strings = useMemo(() => bookableStrings(catalog, tiers), [catalog, tiers]);
+  const update = useCallback((changes) => setState((previous) => ({ ...previous, ...changes })), []);
+
+  if (!isShopBookingV2Enabled()) return <Navigate to={`/${slug}`} replace />;
+
+  const stepKey = BOOKING_STEPS[step].key;
+  const tier = bookingTier(state, ctx);
+  const string = chosenString(state, catalog);
+
+  if (checkout && vendor && tier) {
+    return (
+      <RestringingPlayerFlow
+        vendorSlug={slug}
+        checkoutHandoff={{
+          vendor,
+          tierId: tier.id,
+          item: bookingCheckoutItem(state, ctx),
+          summary: [bookingSummary(state, ctx), clean(state.racketName)].filter(Boolean).join(" · "),
+          onBack: () => setCheckout(false),
+        }}
+      />
+    );
+  }
+
+  const close = () => navigate(`/${slug}`);
+  const goTo = (index) => setStep(Math.min(Math.max(index, 0), BOOKING_STEPS.length - 1));
+
+  const chooseString = (row, gauge) => {
+    const { chips, defaultLbs } = tensionChoices(row.category);
+    update({
+      ownString: false,
+      stringId: row.id,
+      gauge,
+      // A tension that doesn't suit the new string goes back to its default.
+      tensionLbs: chips.includes(Number(state.tensionLbs)) ? state.tensionLbs : defaultLbs,
+      tensionMode: state.tensionMode || "lbs",
+    });
+    goTo(2);
+  };
+
+  const book = () => {
+    if (!vendor) return;
+    if (isAuthenticated) {
+      setCheckout(true);
+      return;
+    }
+    saveBookingDraft(vendor.id, { step, state, pendingBook: true });
+    authDrawer.openAuth({
+      mode: "signup",
+      reason: "Sign in to book your restring. Your choices are saved.",
+      onSuccess: () => setCheckout(true),
+      onDismiss: () => saveBookingDraft(vendor.id, { step, state }),
+    });
+  };
+
+  const next = async () => {
+    if (!stepComplete(stepKey, state, ctx)) return;
+    if (stepKey === "review") {
+      book();
+      return;
+    }
+    // A racket they typed is saved to their rackets as they go on (signed in).
+    if (stepKey === "racket" && isAuthenticated && !state.racketId && clean(state.racketName)) {
+      setSavingRacket(true);
+      try {
+        const racket = await addMyRacket(clean(state.racketName));
+        if (racket) update({ racketId: racket.id, racketName: racket.display_name });
+      } catch {
+        // Saved with the order instead.
+      } finally {
+        setSavingRacket(false);
+      }
+    }
+    if (stepKey === "string" && !state.tensionMode) {
+      update({ tensionMode: "lbs", tensionLbs: tensionChoices(string?.category ?? null).defaultLbs });
+    }
+    goTo(step + 1);
+  };
+
+  const priceCents = bookingPriceCents(state, ctx);
+  const summary = bookingSummary(state, ctx);
+  const taxNote = Number(vendor?.tax_rate) > 0 && priceCents !== null ? " + tax" : "";
+  const canGoOn = ready && stepComplete(stepKey, state, ctx) && !savingRacket;
+  const ownTier = ownStringTier(tiers);
+  const readyBy = readyByLabel(vendor?.turnaround_days);
+  const dropOff = collectionDetailsForPage(vendor?.collection_details);
+
+  const heading = (text) => (
+    <h2 ref={headingRef} tabIndex={-1} className="rb-heading">{text}</h2>
+  );
+
+  const racketStep = (
+    <section aria-labelledby="rb-step-title">
+      {heading("Which racket?")}
+      {rackets?.length ? (
+        <div role="radiogroup" aria-label="Your rackets" className="rb-list">
+          {rackets.map((racket) => {
+            const selected = Number(state.racketId) === Number(racket.id);
+            return (
+              <button
+                key={racket.id}
+                type="button"
+                role="radio"
+                aria-checked={selected}
+                className={`rb-row${selected ? " is-selected" : ""}`}
+                onClick={() => update({ racketId: racket.id, racketName: racket.display_name })}
+              >
+                <span className="rb-row__main">{racket.display_name}</span>
+                <span className="rb-radio" aria-hidden="true">{selected ? <Check size={14} strokeWidth={3} /> : null}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <label className="rb-field">
+        <span className="rb-field__label">{rackets?.length ? "Add a racket" : "Your racket"}</span>
+        <input
+          type="text"
+          autoComplete="off"
+          placeholder="Babolat Pure Aero 98"
+          value={state.racketId ? "" : state.racketName || ""}
+          onChange={(event) => update({ racketId: null, racketName: event.target.value })}
+          className="rb-input"
+        />
+        <span className="rb-field__hint">Make and model, so the stringer knows which racket is yours.</span>
+      </label>
+    </section>
+  );
+
+  const stringStep = (
+    <section>
+      {heading("Which string?")}
+      {state.racketName ? (
+        <p className="rb-context">
+          For your {state.racketName}
+          <button type="button" className="rb-link" onClick={() => goTo(0)}>Change</button>
+        </p>
+      ) : null}
+      <ul className="rb-list" aria-label="Strings">
+        {strings.map((row) => {
+          const gauges = gaugesOf(row);
+          const selected = !state.ownString && Number(state.stringId) === Number(row.id);
+          const price = bookingPriceCents({ stringId: row.id, gauge: gauges[0] }, ctx);
+          return (
+            <li key={row.id} className={`rb-string${selected ? " is-selected" : ""}`}>
+              <button
+                type="button"
+                className="rb-string__main"
+                onClick={() => (gauges.length === 1 ? chooseString(row, gauges[0]) : undefined)}
+                aria-label={gauges.length === 1 ? `${row.brand} ${row.name} ${gauges[0]}, ${bookingDollars(price)}` : undefined}
+                tabIndex={gauges.length === 1 ? 0 : -1}
+              >
+                <span className="rb-string__name">{row.brand} {row.name}</span>
+                {row.short_description ? <span className="rb-string__desc">{row.short_description}</span> : null}
+              </button>
+              <div className="rb-string__side">
+                <span className="rb-price">{bookingDollars(price)}</span>
+                <span className="rb-gauges" role="group" aria-label={`${row.name} gauges`}>
+                  {gauges.map((gauge) => (
+                    <button
+                      key={gauge}
+                      type="button"
+                      aria-pressed={selected && state.gauge === gauge}
+                      className={`rb-chip${selected && state.gauge === gauge ? " is-selected" : ""}`}
+                      onClick={() => chooseString(row, gauge)}
+                    >
+                      {gauge}
+                    </button>
+                  ))}
+                </span>
+              </div>
+            </li>
+          );
+        })}
+      </ul>
+      {ownTier ? (
+        <div className={`rb-own${state.ownString ? " is-selected" : ""}`}>
+          <button
+            type="button"
+            aria-pressed={Boolean(state.ownString)}
+            className="rb-own__toggle"
+            onClick={() => update({ ownString: !state.ownString, stringId: null, gauge: null })}
+          >
+            <span>Bring my own string</span>
+            <span className="rb-price">{bookingDollars(ownTier.price_cents)}</span>
+          </button>
+          {state.ownString ? (
+            <label className="rb-field">
+              <span className="rb-field__label">Which string are you bringing?</span>
+              <input
+                type="text"
+                autoComplete="off"
+                placeholder="RPM Blast 17"
+                value={state.ownStringText || ""}
+                onChange={(event) => update({ ownStringText: event.target.value })}
+                className="rb-input"
+              />
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+    </section>
+  );
+
+  const { chips: tensionChips } = tensionChoices(state.ownString ? null : string?.category ?? null);
+  const tensionStep = (
+    <section>
+      {heading("What tension?")}
+      <div role="radiogroup" aria-label="Tension" className="rb-tension">
+        {tensionChips.map((lbs) => {
+          const selected = state.tensionMode !== "stringer" && Number(state.tensionLbs) === lbs;
+          return (
+            <button
+              key={lbs}
+              type="button"
+              role="radio"
+              aria-checked={selected}
+              className={`rb-chip rb-chip--lg${selected ? " is-selected" : ""}`}
+              onClick={() => update({ tensionMode: "lbs", tensionLbs: lbs })}
+            >
+              {lbs} lbs
+            </button>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        role="radio"
+        aria-checked={state.tensionMode === "stringer"}
+        className={`rb-row rb-row--single${state.tensionMode === "stringer" ? " is-selected" : ""}`}
+        onClick={() => update({ tensionMode: "stringer" })}
+      >
+        <span className="rb-row__main">Let the stringer decide</span>
+        <span className="rb-radio" aria-hidden="true">{state.tensionMode === "stringer" ? <Check size={14} strokeWidth={3} /> : null}</span>
+      </button>
+    </section>
+  );
+
+  const reviewRow = (label, value, stepIndex) => (
+    <div className="rb-review__row">
+      <span className="rb-review__label">{label}</span>
+      <span className="rb-review__value">{value}</span>
+      {stepIndex !== undefined ? (
+        <button type="button" className="rb-link" onClick={() => goTo(stepIndex)} aria-label={`Change ${label.toLowerCase()}`}>
+          Change
+        </button>
+      ) : null}
+    </div>
+  );
+
+  const reviewStep = (
+    <section>
+      {heading("Review and book")}
+      <div className="rb-review">
+        {reviewRow("Racket", state.racketName, 0)}
+        {reviewRow(
+          "String",
+          state.ownString ? `Your own: ${clean(state.ownStringText)}` : string ? `${string.brand} ${string.name} · ${state.gauge}` : "",
+          1,
+        )}
+        {reviewRow("Tension", state.tensionMode === "stringer" ? "Stringer's choice" : `${state.tensionLbs} lbs`, 2)}
+        {readyBy ? reviewRow("Ready", `${readyBy}, if you drop it off today`) : null}
+      </div>
+      {dropOff ? (
+        <div className="rb-dropoff">
+          <span className="rb-review__label">Drop-off and pickup</span>
+          <p>{dropOff}</p>
+        </div>
+      ) : null}
+      <div className="rb-total">
+        <span>Total</span>
+        <span>{priceCents !== null ? `${bookingDollars(priceCents)}${taxNote}` : ""}</span>
+      </div>
+      <p className="rb-note">You can use points and store credit when you pay.{isAuthenticated ? "" : " You'll sign in to book."}</p>
+    </section>
+  );
+
+  const body = status === "missing"
+    ? <p className="rb-note">We couldn't find this shop.</p>
+    : !ready
+      ? <p className="rb-note">Loading…</p>
+      : { racket: racketStep, string: stringStep, tension: tensionStep, review: reviewStep }[stepKey];
+
+  return (
+    <div
+      className="rb-screen"
+      style={{ height: viewport ? `${viewport.height}px` : "100dvh", transform: viewport ? `translateY(${viewport.top}px)` : undefined }}
+    >
+      <div className="rb-frame">
+        <header className="rb-header">
+          <div className="rb-header__row">
+            <button type="button" className="rb-close" aria-label="Close" onClick={close}>
+              <X size={20} />
+            </button>
+            <div className="rb-header__titles">
+              <h1 className="rb-title">Book a restring</h1>
+              {vendor?.name ? <p className="rb-subtitle">{vendor.name}</p> : null}
+            </div>
+            <span className="rb-counter" aria-live="polite">{step + 1} of {BOOKING_STEPS.length}</span>
+          </div>
+          <div
+            className="rb-progress"
+            role="progressbar"
+            aria-label={`Step ${step + 1} of ${BOOKING_STEPS.length}: ${BOOKING_STEPS[step].title}`}
+            aria-valuemin={1}
+            aria-valuemax={BOOKING_STEPS.length}
+            aria-valuenow={step + 1}
+          >
+            <span style={{ width: `${((step + 1) / BOOKING_STEPS.length) * 100}%` }} />
+          </div>
+        </header>
+
+        <main className="rb-body">
+          {step > 0 && ready ? (
+            <button type="button" className="rb-back" onClick={() => goTo(step - 1)}>Back</button>
+          ) : null}
+          {body}
+        </main>
+
+        <footer className="rb-bar">
+          <div className="rb-bar__summary">
+            <span className="rb-bar__choices">{summary || "Choose your racket"}</span>
+            {priceCents !== null ? <span className="rb-bar__price">{bookingDollars(priceCents)}{taxNote}</span> : null}
+          </div>
+          <button type="button" className="rb-bar__button" onClick={next} disabled={!canGoOn}>
+            {savingRacket ? "Saving…" : stepKey === "review" ? "Book" : "Continue"}
+          </button>
+        </footer>
+      </div>
+    </div>
+  );
+}
