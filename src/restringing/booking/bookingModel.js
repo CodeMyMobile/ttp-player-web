@@ -568,3 +568,27 @@ export const tensionNote = (value, category) => {
   const { minLbs, maxLbs } = suggestedTension(category);
   return lbs >= minLbs && lbs <= maxLbs ? "In the suggested range" : `Outside the suggested ${minLbs}–${maxLbs} lbs`;
 };
+
+// ----- Starting from a link (the Restring page) -----------------------------------------
+
+/**
+ * Where a link from the Restring page starts the booking, or null to start as usual:
+ * - start=review&racket=<id>: that racket with its last setup here filled in, at Review
+ *   (nothing is ordered until they tap Book); without a setup that can be booked again, at
+ *   the string step with the racket chosen;
+ * - start=string: the string step (focusing the search), with the linked racket or their
+ *   one racket, else the racket step first.
+ * A link wins over a saved draft: it's what they just tapped.
+ */
+export const startFromLink = ({ start, racketId = null, rackets, orders, vendorId, tiers, catalog }) => {
+  if (start !== "review" && start !== "string") return null;
+  const list = Array.isArray(rackets) ? rackets : [];
+  const racket = (racketId && list.find((row) => String(row.id) === String(racketId))) || (list.length === 1 ? list[0] : null);
+  const base = racket ? { racketId: racket.id, racketName: racket.display_name } : {};
+  if (start === "review" && racket) {
+    const setup = lastSetupForRacket(orders, { vendorId, racketId: racket.id, racketName: racket.display_name, tiers, catalog });
+    const state = applyLastSetup(base, setup);
+    if (setup && stepComplete("review", state, { tiers, catalog })) return { state, step: 3, focusSearch: false };
+  }
+  return { state: base, step: racket ? 1 : 0, focusSearch: true };
+};

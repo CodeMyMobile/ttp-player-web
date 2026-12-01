@@ -1,7 +1,21 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { distanceLabel, lastRestring, nearbyStringers, orderAgainCard, reorderPlan, stringerListing, stringerTags } from "./entryV2.js";
+import {
+  distanceLabel,
+  headerPointsLine,
+  lastRestring,
+  lastRestringOf,
+  nearbyStringers,
+  orderAgainCard,
+  priceWithPointsCents,
+  racketDisplayName,
+  reorderPlan,
+  restringStatusRows,
+  stringerListing,
+  stringerTags,
+  stringSetupLine,
+} from "./entryV2.js";
 
 const tiers = [
   { id: 1, name: "Restringing Only", price_cents: 2999, string_category: null },
@@ -151,4 +165,54 @@ test("stringer listing: every shop without a location, the nearest few when none
   // Shops without coordinates can't be ruled out, so they still show.
   const unplaced = [{ id: 5, distance_miles: null }];
   assert.deepEqual(stringerListing(unplaced, { hasLocation: true, radiusMiles: 3 }), { mode: "nearby", vendors: unplaced });
+});
+
+// ----- Restring page: header, status, Restring again -----
+
+test("the header's points line from the Garage wallet, or nothing without points", () => {
+  assert.equal(headerPointsLine({ points: 192, redeemable_cents: 500 }), "192 points · $5 off ready to use");
+  assert.equal(headerPointsLine({ points: 45, redeemable_cents: 0, points_to_next_reward: 55, redeem_block_cents: 500 }), "45 points · 55 more to $5 off");
+  assert.equal(headerPointsLine({ points: 0 }), null);
+  assert.equal(headerPointsLine(null), null);
+});
+
+test("the racket's name: the saved racket, else the typed name, never a bare 'Test'", () => {
+  const rackets = [{ id: 7, display_name: "Babolat Pure Aero 98" }];
+  assert.equal(racketDisplayName({ player_racket_id: 7, racket_make_model: "Test" }, rackets), "Babolat Pure Aero 98");
+  assert.equal(racketDisplayName({ racket_make_model: "Wilson Blade 98" }, rackets), "Wilson Blade 98");
+  assert.equal(racketDisplayName({ racket_make_model: "Test" }, rackets), "Your racket");
+  assert.equal(racketDisplayName({ racket_make_model: "" }), "Your racket");
+});
+
+test("a racket's last restring, and the string line", () => {
+  const orders = [
+    { id: 1, fulfillment_status: "picked_up", picked_up_at: "2026-10-01", items: [{ service_tier_id: 3, player_racket_id: 7, string_brand: "Head", string_name: "Syn Gut", gauge: "16", tension_lbs_mains: 54 }] },
+    { id: 2, fulfillment_status: "picked_up", picked_up_at: "2026-11-01", items: [{ service_tier_id: 3, player_racket_id: 8, string_brand: "Solinco", string_name: "Hyper-G", gauge: "17", tension_lbs_mains: 52, tension_lbs_crosses: 50 }] },
+  ];
+  assert.equal(lastRestringOf(orders).order.id, 2, "any racket: the newest");
+  assert.equal(lastRestringOf(orders, { id: 7, display_name: "Pure Aero" }).order.id, 1);
+  assert.equal(lastRestringOf(orders, { id: 9, display_name: "Ezone" }), null);
+  assert.equal(stringSetupLine(orders[0].items[0]), "Head Syn Gut 16 · 54 lbs");
+  assert.equal(stringSetupLine(orders[1].items[0]), "Solinco Hyper-G 17 · 52/50 lbs");
+});
+
+test("the price with points, by checkout's rule (whole $5 rewards that fit)", () => {
+  const wallet = { redeemable_points: 192, redeem_block_points: 100, redeem_block_cents: 500 };
+  assert.equal(priceWithPointsCents(4398, wallet), 3898);
+  assert.equal(priceWithPointsCents(4398, { ...wallet, redeemable_points: 450 }), 2398);
+  assert.equal(priceWithPointsCents(4398, { ...wallet, redeemable_points: 40 }), null);
+  assert.equal(priceWithPointsCents(400, wallet), null, "a reward bigger than the price doesn't fit");
+});
+
+test("status rows: ready first, then being strung; racket sales and picked-up left out", () => {
+  const rows = restringStatusRows([
+    { id: 1, fulfillment_status: "in_progress", created_at: "2026-11-28", vendor_name: "The Tennis Garage", items: [{ service_tier_id: 3, racket_make_model: "Wilson Blade 98" }] },
+    { id: 2, fulfillment_status: "ready_for_pickup", created_at: "2026-11-20", vendor_name: "The Tennis Garage", items: [{ service_tier_id: 3, player_racket_id: 7 }] },
+    { id: 3, fulfillment_status: "pending", created_at: "2026-11-29", vendor_name: "The Tennis Garage", items: [{ item_type: "racket" }] },
+    { id: 4, fulfillment_status: "picked_up", items: [{ service_tier_id: 3 }] },
+  ], [{ id: 7, display_name: "Babolat Pure Aero 98" }], (order) => (order.id === 1 ? "Tue, Dec 1" : null));
+  assert.deepEqual(rows, [
+    { id: 2, tone: "green", title: "Ready to pick up", detail: "Babolat Pure Aero 98 · The Tennis Garage" },
+    { id: 1, tone: "neutral", title: "Being strung", detail: "ready Tue, Dec 1 · Wilson Blade 98" },
+  ]);
 });

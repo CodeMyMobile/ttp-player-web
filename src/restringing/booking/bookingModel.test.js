@@ -24,6 +24,7 @@ import {
   saveBookingDraft,
   searchStrings,
   startingPoint,
+  startFromLink,
   startingTension,
   stepComplete,
   stepTension,
@@ -455,4 +456,24 @@ test("the line under the value", () => {
   assert.equal(tensionNote(50, "std_poly"), "In the suggested range");
   assert.equal(tensionNote(55, "std_poly"), "Outside the suggested 48–52 lbs");
   assert.equal(tensionNote("", "std_poly"), null);
+});
+
+// ----- Starting from a Restring-page link -----
+test("a Reorder link opens Review with the racket's last setup; a search link opens the string step", () => {
+  const rackets = [{ id: 7, display_name: "Babolat Pure Aero 98" }, { id: 8, display_name: "Wilson Blade 98" }];
+  const orders = [{
+    id: 40, vendor_id: 1, created_at: "2026-11-01T10:00:00Z",
+    items: [{ id: 1, item_type: "restring", player_racket_id: 7, racket_make_model: "Babolat Pure Aero 98", string_id: 21, gauge: "17", tension_lbs_mains: 52, tension_lbs_crosses: 50 }],
+  }];
+  const args = { rackets, orders, vendorId: 1, tiers: ctx.tiers, catalog: ctx.catalog };
+  const review = startFromLink({ ...args, start: "review", racketId: "7" });
+  assert.equal(review.step, 3);
+  assert.deepEqual([review.state.racketId, review.state.stringId, review.state.gauge, review.state.tensionLbs, review.state.tensionCrossesLbs], [7, 21, "17", 52, 50]);
+  assert.equal(review.focusSearch, false);
+  // No restring of this racket here: the string step, racket chosen.
+  assert.deepEqual(startFromLink({ ...args, start: "review", racketId: "8" }), { state: { racketId: 8, racketName: "Wilson Blade 98" }, step: 1, focusSearch: true });
+  // Search: with two rackets and none linked, the racket step first.
+  assert.deepEqual(startFromLink({ ...args, start: "string" }), { state: {}, step: 0, focusSearch: true });
+  assert.equal(startFromLink({ ...args, rackets: [rackets[0]], start: "string" }).step, 1);
+  assert.equal(startFromLink({ ...args, start: null }), null);
 });
