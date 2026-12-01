@@ -621,3 +621,24 @@
   font-weight: 600;
   text-decoration: none;
 }
+
+/* Coming up: slim rows. */
+.home-v3-coming {
+  display: flex;
+  min-height: 56px;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f0f1f4;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-v3-coming:last-child {
+  border-bottom: 0;
+}
+
+.home-v3-coming > svg {
+  flex: none;
+  color: #9ca3af;
+}

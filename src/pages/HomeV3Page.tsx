@@ -3,6 +3,7 @@ import AppNav from "../components/AppNav";
 import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
+import { ComingUp, useComingUp } from "../components/homeV3/ComingUp";
 import { LessonsAndCoaches } from "../components/homeV3/LessonsAndCoaches";
 import { homeCoachRows, homeLessonRows, tennisPlanCoachIds } from "../components/homeV3/lessonsModel";
 import { useHomeCoaches } from "../components/homeV3/useHomeCoaches";
@@ -90,6 +91,9 @@ export default function HomeV3Page() {
   const coachData = useHomeCoaches(coachesOpened);
   const coachRows = useMemo(() => homeCoachRows(coachData.mine, coachData.suggested), [coachData.mine, coachData.suggested]);
 
+  // Coming up: leagues still taking sign-ups.
+  const comingUp = useComingUp(Boolean(viewerId));
+
   return (
     <div className="player-home home-v3">
       {/* Logo, location, points, notifications, avatar; no greeting on a phone. */}
@@ -115,6 +119,7 @@ export default function HomeV3Page() {
           coachesLoading={coachData.loading}
           onOpenCoaches={() => setCoachesOpened(true)}
         />
+        <ComingUp rows={comingUp} />
       </main>
 
       {findPlayersOn ? connect.modals : null}
