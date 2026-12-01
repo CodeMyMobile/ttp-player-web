@@ -428,3 +428,67 @@
 .home-v3-circle__row:last-child {
   border-bottom: 0;
 }
+
+/* Your racket: only when one is due. */
+.home-v3-racket {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.home-v3-racket__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.home-v3-racket__text b {
+  font-size: 15px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.home-v3-racket__text span {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.home-v3-racket__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eef0f4;
+}
+
+.home-v3-racket__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #f97316;
+}
+
+.home-v3-racket__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-v3-racket__meta {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.home-v3-racket__meta b {
+  font-weight: 600;
+  color: #5b21b6;
+}
+
+.home-v3-racket__btn {
+  flex: none;
+  padding: 0 16px;
+}

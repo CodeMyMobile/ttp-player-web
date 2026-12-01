@@ -5,6 +5,8 @@ import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
 import { YourCircle } from "../components/homeV3/YourCircle";
 import { YourLeague } from "../components/homeV3/YourLeague";
+import { YourRacket } from "../components/homeV3/YourRacket";
+import { useRacketDue } from "../components/homeV3/useRacketDue";
 import { circleActivityRows, playersNearLine } from "../components/homeV3/circleModel";
 import { homeLeagueRows } from "../components/homeV3/leagueModel";
 import { upNextCard } from "../components/homeV3/upNextModel";
@@ -62,6 +64,16 @@ export default function HomeV3Page() {
     homePlayers.status === "ready" && (homePlayers.state === "suggestions" || homePlayers.state === "hidden") ? homePlayers.total : null;
   const playersRadius = homePlayers.status === "ready" ? homePlayers.radiusMiles : DEFAULT_HOME_RADIUS_MILES;
 
+  // Your racket: only when one is due a restring. Points take money off only at the shop
+  // whose wallet home shows (the Garage).
+  const { racket } = useRacketDue(Boolean(viewerId));
+  const redeemableCents = Number(points.wallet?.redeemable_cents || 0);
+  const garageId = Number(points.summary?.vendor?.id || 0);
+  const pointsOff =
+    racket && points.status === "ready" && redeemableCents > 0 && garageId && racket.vendorId === garageId
+      ? `$${redeemableCents % 100 === 0 ? redeemableCents / 100 : (redeemableCents / 100).toFixed(2)} off with points`
+      : null;
+
   return (
     <div className="player-home home-v3">
       {/* Logo, location, points, notifications, avatar; no greeting on a phone. */}
@@ -71,6 +83,7 @@ export default function HomeV3Page() {
       <main className="home-v3__main" aria-label="Home">
         <UpNextCard card={upNext} loading={week.loading} />
         <YourLeague rows={leagueRows} loading={seasonsLoading} />
+        <YourRacket racket={racket} pointsOff={pointsOff} />
         <YourCircle
           rows={circleRows}
           playersLine={playersNearLine(playersTotal)}
