@@ -2,22 +2,26 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  FEEL_GROUPS,
   applyLastSetup,
   bookableStrings,
   bookingCheckoutItem,
   bookingPriceCents,
   bookingSummary,
   displayPhone,
+  feelGroupTiles,
   lastSetupForRacket,
   lastSetupLabel,
   loadBookingDraft,
   readyByLabel,
+  recommendedChoice,
   recentStrings,
   saveBookingDraft,
   searchStrings,
   startingPoint,
   stepComplete,
   stringMatchScore,
+  stringsInGroup,
   tensionChoices,
   tensionLabel,
   tierForString,
@@ -224,4 +228,46 @@ test("recent strings: up to three they've had here, newest first, still bookable
 test("the shop's number for the text-us line", () => {
   assert.equal(displayPhone("+13104635004"), "(310) 463-5004");
   assert.equal(displayPhone(null), null);
+});
+
+// ----- Pick by feel -----
+const FEEL_TIERS = [
+  { id: 5, string_category: "std_poly", price_cents: 4499 },
+  { id: 6, string_category: "prem_poly", price_cents: 4999 },
+  { id: 3, string_category: "std_multi", price_cents: 4499 },
+];
+const F = (id, name, category, feel, cents) => ({
+  id, brand: "B", name, category, feel_group: feel, gauges: ["17"], gauges_stocked: ["17"], in_stock: true,
+  restring_price_cents: cents, string_price_cents: cents - 2999,
+});
+const FEEL_CATALOG = [
+  F(1, "Hyper-G", "std_poly", "spin", 4398),
+  F(2, "RPM Blast", "prem_poly", "spin", 5198),
+  F(3, "Tour Bite", "std_poly", "spin", 4398),
+  F(4, "Alu Power", "prem_poly", "control", 5198),
+  F(5, "MLT", "std_multi", "comfort", 4498),
+  F(6, "Vanquish", "std_multi", "comfort", 4298),
+  F(7, "Ungrouped", "std_poly", null, 4398),
+];
+const feelCtx = { tiers: FEEL_TIERS, catalog: FEEL_CATALOG };
+
+test("pick by feel: each group with strings, its count and its lowest price; empty groups left out", () => {
+  assert.deepEqual(FEEL_GROUPS.map((group) => group.title), ["Spin and bite", "Control and feel", "Comfort", "Premium feel"]);
+  assert.deepEqual(feelGroupTiles(FEEL_CATALOG, feelCtx).map(({ key, count, fromCents }) => [key, count, fromCents]), [
+    ["spin", 3, 4398],
+    ["control", 1, 5198],
+    ["comfort", 2, 4298],
+  ]);
+});
+
+test("a group's strings, cheapest first then by name; ungrouped strings in none", () => {
+  assert.deepEqual(stringsInGroup(FEEL_CATALOG, "spin", feelCtx).map((row) => row.name), ["Hyper-G", "Tour Bite", "RPM Blast"]);
+  assert.deepEqual(stringsInGroup(FEEL_CATALOG, "premium", feelCtx), []);
+});
+
+test("the quiz's pick as choices: the string and its suggested tension, if bookable here", () => {
+  const choice = recommendedChoice({ string: { id: 1 }, tension_lbs: 52, reasons: ["Spin for big hitters."] }, feelCtx);
+  assert.deepEqual([choice.string.name, choice.gauges, choice.tensionLbs, choice.reasons], ["Hyper-G", ["17"], 52, ["Spin for big hitters."]]);
+  assert.equal(recommendedChoice({ string: { id: 1 }, tension_lbs: 61 }, feelCtx).tensionLbs, 50, "outside the range: the default");
+  assert.equal(recommendedChoice({ string: { id: 99 } }, feelCtx), null);
 });

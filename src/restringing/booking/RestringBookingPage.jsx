@@ -1,16 +1,28 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { Check, Search, X } from "lucide-react";
+import { Check, ChevronLeft, Search, X } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
 import { isShopBookingV2Enabled } from "../../utils/featureFlags";
 import RestringingPlayerFlow from "../RestringingPlayerFlow.jsx";
-import { addMyRacket, getVendorProfile, listMyOrders, listMyRackets, listServiceTiers, listVendorStrings, listVendors } from "../restringingService.js";
+import StringQuizSheet from "../StringQuizSheet.jsx";
+import {
+  addMyRacket,
+  getVendorProfile,
+  listMyOrders,
+  listMyRackets,
+  listServiceTiers,
+  listVendorStrings,
+  listVendors,
+  recommendStrings,
+  saveGameProfile,
+} from "../restringingService.js";
 import { collectionDetailsForPage } from "../vendorPage.js";
 import { findVendorBySlug } from "../vendorProfileRoutes.js";
 import {
   BOOKING_STEPS,
+  FEEL_GROUPS,
   applyLastSetup,
   bookableStrings,
   bookingCheckoutItem,
@@ -21,6 +33,7 @@ import {
   chosenString,
   clearBookingDraft,
   displayPhone,
+  feelGroupTiles,
   gaugesOf,
   lastSetupForRacket,
   lastSetupLabel,
@@ -28,10 +41,12 @@ import {
   ownStringTier,
   readyByLabel,
   recentStrings,
+  recommendedChoice,
   saveBookingDraft,
   searchStrings,
   startingPoint,
   stepComplete,
+  stringsInGroup,
   tensionChoices,
   tensionLabel,
 } from "./bookingModel.js";
@@ -85,6 +100,13 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const [savingRacket, setSavingRacket] = useState(false);
   // What's typed in the string search; not kept with the draft.
   const [stringQuery, setStringQuery] = useState("");
+  // Pick by feel: null (the grid), a group's key, or "all"; and whether "Bring my own" is open.
+  const [feelView, setFeelView] = useState(null);
+  const [ownOpen, setOwnOpen] = useState(false);
+  // The recommendation quiz: open, and its answer ({ choice } or { choice: null } when the
+  // shop can't book what it picked).
+  const [quizOpen, setQuizOpen] = useState(false);
+  const [quizResult, setQuizResult] = useState(null);
 
   // The shop, its services and its strings.
   useEffect(() => {
@@ -343,6 +365,18 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     );
   };
 
+  const finishQuiz = async (answers) => {
+    setQuizOpen(false);
+    // Kept on a signed-in player's profile, as the shop page does. Best effort.
+    if (isAuthenticated) saveGameProfile(answers).catch(() => {});
+    try {
+      const result = await recommendStrings({ vendorId: vendor.id, answers });
+      setQuizResult({ choice: recommendedChoice(result?.options?.[0], ctx) });
+    } catch {
+      setQuizResult({ choice: null });
+    }
+  };
+
   const query = stringQuery.trim();
   const results = query ? searchStrings(strings, query) : [];
   const shopPhone = displayPhone(vendor?.public_phone);
@@ -433,17 +467,77 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           </div>
         )
       ) : (
-        <>
-          {recents.length ? (
-            <>
-              <h3 className="rb-subheading">Your recent strings</h3>
-              <ul className="rb-list" aria-label="Your recent strings">{recents.map(renderStringRow)}</ul>
-            </>
-          ) : null}
-          <h3 className="rb-subheading">All strings</h3>
-          <ul className="rb-list" aria-label="All strings">{strings.map(renderStringRow)}</ul>
-          {ownStringBlock}
-        </>
+        feelView ? (
+          // One group (cheapest first), or every string.
+          <>
+            <button type="button" className="rb-link rb-backlink" onClick={() => setFeelView(null)}>
+              <ChevronLeft size={16} aria-hidden="true" /> All groups
+            </button>
+            <h3 className="rb-subheading">
+              {feelView === "all" ? "All strings" : FEEL_GROUPS.find((group) => group.key === feelView)?.title}
+            </h3>
+            <ul className="rb-list" aria-label={feelView === "all" ? "All strings" : FEEL_GROUPS.find((group) => group.key === feelView)?.title}>
+              {(feelView === "all" ? strings : stringsInGroup(strings, feelView, ctx)).map(renderStringRow)}
+            </ul>
+            {feelView !== "all" ? (
+              <button type="button" className="rb-link" onClick={() => setFeelView("all")}>See all strings</button>
+            ) : null}
+          </>
+        ) : (
+          <>
+            {recents.length ? (
+              <>
+                <h3 className="rb-subheading">Your recent strings</h3>
+                <ul className="rb-list" aria-label="Your recent strings">{recents.map(renderStringRow)}</ul>
+              </>
+            ) : null}
+            {quizResult ? (
+              quizResult.choice ? (
+                <div className="rb-again rb-again--static" aria-label="Recommended for you">
+                  <span className="rb-again__eyebrow">Recommended for you</span>
+                  <span className="rb-again__what">{quizResult.choice.string.brand} {quizResult.choice.string.name}</span>
+                  {quizResult.choice.reasons.length ? <span className="rb-again__meta">{quizResult.choice.reasons.join(" ")}</span> : null}
+                  <span className="rb-gauges" role="group" aria-label="Pick a gauge">
+                    {quizResult.choice.gauges.map((gauge) => (
+                      <button
+                        key={gauge}
+                        type="button"
+                        className="rb-chip"
+                        onClick={() => {
+                          chooseString(quizResult.choice.string, gauge);
+                          update({ tensionMode: "lbs", tensionLbs: quizResult.choice.tensionLbs, tensionCrossesLbs: null });
+                        }}
+                      >
+                        {gauge}
+                      </button>
+                    ))}
+                    <span className="rb-price">{bookingDollars(bookingPriceCents({ stringId: quizResult.choice.string.id, gauge: quizResult.choice.gauges[0] }, ctx))}</span>
+                  </span>
+                </div>
+              ) : (
+                <p className="rb-note">We couldn't match that to a string here. Pick by feel below, or ask the stringer.</p>
+              )
+            ) : null}
+            <h3 className="rb-subheading">Or pick by feel</h3>
+            <div className="rb-feel" role="list">
+              {feelGroupTiles(strings, ctx).map((tile) => (
+                <button key={tile.key} type="button" role="listitem" className="rb-feel__tile" onClick={() => setFeelView(tile.key)}>
+                  <span className="rb-feel__title">{tile.title}</span>
+                  {tile.fromCents !== null ? <span className="rb-feel__from">from {bookingDollars(tile.fromCents)}</span> : null}
+                </button>
+              ))}
+            </div>
+            <div className="rb-links">
+              <button type="button" className="rb-link" onClick={() => setQuizOpen(true)}>Not sure? Get a recommendation</button>
+              {ownTier ? (
+                <button type="button" className="rb-link" aria-expanded={ownOpen || Boolean(state.ownString)} onClick={() => setOwnOpen((open) => !open)}>
+                  Bring my own string
+                </button>
+              ) : null}
+            </div>
+            {ownOpen || state.ownString ? ownStringBlock : null}
+          </>
+        )
       )}
     </section>
   );
@@ -583,6 +677,8 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           ) : null}
           {body}
         </main>
+
+        {quizOpen ? <StringQuizSheet onClose={() => setQuizOpen(false)} onFinish={finishQuiz} /> : null}
 
         <footer className="rb-bar">
           <div className="rb-bar__summary">
