@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Navigate, useNavigate, useParams } from "react-router-dom";
+import { Navigate, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { Check, ChevronLeft, Minus, Plus, Search, X } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -50,6 +50,7 @@ import {
   reviewTotals,
   saveBookingDraft,
   searchStrings,
+  startFromLink,
   startingPoint,
   startingTension,
   stepComplete,
@@ -104,6 +105,14 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const [catalog, setCatalog] = useState([]);
   const [rackets, setRackets] = useState(null);
   const [orders, setOrders] = useState([]);
+  // Loaded yet: a link from the Restring page ("Reorder") needs the orders and strings first.
+  const [ordersLoaded, setOrdersLoaded] = useState(false);
+  const [catalogLoaded, setCatalogLoaded] = useState(false);
+  const [searchParams] = useSearchParams();
+  const linkStart = searchParams.get("start");
+  const linkRacket = searchParams.get("racket");
+  // Focus the string search once, for "I know my string".
+  const [focusSearch, setFocusSearch] = useState(false);
   // Their points and store credit at this shop, for Review (signed in only).
   const [wallet, setWallet] = useState(null);
   const [state, setState] = useState({});
@@ -146,7 +155,8 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         if (!profile) return;
         listVendorStrings({ vendorId: profile.id })
           .then((data) => { if (!cancelled) setCatalog(Array.isArray(data?.catalog) ? data.catalog : []); })
-          .catch(() => {});
+          .catch(() => {})
+          .finally(() => { if (!cancelled) setCatalogLoaded(true); });
       })
       .catch(() => { if (!cancelled) setStatus("missing"); });
     listServiceTiers()
@@ -171,14 +181,17 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
 
   // Their past orders, for "Same as last time".
   useEffect(() => {
-    if (authLoading || !isAuthenticated) {
+    if (authLoading) return undefined;
+    if (!isAuthenticated) {
       setOrders([]);
+      setOrdersLoaded(true);
       return undefined;
     }
     let cancelled = false;
     listMyOrders()
       .then((rows) => { if (!cancelled) setOrders(Array.isArray(rows) ? rows : []); })
-      .catch(() => {});
+      .catch(() => {})
+      .finally(() => { if (!cancelled) setOrdersLoaded(true); });
     return () => { cancelled = true; };
   }, [authLoading, isAuthenticated]);
 
@@ -198,13 +211,37 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   // their one racket chosen and straight to the string.
   useEffect(() => {
     if (ready || !vendor || rackets === null) return;
+    if (linkStart) {
+      // A link from the Restring page: wait for what it needs, then start there, and tidy
+      // the address so a refresh carries on from the draft instead.
+      if (!ordersLoaded || !catalogLoaded || !tiers.length) return;
+      const fromLink = startFromLink({ start: linkStart, racketId: linkRacket, rackets, orders, vendorId: vendor.id, tiers, catalog });
+      if (fromLink) {
+        setState(fromLink.state);
+        setStep(fromLink.step);
+        setFocusSearch(fromLink.focusSearch);
+        setReady(true);
+        navigate(`/${slug}/restring`, { replace: true });
+        return;
+      }
+    }
     const draft = loadBookingDraft(vendor.id);
     const start = startingPoint({ draft, rackets });
     setState(start.state);
     setStep(start.step);
     setReady(true);
     if (draft?.pendingBook && isAuthenticated) setCheckout(true);
-  }, [isAuthenticated, rackets, ready, vendor]);
+  }, [catalog, catalogLoaded, isAuthenticated, linkRacket, linkStart, navigate, orders, ordersLoaded, rackets, ready, slug, tiers, vendor]);
+
+  // "I know my string": the search, focused once the string step is showing.
+  useEffect(() => {
+    if (!focusSearch || !ready || step !== 1) return;
+    const input = document.querySelector(".rb-search__input");
+    if (input) {
+      input.focus();
+      setFocusSearch(false);
+    }
+  }, [focusSearch, ready, step]);
 
   useEffect(() => {
     if (ready && vendor && !checkout) saveBookingDraft(vendor.id, { step, state });
