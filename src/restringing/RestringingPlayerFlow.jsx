@@ -402,7 +402,8 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   const [quoting, setQuoting] = useState(false);
   // Points and store credit toward the order: points chosen in whole rewards, credit on
   // or off. The quote checks them; they're spent when the order is placed.
-  const [walletChoice, setWalletChoice] = useState({ points: 0, useCredit: false });
+  // Starts from the points and credit chosen on the booking screen's Review, when handed one.
+  const [walletChoice, setWalletChoice] = useState(() => ({ points: Number(checkoutHandoff?.wallet?.points) || 0, useCredit: Boolean(checkoutHandoff?.wallet?.useCredit) }));
   const [walletError, setWalletError] = useState("");
   // For the confirmation screen: the points the order will earn, and whether points and
   // credit paid for all of it.
