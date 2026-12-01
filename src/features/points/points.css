@@ -133,3 +133,43 @@
   outline: 2px solid var(--home-primary);
   outline-offset: 2px;
 }
+
+/* Up next: what organising this match earns (a light purple strip with a coin). */
+.home-v2 .home-upnext__earn {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: var(--home-primary-soft);
+  color: var(--home-primary-soft-ink);
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.home-v2 .home-upnext__earn svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+/* The shortcut row's Restring badge: "Use points" when there's money off ready. */
+.home-v2 .home-shortcuts__tile {
+  position: relative;
+}
+
+.home-v2 .home-shortcuts__badge {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: var(--home-primary);
+  color: #ffffff;
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}

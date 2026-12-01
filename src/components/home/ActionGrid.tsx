@@ -21,8 +21,12 @@ const SHORTCUTS: Shortcut[] = [
   { key: "restring", label: "Restring", to: "/restring", icon: Wrench },
 ];
 
-/** Home's shortcut row: a white band under the header. */
-export function ActionGrid() {
+/**
+ * Home's shortcut row: a white band under the header. restringBadge (points on home): a
+ * small label on Restring, e.g. "Use points" when there's money off ready; it's in the
+ * link's accessible name too, so it isn't only visual.
+ */
+export function ActionGrid({ restringBadge = null }: { restringBadge?: string | null } = {}) {
   return (
     <nav className="home-shortcuts" aria-label="Shortcuts">
       <div className="home-shortcuts__row">
@@ -31,10 +35,14 @@ export function ActionGrid() {
             key={key}
             className="home-shortcuts__item"
             to={to}
+            aria-label={key === "restring" && restringBadge ? `${label}, ${restringBadge.toLowerCase()}` : undefined}
             onClick={() => track(ANALYTICS_EVENTS.homeShortcutTap, { item: key })}
           >
             <span className="home-shortcuts__tile" aria-hidden="true">
               <Icon size={24} strokeWidth={1.9} />
+              {key === "restring" && restringBadge ? (
+                <span className="home-shortcuts__badge">{restringBadge}</span>
+              ) : null}
             </span>
             <span className="home-shortcuts__label">{label}</span>
           </Link>

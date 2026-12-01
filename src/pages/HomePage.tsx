@@ -98,7 +98,9 @@ export default function HomePage() {
   return (
     <div className="player-home home-v2">
       <AppNav homeHeader hideMobileNewMatch hideMobileNotifications pointsChip={<PointsChip state={points} />} />
-      <ActionGrid />
+      <ActionGrid
+        restringBadge={points.status === "ready" && Number(points.wallet?.redeemable_cents || 0) > 0 ? "Use points" : null}
+      />
 
       <main className="home-v2__main">
         <UpNext
@@ -107,6 +109,7 @@ export default function HomePage() {
           weekHref={myWeekOn ? "/my-week" : "/player/calendar"}
           weekLabel={myWeekOn ? "My week" : "Schedule"}
           onFindSomething={scrollToPlay}
+          points={points.status === "ready" ? { summary: points.summary, viewerId } : null}
         />
 
         {/* Points at The Tennis Garage (VITE_HOME_POINTS); renders nothing when off. */}
