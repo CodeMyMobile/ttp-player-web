@@ -65,6 +65,8 @@
   VITE_RESTRING_V2 = "true"
   VITE_HOME_POINTS = "true"
   VITE_SHOP_BOOKING_V2 = "true"
+  # Not a flag: the coach accounts whose classes home v3 tags "Tennis Plan class" (Paul's).
+  VITE_TENNIS_PLAN_COACH_IDS = "26"
 
 
 # Netlify Image CDN. Avatars are uploaded to S3 unresized (measured up to 2048x1536,
