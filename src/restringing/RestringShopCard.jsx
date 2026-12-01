@@ -1,20 +1,22 @@
 import React from "react";
 import { Link } from "react-router-dom";
-import { ChevronRight, MapPin, Navigation } from "lucide-react";
+import { Navigation } from "lucide-react";
 import { vendorImageSrc } from "./playerFlow.js";
-import { directionsUrl, displayAddress } from "./myOrders.js";
-import { distanceLabel } from "./entryV2.js";
+import { directionsUrl } from "./myOrders.js";
+import { shopCardChips, shopCardLine } from "./entryV2.js";
 import { vendorProfilePath } from "./vendorProfileRoutes.js";
 
 /**
  * A stringer on the Restring page. The card is a real link to the shop's page (from its
- * name, e.g. /thetennisgarage), so tap, click, Enter and "open in new tab" all work.
- * Directions is a separate link beside it, never inside it, so it only opens maps.
+ * name, e.g. /thetennisgarage), so tap, click, Enter and "open in new tab" all work. Its line
+ * is "Mar Vista · 0.5 mi · 5.0 ★" and at most two chips (open status, turnaround).
+ * Directions is a round icon beside the link, never inside it, so it only opens maps.
  */
-export default function RestringShopCard({ vendor, tags = [] }) {
+export default function RestringShopCard({ vendor, rating = null, now = new Date() }) {
   const directions = directionsUrl(vendor.address);
-  const distance = distanceLabel(vendor);
   const image = vendorImageSrc(vendor);
+  const line = shopCardLine(vendor, rating);
+  const chips = shopCardChips(vendor, now);
   return (
     <article className="rsx-shop">
       <Link className="rsx-shop__pick" to={vendorProfilePath(vendor)}>
@@ -23,22 +25,25 @@ export default function RestringShopCard({ vendor, tags = [] }) {
         </span>
         <span className="rsx-shop__body">
           <b>{vendor.name}</b>
-          <span className="rsx-shop__addr">
-            <MapPin size={13} aria-hidden="true" />
-            {[displayAddress(vendor.address) || "Address pending", distance].filter(Boolean).join(" · ")}
-          </span>
-          {tags.length ? (
+          {line ? <span className="rsx-shop__addr">{line}</span> : null}
+          {chips.length ? (
             <span className="rsx-shop__tags">
-              {tags.map((tag) => <span key={tag} className="rsx-tag">{tag}</span>)}
+              {chips.map((chip) => (
+                <span key={chip.label} className={`rsx-tag${chip.tone === "green" ? " rsx-tag--green" : ""}`}>{chip.label}</span>
+              ))}
             </span>
           ) : null}
-          <span className="rsx-shop__cta">See the shop and book</span>
         </span>
-        <ChevronRight className="rsx-shop__chev" size={18} aria-hidden="true" />
       </Link>
       {directions ? (
-        <a className="rsx-shop__dir" href={directions} target="_blank" rel="noopener noreferrer">
-          <Navigation size={14} aria-hidden="true" /> Directions
+        <a
+          className="rsx-shop__dir"
+          href={directions}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label={`Directions to ${vendor.name}`}
+        >
+          <Navigation size={18} aria-hidden="true" />
         </a>
       ) : null}
     </article>

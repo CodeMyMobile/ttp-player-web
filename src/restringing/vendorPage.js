@@ -98,18 +98,18 @@ export function vendorOpenStatus(hours, now = new Date(), timeZone = VENDOR_TIME
   const today = days[todayIndex];
 
   if (!today.closed && minutes >= today.openMinutes && minutes < today.closeMinutes) {
-    return { isOpen: true, todayKey: dayKey, label: `Open now · until ${formatClock(today.closeMinutes)}` };
+    return { isOpen: true, todayKey: dayKey, label: `Open now · until ${formatClock(today.closeMinutes)}`, short: `Open until ${formatClock(today.closeMinutes)}` };
   }
   if (!today.closed && minutes < today.openMinutes) {
-    return { isOpen: false, todayKey: dayKey, label: `Closed · opens ${formatClock(today.openMinutes)}` };
+    return { isOpen: false, todayKey: dayKey, label: `Closed · opens ${formatClock(today.openMinutes)}`, short: `Opens ${formatClock(today.openMinutes)}` };
   }
   for (let offset = 1; offset <= 7; offset += 1) {
     const next = days[(todayIndex + offset) % 7];
     if (next.closed) continue;
     const when = offset === 1 ? "tomorrow" : DAY_SHORT_LABELS[next.key];
-    return { isOpen: false, todayKey: dayKey, label: `Closed · opens ${when} ${formatClock(next.openMinutes)}` };
+    return { isOpen: false, todayKey: dayKey, label: `Closed · opens ${when} ${formatClock(next.openMinutes)}`, short: `Opens ${when} ${formatClock(next.openMinutes)}` };
   }
-  return { isOpen: false, todayKey: dayKey, label: "Closed" };
+  return { isOpen: false, todayKey: dayKey, label: "Closed", short: "Closed" };
 }
 
 /**

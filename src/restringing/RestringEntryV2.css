@@ -327,15 +327,25 @@
 
 .rsx-shop__dir {
   display: inline-flex;
-  align-self: flex-start;
-  margin-left: 68px;
+  flex: none;
   align-items: center;
-  gap: 5px;
-  min-height: 44px;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--coach-color-border);
+  border-radius: 9999px;
+  background: var(--coach-color-surface);
   color: var(--color-primary-dark);
-  font-size: 14px;
-  font-weight: 700;
   text-decoration: none;
+}
+
+.rsx-shop__dir:hover {
+  border-color: var(--color-primary);
+}
+
+.rsx-shop__dir:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
 }
 
 /* My orders, compact */
@@ -691,4 +701,25 @@ a.rsx-again__btn {
     border-top: 0;
     border-left: 1px solid var(--coach-color-border);
   }
+}
+
+/* The stringer card: the link fills the row, Directions sits on the right. */
+.rsx-shop {
+  flex-direction: row;
+  align-items: center;
+  gap: 10px;
+}
+
+.rsx-shop__pick {
+  flex: 1;
+  min-width: 0;
+}
+
+.rsx-shop__body {
+  min-width: 0;
+}
+
+.rsx-tag--green {
+  background: #ecfdf3;
+  color: #067647;
 }

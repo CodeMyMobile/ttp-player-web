@@ -12,7 +12,7 @@ const garage = {
 };
 
 const render = (vendor) =>
-  renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(RestringShopCard, { vendor, tags: [] })));
+  renderToStaticMarkup(React.createElement(MemoryRouter, null, React.createElement(RestringShopCard, { vendor, rating: 5 })));
 
 // The two anchors, in order: the card, then Directions (if any).
 const anchors = (html) => [...html.matchAll(/<a\b[^>]*>[\s\S]*?<\/a>/g)].map((match) => match[0]);
@@ -38,4 +38,13 @@ test("Directions only opens maps: it's its own link, outside the card's link", (
 
 test("the card is never disabled, so a tap during loading still goes to the shop", () => {
   assert.doesNotMatch(anchors(render(garage))[0], /disabled|aria-disabled/);
+});
+
+test("the card: area, distance and rating; at most two chips; a labelled Directions icon", () => {
+  const html = render({ ...garage, neighborhood: "Mar Vista", distance_miles: 0.5, turnaround_days: 1 });
+  const [card, directions] = anchors(html);
+  assert.match(card, /Mar Vista · 0\.5 mi · 5\.0\u00a0★/);
+  assert.match(card, /Ready in 1 day/);
+  assert.doesNotMatch(card, /See the shop|strings in stock|Bring your own/);
+  assert.match(directions, /aria-label="Directions to The Tennis Garage"/);
 });

@@ -56,7 +56,9 @@ test("vendorOpenStatus reports open until closing time in the shop's timezone", 
     isOpen: true,
     todayKey: "fri",
     label: "Open now · until 8 PM",
+    short: "Open until 8 PM",
   });
+  assert.equal(vendorOpenStatus(HOURS, laTime("2026-10-02T07:00:00")).short, "Opens 8 AM");
 });
 
 test("vendorOpenStatus uses the shop's clock, not the viewer's", () => {

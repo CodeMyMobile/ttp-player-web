@@ -257,3 +257,39 @@ export function restringStatusRows(orders, rackets = [], estimateReady = () => n
       return { id: order.id, tone: "neutral", title: "Being strung", detail: [ready ? `ready ${ready}` : "", racket].filter(Boolean).join(" · ") };
     });
 }
+
+// ----- Restring page: the stringer card ------------------------------------------------
+
+/**
+ * Where the shop is, briefly: the neighbourhood it set ("Mar Vista"), else the city from its
+ * address ("Los Angeles"), else "".
+ */
+export function shopArea(vendor) {
+  const set = clean(vendor?.neighborhood);
+  if (set) return set;
+  const parts = clean(vendor?.address).replace(/,\s*USA$/i, "").split(",").map((part) => part.trim()).filter(Boolean);
+  return parts.length >= 3 ? parts[parts.length - 2] : "";
+}
+
+/** "Mar Vista · 0.5 mi · 5.0 ★": area, distance and Google rating, each only when known. */
+export function shopCardLine(vendor, rating = null) {
+  const stars = Number(rating);
+  return [shopArea(vendor), distanceLabel(vendor), Number.isFinite(stars) && stars > 0 ? `${stars.toFixed(1)}\u00a0★` : ""]
+    .filter(Boolean)
+    .join(" · ");
+}
+
+/**
+ * At most two chips: open or closed with the hours ("Open until 8 PM", green; "Opens 9 AM"),
+ * and the turnaround ("Ready in 1 day"). Each { label, tone }.
+ */
+export function shopCardChips(vendor, now = new Date()) {
+  const chips = [];
+  const open = vendorOpenStatus(vendor?.hours, now);
+  if (open?.short) chips.push({ label: open.short, tone: open.isOpen ? "green" : "neutral" });
+  const days = Number(vendor?.turnaround_days);
+  if (vendor?.turnaround_days !== null && vendor?.turnaround_days !== undefined && Number.isFinite(days) && days >= 0) {
+    chips.push({ label: days === 0 ? "Ready same day" : `Ready in ${days} day${days === 1 ? "" : "s"}`, tone: "neutral" });
+  }
+  return chips.slice(0, 2);
+}

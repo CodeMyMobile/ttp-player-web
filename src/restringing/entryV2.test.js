@@ -12,6 +12,9 @@ import {
   racketDisplayName,
   reorderPlan,
   restringStatusRows,
+  shopArea,
+  shopCardChips,
+  shopCardLine,
   stringerListing,
   stringerTags,
   stringSetupLine,
@@ -215,4 +218,26 @@ test("status rows: ready first, then being strung; racket sales and picked-up le
     { id: 2, tone: "green", title: "Ready to pick up", detail: "Babolat Pure Aero 98 · The Tennis Garage" },
     { id: 1, tone: "neutral", title: "Being strung", detail: "ready Tue, Dec 1 · Wilson Blade 98" },
   ]);
+});
+
+// ----- The stringer card -----
+const GARAGE_HOURS = { mon: "08:00-20:00", tue: "08:00-20:00", wed: "08:00-20:00", thu: "08:00-20:00", fri: "08:00-20:00", sat: "08:00-20:00", sun: "08:00-17:00" };
+const garage = { name: "The Tennis Garage", address: "12625 Westminster Ave, Los Angeles, CA 90066, USA", distance_miles: 0.5, hours: GARAGE_HOURS, turnaround_days: 1 };
+
+test("the card's line: the neighbourhood the shop set, else its city; distance; rating", () => {
+  assert.equal(shopCardLine({ ...garage, neighborhood: "Mar Vista" }, 5), "Mar Vista · 0.5 mi · 5.0\u00a0★");
+  assert.equal(shopCardLine(garage, 4.66), "Los Angeles · 0.5 mi · 4.7\u00a0★");
+  assert.equal(shopCardLine({ ...garage, distance_miles: null }, null), "Los Angeles");
+  assert.equal(shopArea({ address: "Somewhere" }), "");
+});
+
+test("at most two chips: open status with hours, then the turnaround", () => {
+  // 10:15 and 06:30 on a Friday in Los Angeles (PDT, UTC-7).
+  assert.deepEqual(shopCardChips(garage, new Date("2026-10-02T17:15:00Z")), [
+    { label: "Open until 8 PM", tone: "green" },
+    { label: "Ready in 1 day", tone: "neutral" },
+  ]);
+  assert.deepEqual(shopCardChips(garage, new Date("2026-10-02T13:30:00Z"))[0], { label: "Opens 8 AM", tone: "neutral" });
+  assert.deepEqual(shopCardChips({ ...garage, hours: null, turnaround_days: 0 }), [{ label: "Ready same day", tone: "neutral" }]);
+  assert.deepEqual(shopCardChips({ ...garage, hours: null, turnaround_days: 3 }), [{ label: "Ready in 3 days", tone: "neutral" }]);
 });
