@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import type { CircleMatch } from "../../utils/homeCircle";
-import { circleActivityRows, playersNearLine, shortWhen } from "./circleModel";
+import { circleActivityRows, circleRows, circleWinRows, playersNearLine, shortWhen } from "./circleModel";
 
 const NOW = new Date(2026, 11, 1, 9, 0); // Tue, Dec 1
 
@@ -72,4 +72,31 @@ test("at most three rows; the players line", () => {
   assert.equal(playersNearLine(76), "76 players to hit with near you");
   assert.equal(playersNearLine(1), "1 player to hit with near you");
   assert.equal(playersNearLine(0), null);
+});
+
+test("circle wins: the winner, score with dashes, when, and their rating after", () => {
+  const rows = circleWinRows(
+    [
+      { result_id: 1, played_at: "2026-11-30", winner: { id: 20, full_name: "Artur Chen", picture: null }, loser: { id: 21, full_name: "Ben Ito" }, score: "6-4, 7-5", retired: false, rating_after: 4.1234 },
+      { result_id: 2, played_at: "2026-11-28", winner: { id: 22, full_name: "Cara Diaz", picture: "https://x/c.jpg" }, loser: { id: 23, full_name: "Dee Fox" }, score: "6-1", retired: true, rating_after: null },
+    ],
+    NOW,
+  );
+  assert.deepEqual(rows.map((row) => [row.title, row.detail, row.href, row.cta]), [
+    ["Artur won 6–4, 7–5", "Yesterday · now TPR 4.1", "/players/20", null],
+    ["Cara won 6–1 (retired)", "Sat", "/players/22", null],
+  ]);
+  assert.equal(rows[0].initials, "AC");
+});
+
+test("open matches come before results, three rows in all", () => {
+  const matches = circleActivityRows({ matches: [match({ match_id: 1 }), match({ match_id: 2 })] }, { now: NOW });
+  const wins = circleWinRows(
+    [1, 2].map((id) => ({ result_id: id, played_at: "2026-11-30", winner: { id, full_name: "Artur Chen", picture: null }, loser: { id: 9, full_name: "Ben" }, score: "6-4", retired: false, rating_after: 4 })),
+    NOW,
+  );
+  assert.deepEqual(circleRows(matches, wins).map((row) => row.key), ["match-1", "match-2", "result-1"]);
+  const three = circleActivityRows({ matches: [1, 2, 3].map((id) => match({ match_id: id })) }, { now: NOW });
+  assert.deepEqual(circleRows(three, wins).map((row) => row.key), ["match-1", "match-2", "result-1"], "a result isn't crowded out");
+  assert.deepEqual(circleRows(three, []).map((row) => row.key), ["match-1", "match-2", "match-3"]);
 });

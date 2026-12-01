@@ -34,3 +34,19 @@ export const setCircleWeeklyEmail = (enabled: boolean) =>
     token: ownToken(),
     body: { enabled },
   });
+
+export interface CircleWin {
+  result_id: number;
+  /** YYYY-MM-DD */
+  played_at: string;
+  winner: { id: number; full_name: string | null; picture: string | null };
+  loser: { id: number; full_name: string | null };
+  score: string | null;
+  retired: boolean;
+  /** The winner's Tennis Plan Rating after the match, or null. */
+  rating_after: number | null;
+}
+
+/** Recent wins by people in the circle (last 7 days, not the player's own), for home. */
+export const getCircleResults = ({ signal }: { signal?: AbortSignal } = {}) =>
+  request<{ results: CircleWin[] }>("/player/circle/results", { token: ownToken(), signal });
