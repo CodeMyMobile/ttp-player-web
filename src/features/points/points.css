@@ -1,0 +1,135 @@
+/* Points on home (features/points). Built from home's own tokens and pieces
+   (pages/HomePage.css): home-sec, home-card, home-btn, the purple accent. */
+
+.home-v2 .home-points__card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px;
+}
+
+.home-v2 .home-points__skeleton {
+  min-height: 185px;
+}
+
+.home-v2 .home-points__balance {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 10px;
+}
+
+.home-v2 .home-points__coin {
+  align-self: center;
+  color: var(--home-primary);
+}
+
+.home-v2 .home-points__number {
+  font-size: 34px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--home-ink);
+}
+
+.home-v2 .home-points__worth {
+  font-size: 15px;
+  color: var(--home-ink-2);
+}
+
+.home-v2 .home-points__ready {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--home-primary-soft-ink);
+}
+
+.home-v2 .home-points__progress {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.home-v2 .home-points__to-next {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--home-ink);
+}
+
+.home-v2 .home-points__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--home-primary-soft);
+}
+
+.home-v2 .home-points__bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--home-primary);
+}
+
+.home-v2 .home-points__expiry {
+  margin: 0;
+  font-size: 14px;
+  color: var(--home-urgent);
+}
+
+.home-v2 .home-points__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.home-v2 .home-points__actions .home-btn {
+  flex: 1 1 160px;
+}
+
+/* The second button: quieter than the outlined one. */
+.home-v2 .home-points__secondary {
+  border: 0;
+  background: var(--home-primary-soft);
+  color: var(--home-primary-soft-ink);
+}
+
+.home-v2 .home-points__intro {
+  margin: 0;
+  font-size: 15px;
+  color: var(--home-ink-2);
+}
+
+.home-v2 .home-points__ways {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.home-v2 .home-points__way {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--home-primary-tint, #f5f3ff);
+  text-decoration: none;
+}
+
+.home-v2 .home-points__way-title {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--home-primary-soft-ink);
+}
+
+.home-v2 .home-points__way-detail {
+  font-size: 14px;
+  color: var(--home-ink-2);
+}
+
+.home-v2 .home-points__way:focus-visible {
+  outline: 2px solid var(--home-primary);
+  outline-offset: 2px;
+}
