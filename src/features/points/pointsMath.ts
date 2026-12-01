@@ -159,6 +159,21 @@ export const organiserStrip = (
   return `You're organising: earn ${num(summary.host_points)} points once it's played with at least ${others}`;
 };
 
+/** Earned by doing something: welcome points and shop adjustments don't count. */
+const EARNED_BY_ACTION = new Set(["match_organised", "match_played", "order_earned"]);
+
+/** The intro banner: until dismissed, and until the player has earned points themselves. */
+export const showIntroBanner = ({
+  dismissed,
+  wallet,
+}: {
+  dismissed: boolean;
+  wallet: PointsWallet | null | undefined;
+}): boolean => {
+  if (dismissed) return false;
+  return !(wallet?.entries || []).some((entry) => entry.kind === "points" && EARNED_BY_ACTION.has(entry.reason) && num(entry.amount) > 0);
+};
+
 export interface EarnWay {
   key: "organise" | "play" | "shop";
   title: string;

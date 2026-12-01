@@ -8,6 +8,7 @@ import {
   howToEarn,
   isZeroBalance,
   organiserStrip,
+  showIntroBanner,
   pointsToCents,
   rewardProgress,
 } from "./pointsMath";
@@ -113,4 +114,14 @@ test("the viewer's own match on Up next: hosting, singles and open spots", () =>
   // A lesson or an invite isn't a match the viewer organises.
   assert.equal(hostedMatchInfo({ source: "lesson", raw: doubles }, 10), null);
   assert.equal(hostedMatchInfo(item(doubles), null), null);
+});
+
+test("the intro banner: until dismissed or until points are earned by playing or shopping", () => {
+  const entry = (reason: string, amount: number) => ({ id: 1, kind: "points" as const, amount, reason });
+  assert.equal(showIntroBanner({ dismissed: false, wallet: { points: 0, entries: [] } }), true);
+  // Welcome points don't count as earning.
+  assert.equal(showIntroBanner({ dismissed: false, wallet: { points: 100, entries: [entry("welcome", 100)] } }), true);
+  assert.equal(showIntroBanner({ dismissed: false, wallet: { points: 125, entries: [entry("match_organised", 25)] } }), false);
+  assert.equal(showIntroBanner({ dismissed: false, wallet: { points: 48, entries: [entry("order_earned", 48)] } }), false);
+  assert.equal(showIntroBanner({ dismissed: true, wallet: { points: 0, entries: [] } }), false);
 });
