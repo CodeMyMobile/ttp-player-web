@@ -28,6 +28,7 @@ import {
 } from "./vendorPage.js";
 import { findVendorBySlug, vendorSlug } from "./vendorProfileRoutes.js";
 import VendorWalletCard from "./VendorWalletCard.jsx";
+import { pointsExplainerRows } from "./pointsExplainer.js";
 import "./VendorPublicPage.css";
 
 const clean = (value) => String(value || "").trim();
@@ -320,6 +321,13 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
   }, []);
 
   const vendorId = vendor?.id || null;
+  // "How points work", when the shop has points on (pointsExplainer.js).
+  const pointsRows = useMemo(() => pointsExplainerRows(vendor?.points, vendor?.name), [vendor]);
+  // The welcome-points text and email link to /<shop>#how-points-work: scroll there once it's drawn.
+  useEffect(() => {
+    if (!pointsRows || typeof window === "undefined" || window.location.hash !== "#how-points-work") return;
+    document.getElementById("how-points-work")?.scrollIntoView({ block: "start" });
+  }, [pointsRows]);
   const tier = useMemo(() => tiers.find((item) => Number(item.id) === Number(tierId)) || null, [tiers, tierId]);
 
   // Bring back an order saved before sign-in (or before a reload), once, when the data it
@@ -692,6 +700,20 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
                   {googleBusinessHref ? <a href={googleBusinessHref} target="_blank" rel="noreferrer">Google Business profile ↗</a> : null}
                 </div>
               ) : null}
+            </section>
+          ) : null}
+
+          {pointsRows ? (
+            <section className="vp-card vp-points" id="how-points-work" aria-labelledby="vp-points-title">
+              <h2 id="vp-points-title">How points work</h2>
+              <ul className="vp-points-list">
+                {pointsRows.map((row) => (
+                  <li key={row.key}>
+                    <b>{row.title}</b>
+                    <span>{row.detail}</span>
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
 
