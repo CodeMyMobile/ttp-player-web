@@ -91,6 +91,15 @@ export const listMyWallets = () =>
 export const getMyWallet = (vendorId) =>
   unwrap(api(`/player/restringing/vendors/${encodeURIComponent(vendorId)}/wallet`)).then((data) => data.wallet || null);
 
+// The player's saved rackets (most recently used first), and saving a new one. Adding one
+// they already have under another spelling returns that racket.
+export const listMyRackets = () =>
+  unwrap(api("/player/restringing/rackets")).then((data) => data.rackets || []);
+
+export const addMyRacket = (displayName) =>
+  unwrap(api("/player/restringing/rackets", { method: "POST", json: { display_name: displayName } }))
+    .then((data) => data.racket || null);
+
 export const listMyOrders = () =>
   unwrap(api("/player/restringing/orders")).then((data) => data.orders || []);
 

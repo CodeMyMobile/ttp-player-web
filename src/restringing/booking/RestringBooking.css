@@ -1,0 +1,484 @@
+/* The restring booking screen (/<shop>/restring). Full screen, sized to the visible viewport
+   so the bar stays above the keyboard; the app's purple, slate neutrals, sentence case. */
+.rb-screen {
+  --rb-purple: #8b5cf6;
+  --rb-purple-dark: #7c3aed;
+  --rb-purple-soft: #f5f3ff;
+  --rb-purple-tint: #ede9fe;
+  --rb-ink: #101828;
+  --rb-body: #475467;
+  --rb-muted: #667085;
+  --rb-line: #e4e7ec;
+  --rb-bg: #f5f7fb;
+  position: fixed;
+  inset: 0 0 auto 0;
+  z-index: 300;
+  display: flex;
+  justify-content: center;
+  background: var(--rb-bg);
+  font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  color: var(--rb-ink);
+}
+
+.rb-frame {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 640px;
+  height: 100%;
+  background: #fff;
+}
+
+@media (min-width: 641px) {
+  .rb-frame {
+    border-left: 1px solid var(--rb-line);
+    border-right: 1px solid var(--rb-line);
+  }
+}
+
+.rb-header {
+  flex: none;
+  padding: max(12px, env(safe-area-inset-top)) 16px 0;
+  border-bottom: 1px solid var(--rb-line);
+}
+
+.rb-header__row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.rb-close {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  margin-left: -8px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--rb-body);
+  cursor: pointer;
+}
+
+.rb-close:hover {
+  background: var(--rb-bg);
+}
+
+.rb-header__titles {
+  flex: 1;
+  min-width: 0;
+}
+
+.rb-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.2;
+}
+
+.rb-subtitle {
+  margin: 0;
+  overflow: hidden;
+  font-size: 13px;
+  color: var(--rb-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-counter {
+  flex: none;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--rb-muted);
+}
+
+.rb-progress {
+  height: 3px;
+  margin: 12px -16px 0;
+  background: var(--rb-purple-tint);
+}
+
+.rb-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--rb-purple);
+  transition: width 0.2s ease;
+}
+
+.rb-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 14px 16px 24px;
+}
+
+.rb-back {
+  margin: 0 0 6px;
+  padding: 4px 0;
+  border: 0;
+  background: none;
+  color: var(--rb-purple-dark);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-heading {
+  margin: 0 0 12px;
+  font-size: 20px;
+  font-weight: 700;
+  outline: none;
+}
+
+.rb-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: -4px 0 12px;
+  font-size: 14px;
+  color: var(--rb-body);
+}
+
+.rb-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rb-purple-dark);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0 0 14px;
+  padding: 0;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+  list-style: none;
+  overflow: hidden;
+}
+
+.rb-list > * + * {
+  border-top: 1px solid var(--rb-line);
+}
+
+.rb-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 0;
+  background: #fff;
+  color: var(--rb-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rb-row--single {
+  margin-top: 10px;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+}
+
+.rb-row.is-selected {
+  background: var(--rb-purple-soft);
+}
+
+.rb-row__main {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rb-radio {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #d0d5dd;
+  border-radius: 999px;
+  color: #fff;
+}
+
+.is-selected > .rb-radio {
+  border-color: var(--rb-purple);
+  background: var(--rb-purple);
+}
+
+.rb-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 6px;
+}
+
+.rb-field__label {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.rb-field__hint {
+  font-size: 13px;
+  color: var(--rb-muted);
+}
+
+.rb-input {
+  height: 46px;
+  padding: 0 12px;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--rb-ink);
+  font: inherit;
+  font-size: 16px;
+}
+
+.rb-input:focus {
+  border-color: var(--rb-purple);
+  outline: 2px solid var(--rb-purple-tint);
+}
+
+/* A string: name and one line on the left; price and gauge chips on the right. */
+.rb-string {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 12px 8px 0;
+  background: #fff;
+}
+
+.rb-string.is-selected {
+  background: var(--rb-purple-soft);
+}
+
+.rb-string__main {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  padding: 4px 0 4px 14px;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rb-string__name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rb-string__desc {
+  font-size: 13px;
+  line-height: 1.35;
+  color: var(--rb-muted);
+}
+
+.rb-string__side {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+/* No bolder than the names. */
+.rb-price {
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--rb-body);
+}
+
+.rb-gauges {
+  display: flex;
+  gap: 6px;
+}
+
+.rb-chip {
+  min-width: 44px;
+  min-height: 32px;
+  padding: 0 10px;
+  border: 1px solid #d0d5dd;
+  border-radius: 999px;
+  background: #fff;
+  color: var(--rb-ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-chip.is-selected {
+  border-color: var(--rb-purple);
+  background: var(--rb-purple);
+  color: #fff;
+}
+
+.rb-chip--lg {
+  min-width: 84px;
+  min-height: 46px;
+  font-size: 15px;
+}
+
+.rb-tension {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.rb-own {
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+  padding: 0 14px;
+}
+
+.rb-own.is-selected {
+  background: var(--rb-purple-soft);
+  padding-bottom: 14px;
+}
+
+.rb-own__toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--rb-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.rb-review {
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+}
+
+.rb-review__row {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 12px 14px;
+}
+
+.rb-review__row + .rb-review__row {
+  border-top: 1px solid var(--rb-line);
+}
+
+.rb-review__label {
+  flex: none;
+  width: 72px;
+  font-size: 13px;
+  color: var(--rb-muted);
+}
+
+.rb-review__value {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rb-dropoff {
+  margin-top: 14px;
+}
+
+.rb-dropoff p {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rb-body);
+  white-space: pre-line;
+}
+
+.rb-total {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 16px;
+  padding-top: 14px;
+  border-top: 1px solid var(--rb-line);
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.rb-note {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: var(--rb-muted);
+}
+
+.rb-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  border-top: 1px solid var(--rb-line);
+  background: #fff;
+}
+
+.rb-bar__summary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.rb-bar__choices {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.rb-bar__price {
+  font-size: 13px;
+  color: var(--rb-body);
+}
+
+.rb-bar__button {
+  flex: none;
+  min-width: 132px;
+  height: 48px;
+  padding: 0 20px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--rb-purple);
+  color: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+}
+
+.rb-bar__button:hover:not(:disabled) {
+  background: var(--rb-purple-dark);
+}
+
+.rb-bar__button:disabled {
+  background: #e4e7ec;
+  color: var(--rb-muted);
+  cursor: default;
+}

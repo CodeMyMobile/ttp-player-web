@@ -80,6 +80,7 @@ import PlayerCoachListPage from "./pages/PlayerCoachListPage";
 import RestringingClaimPage from "./restringing/RestringingClaimPage";
 import RestringingPlayerFlow from "./restringing/RestringingPlayerFlow";
 import VendorPublicPage from "./restringing/VendorPublicPage";
+import RestringBookingPage from "./restringing/booking/RestringBookingPage";
 import { resolveShareHostId } from "./play-dates/utils/multiMatchCreate";
 import { getScrollResetKey } from "./utils/routerScroll";
 import {
@@ -687,6 +688,9 @@ const AppRoutes = () => (
       path="/restring"
       element={<RestringingPlayerFlow />}
     />
+    {/* The restring booking screen (VITE_SHOP_BOOKING_V2; it sends the player back to the
+        shop page when the flag is off). Before /:vendorSlug, which would otherwise not match. */}
+    <Route path="/:vendorSlug/restring" element={<RestringBookingPage />} />
     <Route
       path="/:vendorSlug"
       element={isVendorPageEnabled() ? <VendorPublicPage /> : <RestringingPlayerFlow />}
@@ -976,6 +980,7 @@ const DirectPageOrRoutes = () => {
 
   if (!directPage || leftDirectPage) return <AppRoutes />;
   if (directPage.payToken) return <PayLinkCheckoutPage token={directPage.payToken} />;
+  if (directPage.booking) return <RestringBookingPage vendorSlug={directPage.vendorSlug} />;
   return isVendorPageEnabled()
     ? <VendorPublicPage vendorSlug={directPage.vendorSlug} />
     : <RestringingPlayerFlow vendorSlug={directPage.vendorSlug} />;
