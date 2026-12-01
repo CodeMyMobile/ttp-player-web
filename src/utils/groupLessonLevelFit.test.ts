@@ -85,3 +85,9 @@ test("chip shows the nearest half level", () => {
   assert.equal(formatPlayerLevel(3.8), "4.0");
   assert.equal(formatPlayerLevel(4), "4.0");
 });
+
+test("a range written as the class's level keeps both ends", () => {
+  assert.deepEqual(classLevelBand({ title: "Chaparal Friday liveball", level: 4, skillLabel: "4.0-5.0" }), { min: 4, max: 5 });
+  assert.deepEqual(classLevelBand({ title: "Chaparal Friday liveball", level: 4, skillLabel: "4.0+" }), { min: 4, max: null }, "an open band, as in a title");
+  assert.deepEqual(classLevelBand({ title: "Clinic", level: 4, skillLabel: "Advanced (NTRP 4.0)" }), { min: 4, max: 4 }, "a single level as before");
+});

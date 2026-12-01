@@ -21,9 +21,11 @@ test("compares at the level the player is shown, the nearest half", () => {
   assert.equal(levelMatch({ min: 4.5, max: 4.5 }, 4.6), "exact");
 });
 
-test("near within half a level either side, nothing further", () => {
+test("near: up to half a level below them, a quarter above, nothing further", () => {
   assert.equal(levelMatch({ min: 3.5, max: 4 }, 4.5), "near");
-  assert.equal(levelMatch({ min: 4.5, max: 4.5 }, 4), "near");
+  // Playing up only a quarter: a 4.5 class isn't near a 4.0 (the lessons list doesn't show it either).
+  assert.equal(levelMatch({ min: 4.5, max: 4.5 }, 4), null);
+  assert.equal(levelMatch({ min: 4.25, max: 4.5 }, 4), "near");
   assert.equal(levelMatch({ min: 3.5, max: 3.5 }, 4.5), null);
   assert.equal(levelMatch({ min: 4.5, max: 4.5 }, 3.5), null);
   assert.equal(levelMatchLabel(null), null);

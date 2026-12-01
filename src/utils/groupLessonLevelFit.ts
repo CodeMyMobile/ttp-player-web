@@ -63,6 +63,10 @@ export const classLevelBand = (lesson: {
 }): LevelBand | null => {
   const fromTitle = levelBandFromText(lesson.title);
   if (fromTitle) return fromTitle;
+  // A range written as the class's level ("4.0-5.0") keeps both ends: `level` is just its
+  // first number. The API reads the same text the same way (classLevelBand).
+  const fromLabel = levelBandFromText(lesson.skillLabel);
+  if (fromLabel && fromLabel.max !== fromLabel.min) return fromLabel;
   if (lesson.level !== null && lesson.level !== undefined && Number.isFinite(lesson.level)) {
     return { min: lesson.level, max: lesson.level };
   }
@@ -75,8 +79,8 @@ export const classLevelBand = (lesson: {
  * ones. Playing up is harder, so only a quarter above: a 3.5 sees a 3.75 listing but not
  * the 4.0 liveballs.
  */
-const PLAY_DOWN = 0.5;
-const PLAY_UP = 0.25;
+export const PLAY_DOWN = 0.5;
+export const PLAY_UP = 0.25;
 
 /**
  * How far above its floor an open band ("3.5+") reaches before playing down applies. A

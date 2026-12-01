@@ -492,3 +492,132 @@
   flex: none;
   padding: 0 16px;
 }
+
+/* Lessons and coaches: a two-way toggle, the level line, rows with Book. */
+.home-v3-toggle {
+  display: inline-flex;
+  align-self: flex-start;
+  padding: 3px;
+  border-radius: 12px;
+  background: #e9eaf0;
+}
+
+.home-v3-toggle__btn {
+  min-height: 40px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  color: #4b5563;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.home-v3-toggle__btn.is-on {
+  background: #fff;
+  color: #111827;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.home-v3-lessons__level {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.home-v3-lessons__level a {
+  color: #5b21b6;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.home-v3-lesson,
+.home-v3-coach {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f0f1f4;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-v3-lesson__when {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  width: 58px;
+}
+
+.home-v3-lesson__when b {
+  font-size: 13px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.home-v3-lesson__when span {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.home-v3-lesson__main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  flex-direction: column;
+  gap: 2px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-v3-lesson__main b {
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.home-v3-lesson__main > span:not(.home-v3-lesson__tags) {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.home-v3-lesson__tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 2px;
+}
+
+.home-v3-tag {
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: #f5f3ff;
+  color: #5b21b6;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.home-v3-tag--plan {
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.home-v3-lessons__empty {
+  padding: 16px 14px;
+  border-bottom: 1px solid #f0f1f4;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.home-v3-lessons__all {
+  display: flex;
+  min-height: 48px;
+  align-items: center;
+  justify-content: center;
+  color: #5b21b6;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+}

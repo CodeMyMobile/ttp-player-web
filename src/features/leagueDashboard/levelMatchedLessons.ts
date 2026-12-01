@@ -71,8 +71,18 @@ export interface LevelMatchedLesson {
   whenShort: string;
   venue: string;
   coachName: string | null;
+  /** The coach's id (home v3 tags our own classes), when known. */
+  coachId?: number | null;
+  /** "$40", "$42.50"; null when unpriced (never shown as free). */
+  price?: string | null;
   startsAt: Date;
 }
+
+const priceOf = (value: unknown): string | null => {
+  const amount = Number(String(value ?? "").replace(/[^0-9.]/g, ""));
+  if (!Number.isFinite(amount) || amount <= 0) return null;
+  return Number.isInteger(amount) ? `$${amount}` : `$${amount.toFixed(2)}`;
+};
 
 const GENERIC_COACH = /^(coach|external provider)$/i;
 
@@ -115,6 +125,8 @@ export const matchLessonsToLevel = (
         whenShort: start.format("ddd h:mm A"),
         venue: normalizeVenueLabel(lesson.locationName) || lesson.locationName,
         coachName,
+        coachId: Number(lesson.coachId) > 0 ? Number(lesson.coachId) : null,
+        price: external ? null : priceOf(lesson.pricePerPlayer),
         startsAt,
       }];
     })

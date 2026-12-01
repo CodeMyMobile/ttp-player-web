@@ -1,8 +1,12 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import AppNav from "../components/AppNav";
 import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
+import { LessonsAndCoaches } from "../components/homeV3/LessonsAndCoaches";
+import { homeCoachRows, homeLessonRows, tennisPlanCoachIds } from "../components/homeV3/lessonsModel";
+import { useHomeCoaches } from "../components/homeV3/useHomeCoaches";
+import { useLevelMatchedLessons } from "../features/leagueDashboard/useLevelMatchedLessons";
 import { YourCircle } from "../components/homeV3/YourCircle";
 import { YourLeague } from "../components/homeV3/YourLeague";
 import { YourRacket } from "../components/homeV3/YourRacket";
@@ -74,6 +78,18 @@ export default function HomeV3Page() {
       ? `$${redeemableCents % 100 === 0 ? redeemableCents / 100 : (redeemableCents / 100).toFixed(2)} off with points`
       : null;
 
+  // Lessons and coaches: classes that fit their level (the lessons page's rule), and coaches
+  // (theirs first) once the Coaches toggle is opened. Our own classes are tagged.
+  const matched = useLevelMatchedLessons({ enabled: Boolean(viewerId), leagueLabel: null });
+  const levelNumber = matched.level === null ? null : Number(matched.level);
+  const lessonRows = useMemo(
+    () => homeLessonRows(matched.lessons, levelNumber, tennisPlanCoachIds(import.meta.env?.VITE_TENNIS_PLAN_COACH_IDS)),
+    [matched.lessons, levelNumber],
+  );
+  const [coachesOpened, setCoachesOpened] = useState(false);
+  const coachData = useHomeCoaches(coachesOpened);
+  const coachRows = useMemo(() => homeCoachRows(coachData.mine, coachData.suggested), [coachData.mine, coachData.suggested]);
+
   return (
     <div className="player-home home-v3">
       {/* Logo, location, points, notifications, avatar; no greeting on a phone. */}
@@ -89,6 +105,15 @@ export default function HomeV3Page() {
           playersLine={playersNearLine(playersTotal)}
           playersHref={findPlayersHref(playersRadius)}
           loading={circle.loading}
+        />
+        <LessonsAndCoaches
+          level={matched.level}
+          lessons={lessonRows}
+          lessonsLoaded={matched.loaded}
+          lessonsLink={{ to: "/group-lessons", state: matched.linkState }}
+          coaches={coachRows}
+          coachesLoading={coachData.loading}
+          onOpenCoaches={() => setCoachesOpened(true)}
         />
       </main>
 
