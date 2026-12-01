@@ -3,6 +3,7 @@
 // sticky bar's summary, the saved draft and the checkout item. Pure, so it's tested; the
 // screen is RestringBookingPage.jsx.
 import { catalogGaugesForString, restringUnitPrice } from "../playerFlow.js";
+import { checkoutWalletOptions, planCheckoutWallet } from "../checkoutWallet.js";
 import { STRING_CHOICE, STRINGER_TENSION_NOTE, buildVendorPageCheckoutItem, tensionConfigForCategory } from "../vendorPage.js";
 
 export const BOOKING_STEPS = [
@@ -406,5 +407,46 @@ export const recommendedChoice = (option, ctx) => {
     gauges,
     tensionLbs: chips.includes(suggested) ? suggested : defaultLbs,
     reasons: Array.isArray(option.reasons) ? option.reasons : [],
+  };
+};
+
+// ----- Review: tax, points and store credit ------------------------------------------
+
+/** Tax on the booking: the shop's rate on the taxable part (the string, not the labour). */
+export const bookingTaxCents = (state, { tiers, catalog }, taxRate) => {
+  const tier = bookingTier(state, { tiers, catalog });
+  if (!tier) return 0;
+  const { taxableCents } = restringUnitPrice(tier, state.ownString ? null : chosenString(state, catalog));
+  return Math.round(taxableCents * (Number(taxRate) || 0));
+};
+
+/**
+ * Review's money: the price, tax and total, what points and credit they could put toward
+ * it (checkout's own rules, so the two agree), what they've chosen, and what's left to pay.
+ * pointsOffer and creditOffer are null when there's nothing to offer.
+ */
+export const reviewTotals = ({ priceCents, taxCents, wallet, usePoints = false, useCredit = false }) => {
+  const price = Number(priceCents) || 0;
+  const tax = Number(taxCents) || 0;
+  const total = price + tax;
+  const options = checkoutWalletOptions(wallet, total);
+  const pointsOffer = options && options.maxPoints > 0
+    ? { points: options.maxPoints, cents: (options.maxPoints / options.blockPoints) * options.blockCents }
+    : null;
+  const creditOffer = options && options.availableCredit > 0 ? options.availableCredit : null;
+  const plan = planCheckoutWallet(options, total, {
+    points: usePoints && pointsOffer ? pointsOffer.points : 0,
+    useCredit: Boolean(useCredit && creditOffer),
+  });
+  return {
+    priceCents: price,
+    taxCents: tax,
+    totalCents: total,
+    pointsOffer,
+    creditOffer,
+    points: plan.points,
+    pointsCents: plan.pointsCents,
+    creditCents: plan.creditCents,
+    dueCents: Math.max(0, total - plan.pointsCents - plan.creditCents),
   };
 };

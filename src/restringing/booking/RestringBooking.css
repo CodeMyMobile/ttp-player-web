@@ -715,3 +715,98 @@
   grid-column: 1 / -1;
   margin: 0;
 }
+
+/* Review: points and store credit as switches, then the breakdown. */
+.rb-wallet {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.rb-toggle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 10px 14px;
+  border: 1px solid var(--rb-line);
+  border-radius: 14px;
+  cursor: pointer;
+}
+
+.rb-toggle.is-on {
+  border-color: var(--rb-purple);
+  background: var(--rb-purple-soft);
+}
+
+.rb-toggle input {
+  position: absolute;
+  opacity: 0;
+  width: 1px;
+  height: 1px;
+}
+
+.rb-toggle__track {
+  position: relative;
+  flex: none;
+  width: 40px;
+  height: 24px;
+  border-radius: 999px;
+  background: #d0d5dd;
+  transition: background 0.15s ease;
+}
+
+.rb-toggle__track > span {
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 18px;
+  height: 18px;
+  border-radius: 999px;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.2);
+  transition: transform 0.15s ease;
+}
+
+.rb-toggle.is-on .rb-toggle__track {
+  background: var(--rb-purple);
+}
+
+.rb-toggle.is-on .rb-toggle__track > span {
+  transform: translateX(16px);
+}
+
+.rb-toggle input:focus-visible + .rb-toggle__track {
+  outline: 2px solid var(--rb-purple-dark);
+  outline-offset: 2px;
+}
+
+.rb-toggle__text {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.rb-sum {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 16px 0 0;
+}
+
+.rb-sum > div {
+  display: flex;
+  justify-content: space-between;
+  font-size: 14px;
+  color: var(--rb-body);
+}
+
+.rb-sum dt,
+.rb-sum dd {
+  margin: 0;
+}
+
+.rb-sum + .rb-total {
+  margin-top: 10px;
+}

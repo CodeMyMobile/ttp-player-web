@@ -8,6 +8,7 @@ import {
   bookingCheckoutItem,
   bookingPriceCents,
   bookingSummary,
+  bookingTaxCents,
   displayPhone,
   feelGroupTiles,
   lastSetupForRacket,
@@ -15,6 +16,7 @@ import {
   loadBookingDraft,
   parseTension,
   readyByLabel,
+  reviewTotals,
   recommendedChoice,
   recentStrings,
   saveBookingDraft,
@@ -318,4 +320,38 @@ test("the bar leaves out a tension that can't be booked", () => {
   assert.equal(bookingSummary({ stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: "75" }, ctx), "Hyper-G 17");
   assert.equal(bookingSummary({ stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: "5" }, ctx), "Hyper-G 17");
   assert.equal(bookingSummary({ stringId: 21, gauge: "17", tensionMode: "lbs", tensionLbs: "56", tensionCrossesLbs: "54" }, ctx), "Hyper-G 17 · 56/54 lbs");
+});
+
+// ----- Review totals -----
+const WALLET = { loyalty_enabled: true, points: 192, redeemable_points: 100, redeem_block_points: 100, redeem_block_cents: 500, credit_cents: 1200 };
+
+test("tax is on the string, not the labour", () => {
+  // Hyper-G: $43.98 = $29.99 labour + $13.99 string; 10.25% of $13.99 = $1.43
+  assert.equal(bookingTaxCents({ stringId: 21, gauge: "17" }, ctx, 0.1025), 143);
+  assert.equal(bookingTaxCents({ ownString: true, ownStringText: "x" }, ctx, 0.1025), 0);
+  assert.equal(bookingTaxCents({}, ctx, 0.1025), 0);
+});
+
+test("review totals: price plus tax, with the points and credit on offer", () => {
+  const totals = reviewTotals({ priceCents: 4398, taxCents: 143, wallet: WALLET });
+  assert.equal(totals.totalCents, 4541);
+  assert.deepEqual(totals.pointsOffer, { points: 100, cents: 500 });
+  assert.equal(totals.creditOffer, 1200);
+  assert.equal(totals.dueCents, 4541);
+});
+
+test("using points takes $5 off; credit then covers up to what's left", () => {
+  assert.equal(reviewTotals({ priceCents: 4398, taxCents: 143, wallet: WALLET, usePoints: true }).dueCents, 4041);
+  assert.equal(reviewTotals({ priceCents: 4398, taxCents: 143, wallet: WALLET, useCredit: true }).dueCents, 3341);
+  const both = reviewTotals({ priceCents: 4398, taxCents: 143, wallet: WALLET, usePoints: true, useCredit: true });
+  assert.deepEqual([both.points, both.pointsCents, both.creditCents, both.dueCents], [100, 500, 1200, 2841]);
+  const bigCredit = reviewTotals({ priceCents: 2999, taxCents: 0, wallet: { ...WALLET, credit_cents: 9000 }, useCredit: true });
+  assert.deepEqual([bigCredit.creditCents, bigCredit.dueCents], [2999, 0]);
+});
+
+test("nothing on offer: no wallet, nothing redeemable, or an order smaller than a reward", () => {
+  assert.equal(reviewTotals({ priceCents: 4398, taxCents: 143, wallet: null }).pointsOffer, null);
+  const notYet = reviewTotals({ priceCents: 4398, taxCents: 143, wallet: { ...WALLET, redeemable_points: 0, credit_cents: 0 }, usePoints: true, useCredit: true });
+  assert.deepEqual([notYet.pointsOffer, notYet.creditOffer, notYet.dueCents], [null, null, 4541]);
+  assert.equal(reviewTotals({ priceCents: 400, taxCents: 0, wallet: WALLET }).pointsOffer, null);
 });

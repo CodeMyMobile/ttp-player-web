@@ -9,6 +9,7 @@ import RestringingPlayerFlow from "../RestringingPlayerFlow.jsx";
 import StringQuizSheet from "../StringQuizSheet.jsx";
 import {
   addMyRacket,
+  getMyWallet,
   getVendorProfile,
   listMyOrders,
   listMyRackets,
@@ -29,6 +30,7 @@ import {
   bookingDollars,
   bookingPriceCents,
   bookingSummary,
+  bookingTaxCents,
   bookingTier,
   chosenString,
   clearBookingDraft,
@@ -42,6 +44,7 @@ import {
   readyByLabel,
   recentStrings,
   recommendedChoice,
+  reviewTotals,
   saveBookingDraft,
   searchStrings,
   startingPoint,
@@ -95,6 +98,8 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const [catalog, setCatalog] = useState([]);
   const [rackets, setRackets] = useState(null);
   const [orders, setOrders] = useState([]);
+  // Their points and store credit at this shop, for Review (signed in only).
+  const [wallet, setWallet] = useState(null);
   const [state, setState] = useState({});
   const [step, setStep] = useState(0);
   const [ready, setReady] = useState(false);
@@ -168,6 +173,18 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     return () => { cancelled = true; };
   }, [authLoading, isAuthenticated]);
 
+  useEffect(() => {
+    if (authLoading || !isAuthenticated || !vendor) {
+      setWallet(null);
+      return undefined;
+    }
+    let cancelled = false;
+    getMyWallet(vendor.id)
+      .then((next) => { if (!cancelled) setWallet(next); })
+      .catch(() => { if (!cancelled) setWallet(null); });
+    return () => { cancelled = true; };
+  }, [authLoading, isAuthenticated, vendor]);
+
   // Where to start, once: a saved draft (carrying on to checkout if they were mid-Book), else
   // their one racket chosen and straight to the string.
   useEffect(() => {
@@ -212,6 +229,14 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const stepKey = BOOKING_STEPS[step].key;
   const tier = bookingTier(state, ctx);
   const string = chosenString(state, catalog);
+  const priceCents = bookingPriceCents(state, ctx);
+  const totals = reviewTotals({
+    priceCents,
+    taxCents: bookingTaxCents(state, ctx, vendor?.tax_rate),
+    wallet,
+    usePoints: state.usePoints,
+    useCredit: state.useCredit,
+  });
 
   if (checkout && vendor && tier) {
     return (
@@ -222,6 +247,8 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           tierId: tier.id,
           item: bookingCheckoutItem(state, ctx),
           summary: [bookingSummary(state, ctx), clean(state.racketName)].filter(Boolean).join(" · "),
+          // What they chose on Review; checkout starts with it.
+          wallet: { points: totals.points, useCredit: totals.creditCents > 0 },
           onBack: () => setCheckout(false),
         }}
       />
@@ -284,7 +311,6 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     goTo(step + 1);
   };
 
-  const priceCents = bookingPriceCents(state, ctx);
   const summary = bookingSummary(state, ctx);
   const taxNote = Number(vendor?.tax_rate) > 0 && priceCents !== null ? " + tax" : "";
   const canGoOn = ready && stepComplete(stepKey, state, ctx) && !savingRacket;
@@ -677,11 +703,49 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           <p>{dropOff}</p>
         </div>
       ) : null}
+      {totals.pointsOffer || totals.creditOffer ? (
+        <div className="rb-wallet" role="group" aria-label="Points and store credit">
+          {totals.pointsOffer ? (
+            <label className={`rb-toggle${state.usePoints ? " is-on" : ""}`}>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={Boolean(state.usePoints)}
+                onChange={(event) => update({ usePoints: event.target.checked })}
+              />
+              <span className="rb-toggle__track" aria-hidden="true"><span /></span>
+              <span className="rb-toggle__text">
+                Use {totals.pointsOffer.points} points · {bookingDollars(totals.pointsOffer.cents)} off
+              </span>
+            </label>
+          ) : null}
+          {totals.creditOffer ? (
+            <label className={`rb-toggle${state.useCredit ? " is-on" : ""}`}>
+              <input
+                type="checkbox"
+                role="switch"
+                checked={Boolean(state.useCredit)}
+                onChange={(event) => update({ useCredit: event.target.checked })}
+              />
+              <span className="rb-toggle__track" aria-hidden="true"><span /></span>
+              <span className="rb-toggle__text">Use store credit · {bookingDollars(totals.creditOffer)} available</span>
+            </label>
+          ) : null}
+        </div>
+      ) : null}
+      <dl className="rb-sum">
+        <div><dt>Restring</dt><dd>{bookingDollars(totals.priceCents)}</dd></div>
+        {totals.taxCents > 0 ? <div><dt>Sales tax</dt><dd>{bookingDollars(totals.taxCents)}</dd></div> : null}
+        {totals.pointsCents > 0 ? <div><dt>Points</dt><dd>−{bookingDollars(totals.pointsCents)}</dd></div> : null}
+        {totals.creditCents > 0 ? <div><dt>Store credit</dt><dd>−{bookingDollars(totals.creditCents)}</dd></div> : null}
+      </dl>
       <div className="rb-total">
-        <span>Total</span>
-        <span>{priceCents !== null ? `${bookingDollars(priceCents)}${taxNote}` : ""}</span>
+        <span>{totals.pointsCents || totals.creditCents ? "To pay" : "Total"}</span>
+        <span>{bookingDollars(totals.dueCents)}</span>
       </div>
-      <p className="rb-note">You can use points and store credit when you pay.{isAuthenticated ? "" : " You'll sign in to book."}</p>
+      {isAuthenticated ? null : (
+        <p className="rb-note">You'll sign in to book. Points and store credit can be used at checkout.</p>
+      )}
     </section>
   );
 
@@ -732,7 +796,11 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         <footer className="rb-bar">
           <div className="rb-bar__summary">
             <span className="rb-bar__choices">{summary || "Choose your racket"}</span>
-            {priceCents !== null ? <span className="rb-bar__price">{bookingDollars(priceCents)}{taxNote}</span> : null}
+            {stepKey === "review" && priceCents !== null ? (
+              <span className="rb-bar__price">{bookingDollars(totals.dueCents)} to pay</span>
+            ) : priceCents !== null ? (
+              <span className="rb-bar__price">{bookingDollars(priceCents)}{taxNote}</span>
+            ) : null}
           </div>
           <button type="button" className="rb-bar__button" onClick={next} disabled={!canGoOn}>
             {savingRacket ? "Saving…" : stepKey === "review" ? "Book" : "Continue"}
