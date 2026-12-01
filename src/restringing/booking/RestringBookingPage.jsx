@@ -6,11 +6,12 @@ import { useAuth } from "../../context/AuthContext.jsx";
 import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
 import { isShopBookingV2Enabled } from "../../utils/featureFlags";
 import RestringingPlayerFlow from "../RestringingPlayerFlow.jsx";
-import { addMyRacket, getVendorProfile, listMyRackets, listServiceTiers, listVendorStrings, listVendors } from "../restringingService.js";
+import { addMyRacket, getVendorProfile, listMyOrders, listMyRackets, listServiceTiers, listVendorStrings, listVendors } from "../restringingService.js";
 import { collectionDetailsForPage } from "../vendorPage.js";
 import { findVendorBySlug } from "../vendorProfileRoutes.js";
 import {
   BOOKING_STEPS,
+  applyLastSetup,
   bookableStrings,
   bookingCheckoutItem,
   bookingDollars,
@@ -20,6 +21,8 @@ import {
   chosenString,
   clearBookingDraft,
   gaugesOf,
+  lastSetupForRacket,
+  lastSetupLabel,
   loadBookingDraft,
   ownStringTier,
   readyByLabel,
@@ -27,6 +30,7 @@ import {
   startingPoint,
   stepComplete,
   tensionChoices,
+  tensionLabel,
 } from "./bookingModel.js";
 import "./RestringBooking.css";
 
@@ -70,6 +74,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const [tiers, setTiers] = useState([]);
   const [catalog, setCatalog] = useState([]);
   const [rackets, setRackets] = useState(null);
+  const [orders, setOrders] = useState([]);
   const [state, setState] = useState({});
   const [step, setStep] = useState(0);
   const [ready, setReady] = useState(false);
@@ -116,6 +121,19 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     return () => { cancelled = true; };
   }, [authLoading, isAuthenticated]);
 
+  // Their past orders, for "Same as last time".
+  useEffect(() => {
+    if (authLoading || !isAuthenticated) {
+      setOrders([]);
+      return undefined;
+    }
+    let cancelled = false;
+    listMyOrders()
+      .then((rows) => { if (!cancelled) setOrders(Array.isArray(rows) ? rows : []); })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, [authLoading, isAuthenticated]);
+
   // Where to start, once: a saved draft (carrying on to checkout if they were mid-Book), else
   // their one racket chosen and straight to the string.
   useEffect(() => {
@@ -144,6 +162,11 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const ctx = useMemo(() => ({ tiers, catalog }), [tiers, catalog]);
   const strings = useMemo(() => bookableStrings(catalog, tiers), [catalog, tiers]);
   const update = useCallback((changes) => setState((previous) => ({ ...previous, ...changes })), []);
+  // What this racket was last strung with here, if it can be booked again as it was.
+  const lastSetup = useMemo(
+    () => (vendor ? lastSetupForRacket(orders, { vendorId: vendor.id, racketId: state.racketId, racketName: state.racketName, tiers, catalog }) : null),
+    [catalog, orders, state.racketId, state.racketName, tiers, vendor],
+  );
 
   if (!isShopBookingV2Enabled()) return <Navigate to={`/${slug}`} replace />;
 
@@ -177,6 +200,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
       gauge,
       // A tension that doesn't suit the new string goes back to its default.
       tensionLbs: chips.includes(Number(state.tensionLbs)) ? state.tensionLbs : defaultLbs,
+      tensionCrossesLbs: null,
       tensionMode: state.tensionMode || "lbs",
     });
     goTo(2);
@@ -271,6 +295,9 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     </section>
   );
 
+  const strungOn = lastSetup?.strungAt
+    ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(lastSetup.strungAt))
+    : null;
   const stringStep = (
     <section>
       {heading("Which string?")}
@@ -279,6 +306,23 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           For your {state.racketName}
           <button type="button" className="rb-link" onClick={() => goTo(0)}>Change</button>
         </p>
+      ) : null}
+      {lastSetup ? (
+        // Fills in last time's string and tension and goes straight to Review.
+        <button
+          type="button"
+          className="rb-again"
+          onClick={() => {
+            update(applyLastSetup(state, lastSetup));
+            goTo(3);
+          }}
+        >
+          <span className="rb-again__eyebrow">Same as last time</span>
+          <span className="rb-again__what">{lastSetupLabel(lastSetup, catalog)}</span>
+          <span className="rb-again__meta">
+            {[bookingDollars(bookingPriceCents(lastSetup, ctx)), strungOn ? `strung ${strungOn}` : null].filter(Boolean).join(" · ")}
+          </span>
+        </button>
       ) : null}
       <ul className="rb-list" aria-label="Strings">
         {strings.map((row) => {
@@ -347,12 +391,33 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   );
 
   const { chips: tensionChips } = tensionChoices(state.ownString ? null : string?.category ?? null);
+  // "Same as last time" on the tension step: offered when it's last time's string again.
+  const offerLastTension = Boolean(
+    lastSetup && lastSetup.tensionMode === "lbs" &&
+    (state.ownString ? lastSetup.ownString : Number(lastSetup.stringId) === Number(state.stringId)),
+  );
+  const lastTensionChosen = offerLastTension && state.tensionMode !== "stringer" &&
+    Number(state.tensionLbs) === lastSetup.tensionLbs && (state.tensionCrossesLbs ?? null) === lastSetup.tensionCrossesLbs;
   const tensionStep = (
     <section>
       {heading("What tension?")}
+      {offerLastTension ? (
+        <button
+          type="button"
+          role="radio"
+          aria-checked={lastTensionChosen}
+          className={`rb-row rb-row--single rb-row--first${lastTensionChosen ? " is-selected" : ""}`}
+          onClick={() => update({ tensionMode: "lbs", tensionLbs: lastSetup.tensionLbs, tensionCrossesLbs: lastSetup.tensionCrossesLbs })}
+        >
+          <span className="rb-row__main">Same as last time · {tensionLabel(lastSetup)}</span>
+          <span className="rb-radio" aria-hidden="true">
+            {lastTensionChosen ? <Check size={14} strokeWidth={3} /> : null}
+          </span>
+        </button>
+      ) : null}
       <div role="radiogroup" aria-label="Tension" className="rb-tension">
         {tensionChips.map((lbs) => {
-          const selected = state.tensionMode !== "stringer" && Number(state.tensionLbs) === lbs;
+          const selected = state.tensionMode !== "stringer" && Number(state.tensionLbs) === lbs && !state.tensionCrossesLbs;
           return (
             <button
               key={lbs}
@@ -360,7 +425,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
               role="radio"
               aria-checked={selected}
               className={`rb-chip rb-chip--lg${selected ? " is-selected" : ""}`}
-              onClick={() => update({ tensionMode: "lbs", tensionLbs: lbs })}
+              onClick={() => update({ tensionMode: "lbs", tensionLbs: lbs, tensionCrossesLbs: null })}
             >
               {lbs} lbs
             </button>
@@ -372,7 +437,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         role="radio"
         aria-checked={state.tensionMode === "stringer"}
         className={`rb-row rb-row--single${state.tensionMode === "stringer" ? " is-selected" : ""}`}
-        onClick={() => update({ tensionMode: "stringer" })}
+        onClick={() => update({ tensionMode: "stringer", tensionCrossesLbs: null })}
       >
         <span className="rb-row__main">Let the stringer decide</span>
         <span className="rb-radio" aria-hidden="true">{state.tensionMode === "stringer" ? <Check size={14} strokeWidth={3} /> : null}</span>
@@ -402,7 +467,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           state.ownString ? `Your own: ${clean(state.ownStringText)}` : string ? `${string.brand} ${string.name} · ${state.gauge}` : "",
           1,
         )}
-        {reviewRow("Tension", state.tensionMode === "stringer" ? "Stringer's choice" : `${state.tensionLbs} lbs`, 2)}
+        {reviewRow("Tension", state.tensionMode === "stringer" ? "Stringer's choice" : tensionLabel(state), 2)}
         {readyBy ? reviewRow("Ready", `${readyBy}, if you drop it off today`) : null}
       </div>
       {dropOff ? (

@@ -2,16 +2,20 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import {
+  applyLastSetup,
   bookableStrings,
   bookingCheckoutItem,
   bookingPriceCents,
   bookingSummary,
+  lastSetupForRacket,
+  lastSetupLabel,
   loadBookingDraft,
   readyByLabel,
   saveBookingDraft,
   startingPoint,
   stepComplete,
   tensionChoices,
+  tensionLabel,
   tierForString,
 } from "./bookingModel.js";
 
@@ -98,4 +102,65 @@ test("the draft survives a reload for a day, then goes", () => {
   saveBookingDraft(1, { step: 2, state: { racketName: "Blade" } }, { storage, now: 1000 });
   assert.equal(loadBookingDraft(1, { storage, now: 2000 }).state.racketName, "Blade");
   assert.equal(loadBookingDraft(1, { storage, now: 1000 + 25 * 60 * 60 * 1000 }), null);
+});
+
+// ----- "Same as last time" -----
+
+const order = (id, createdAt, items, extra = {}) => ({ id, vendor_id: 1, created_at: createdAt, items, ...extra });
+const item = (fields) => ({ item_type: "restring", racket_make_model: "Babolat Pure Aero 98", player_racket_id: 5, string_id: 21, gauge: "17", tension_lbs_mains: "52.0", tension_lbs_crosses: "52.0", ...fields });
+const lookup = (orders, extra = {}) => lastSetupForRacket(orders, { vendorId: 1, racketId: 5, racketName: "Babolat Pure Aero 98", tiers: TIERS, catalog: CATALOG, ...extra });
+
+test("same as last time: the newest restring of this racket at this shop, ready to book", () => {
+  const setup = lookup([
+    order(1, "2026-08-01T10:00:00Z", [item({ gauge: "16L", tension_lbs_mains: "50.0", tension_lbs_crosses: "50.0" })]),
+    order(2, "2026-10-01T10:00:00Z", [item({})]),
+    order(3, "2026-11-01T10:00:00Z", [item({ player_racket_id: 6, racket_make_model: "Wilson Blade" })]),
+    order(4, "2026-11-20T10:00:00Z", [item({ gauge: "16L" })], { cancelled_at: "2026-11-21T10:00:00Z" }),
+    order(5, "2026-11-25T10:00:00Z", [item({})], { vendor_id: 2 }),
+  ]);
+  assert.deepEqual(setup, {
+    ownString: false, ownStringText: "", stringId: 21, gauge: "17",
+    tensionMode: "lbs", tensionLbs: 52, tensionCrossesLbs: null, strungAt: "2026-10-01T10:00:00.000Z",
+  });
+  assert.equal(lastSetupLabel(setup, CATALOG), "Solinco Hyper-G 17 · 52 lbs");
+});
+
+test("same as last time keeps split tensions, the stringer's choice and an own string", () => {
+  assert.deepEqual(
+    [lookup([order(1, "2026-10-01", [item({ tension_lbs_mains: "52", tension_lbs_crosses: "50" })])])].map((setup) => [setup.tensionLbs, setup.tensionCrossesLbs, tensionLabel(setup)]),
+    [[52, 50, "52/50 lbs"]],
+  );
+  const stringer = lookup([order(1, "2026-10-01", [item({ tension_lbs_mains: null, tension_lbs_crosses: null, notes: "Tension: stringer's choice" })])]);
+  assert.equal(stringer.tensionMode, "stringer");
+  const own = lookup([order(1, "2026-10-01", [item({ string_id: null, gauge: null, own_string_text: "RPM Blast 17" })])]);
+  assert.equal(own.ownString, true);
+  assert.equal(lastSetupLabel(own, CATALOG), "Your own: RPM Blast 17 · 52 lbs");
+});
+
+test("older orders without a saved racket match by name, however it was typed", () => {
+  const setup = lookup([order(1, "2026-10-01", [item({ player_racket_id: null, racket_make_model: "babolat pure-aero 98." })])]);
+  assert.equal(setup.stringId, 21);
+});
+
+test("nothing to offer when it can't be booked again as it was", () => {
+  assert.equal(lookup([]), null);
+  assert.equal(lookup([order(1, "2026-10-01", [item({ gauge: "18" })])]), null, "gauge not stocked");
+  assert.equal(lookup([order(1, "2026-10-01", [item({ string_id: 23 })])]), null, "out of stock");
+  assert.equal(lookup([order(1, "2026-10-01", [item({ string_id: 22 })])]), null, "no service for it");
+  assert.equal(lookup([order(1, "2026-10-01", [item({ crosses_string_id: 21 })])]), null, "hybrid, not yet");
+  assert.equal(lookup([order(1, "2026-10-01", [item({ item_type: "racket" })])]), null, "a racket sale");
+});
+
+test("applying it fills the string and tension and keeps the racket", () => {
+  const setup = lookup([order(1, "2026-10-01", [item({ tension_lbs_mains: "52", tension_lbs_crosses: "50" })])]);
+  const state = applyLastSetup({ racketId: 5, racketName: "Babolat Pure Aero 98", stringId: 99 }, setup);
+  assert.deepEqual(
+    { racket: state.racketName, string: state.stringId, gauge: state.gauge, mains: state.tensionLbs, crosses: state.tensionCrossesLbs },
+    { racket: "Babolat Pure Aero 98", string: 21, gauge: "17", mains: 52, crosses: 50 },
+  );
+  assert.equal(state.strungAt, undefined);
+  const checkout = bookingCheckoutItem(state, ctx);
+  assert.equal(checkout.tension_lbs_mains, 52);
+  assert.equal(checkout.tension_lbs_crosses, 50);
+  assert.equal(stepComplete("review", state, ctx), true);
 });

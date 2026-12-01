@@ -482,3 +482,44 @@
   color: var(--rb-muted);
   cursor: default;
 }
+
+/* "Same as last time": the highlighted card at the top of the string step. */
+.rb-again {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  margin: 0 0 14px;
+  padding: 14px 16px;
+  border: 1.5px solid var(--rb-purple);
+  border-radius: 14px;
+  background: var(--rb-purple-soft);
+  color: var(--rb-ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rb-again:hover {
+  background: var(--rb-purple-tint);
+}
+
+.rb-again__eyebrow {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rb-purple-dark);
+}
+
+.rb-again__what {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.rb-again__meta {
+  font-size: 13px;
+  color: var(--rb-body);
+}
+
+.rb-row--first {
+  margin: 0 0 10px;
+}
