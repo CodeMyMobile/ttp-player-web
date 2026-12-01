@@ -14,7 +14,7 @@ import {
   stringerListing,
   stringSetupLine,
 } from "./entryV2.js";
-import { estimatedReadyDate, formatShopDate } from "./myOrders.js";
+import { estimatedReadyDate, formatShopDate, splitOrders } from "./myOrders.js";
 import { getMyWallet, getVendorProfile, listMyRackets, listVendorStrings, listVendors } from "./restringingService.js";
 import { vendorBookingPath } from "./vendorProfileRoutes.js";
 import { useHomePoints } from "../features/points/useHomePoints";
@@ -183,7 +183,7 @@ const STATUS_ROWS_SHOWN = 2;
  * The redesigned restring entry (VITE_RESTRING_V2): Order again, the two ways in, Stringers
  * near you, and My orders. Choosing and paying stay in RestringingPlayerFlow.
  */
-export default function RestringEntryV2({ tiers, orders, isAuthenticated, ordersLine, busy, onKnow, onHelp, onOrders, onReorder }) {
+export default function RestringEntryV2({ tiers, orders, isAuthenticated, busy, onKnow, onHelp, onOrders, onReorder }) {
   const navigate = useNavigate();
   const points = useHomePoints({ enabled: Boolean(isAuthenticated) });
   const rackets = useMyRackets(isAuthenticated);
@@ -217,6 +217,7 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
   const newPath = isShopBookingV2Enabled() ? vendorBookingPath(newShop) : null;
   const inStock = newShop ? nearby.stringCounts[newShop.id] : null;
   const ratings = useShopRatings(nearby.vendors);
+  const pastCount = splitOrders(orders).past.length;
 
   return (
     <div className="rsx">
@@ -425,14 +426,14 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
         )}
       </section>
 
-      <button type="button" className="rsx-orders" onClick={onOrders}>
-        <span className="rsx-icon"><ClipboardList size={20} aria-hidden="true" /></span>
-        <span className="rsx-orders__text">
-          <b>My orders</b>
-          <small>{isAuthenticated ? ordersLine : "Sign in to see your restrings"}</small>
-        </span>
-        <ChevronRight size={18} aria-hidden="true" />
-      </button>
+      {/* Past orders, slim; what's in progress is at the top. Signed out, it's where they sign in. */}
+      {!isAuthenticated || pastCount > 0 ? (
+        <button type="button" className="rsx-past" onClick={onOrders}>
+          <ClipboardList size={18} aria-hidden="true" />
+          <span>{isAuthenticated ? `Past orders · ${pastCount}` : "Past orders · Sign in to see them"}</span>
+          <ChevronRight size={18} aria-hidden="true" />
+        </button>
+      ) : null}
     </div>
   );
 }
