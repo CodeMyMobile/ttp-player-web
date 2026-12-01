@@ -44,6 +44,8 @@ const BrowseScreen = ({
   matchesNeedingAttention,
   distanceOptions,
   allWeekMatchCount,
+  hasMoreMatches = false,
+  onShowMoreMatches,
   dayStripOptions,
   matchCountsByDay,
   displayedMatches,
@@ -192,7 +194,7 @@ const BrowseScreen = ({
                   Match play
                 </h1>
                 <p className="mt-0.5 text-[13px] font-bold text-emerald-700">
-                  {allWeekMatchCount} open near you this week
+                  {allWeekMatchCount} open near you
                 </p>
               </div>
               <div className="flex shrink-0 items-center gap-2">
@@ -564,9 +566,9 @@ const BrowseScreen = ({
                       !selectedDayKey ? "text-white/80" : "text-slate-500"
                     }`}
                   >
-                    All
+                    Upcoming
                   </span>
-                  <span className="text-[15px] font-bold leading-none lg:text-[20px]">Wk</span>
+                  <span className="text-[15px] font-bold leading-none lg:text-[20px]">All</span>
                   <span
                     className={`mt-px min-w-[16px] rounded-[6px] px-[5px] py-px text-center text-[8px] font-bold leading-none ${
                       !selectedDayKey ? "bg-white/25 text-white" : "bg-slate-200 text-slate-500"
@@ -580,7 +582,10 @@ const BrowseScreen = ({
                     matchCountsByDay.get(day.key) ??
                     (day.fallbackCountKey ? getMatchCount(day.fallbackCountKey) : 0);
                   const isActive = selectedDayKey === day.key;
-                  const disabled = index > 3 && count === 0;
+                  // With more matches still to load, a 0 may just be unloaded: keep the day
+                  // tappable and show no number until it's known.
+                  const countKnown = count > 0 || !hasMoreMatches;
+                  const disabled = !hasMoreMatches && index > 3 && count === 0;
                   // Re-derive the label from the date key to mirror the home strip
                   // (DashboardPage.jsx): "Today" for today, weekday abbreviation
                   // otherwise — overrides the parent's "Tomorrow" label.
@@ -603,7 +608,7 @@ const BrowseScreen = ({
                         isActive
                           ? "border-violet-500 bg-violet-500 text-white"
                           : "border-slate-200 bg-white text-slate-900 hover:border-slate-300"
-                      } ${count === 0 && !isActive ? "opacity-50" : ""}`}
+                      } ${countKnown && count === 0 && !isActive ? "opacity-50" : ""}`}
                     >
                       <span
                         className={`text-[9px] font-bold uppercase tracking-wide ${
@@ -618,7 +623,7 @@ const BrowseScreen = ({
                           isActive ? "bg-white/25 text-white" : "bg-slate-200 text-slate-500"
                         }`}
                       >
-                        {count}
+                        {countKnown ? count : "–"}
                       </span>
                     </button>
                   );
@@ -683,6 +688,17 @@ const BrowseScreen = ({
                   </div>
                 </section>
               ))}
+              {hasMoreMatches && !selectedDayKey && onShowMoreMatches ? (
+                <div className="flex justify-center">
+                  <button
+                    type="button"
+                    onClick={onShowMoreMatches}
+                    className="rounded-[10px] border-[1.5px] border-slate-200 bg-white px-5 py-2.5 text-sm font-bold text-slate-700 transition hover:border-violet-500 hover:text-violet-600"
+                  >
+                    Show more matches
+                  </button>
+                </div>
+              ) : null}
             </div>
             )}
           </main>
