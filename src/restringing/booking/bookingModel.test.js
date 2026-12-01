@@ -29,6 +29,7 @@ import {
   stringsInGroup,
   tensionAdvancedByDefault,
   tensionChoices,
+  tensionGuide,
   tensionLabel,
   tensionProblem,
   tierForString,
@@ -402,4 +403,24 @@ test("same as last time brings back a hybrid when both strings can be booked", (
   );
   assert.deepEqual([setup.hybrid, setup.crossesStringId, setup.crossesGauge, setup.tensionCrossesLbs], [true, 24, "16", 54]);
   assert.equal(lastSetupLabel(setup, HYB), "Solinco Hyper-G 17 / Head MLT 16 · 52/54 lbs");
+});
+
+// ----- Tension guide and own tension -----
+test("the tension guide: the string's range, what tension does, a poly note, and the nudge", () => {
+  const poly = tensionGuide("std_poly", "Hyper-G");
+  assert.equal(poly.suggested, "Suggested for Hyper-G: 48–52 lbs.");
+  assert.match(poly.lower, /softer, with more power and comfort/);
+  assert.match(poly.higher, /firmer, with more control/);
+  assert.match(poly.poly, /Polyester is usually strung a few pounds lower/);
+  assert.equal(tensionGuide("std_multi", "MLT").suggested, "Suggested for MLT: 52–56 lbs.");
+  assert.equal(tensionGuide("std_multi").poly, null);
+  assert.equal(tensionGuide(null).suggested, "Suggested: 50–54 lbs.");
+});
+
+test("their own tension: a typed single tension uses its box, not Advanced", () => {
+  const chips = [48, 50, 52];
+  assert.equal(tensionAdvancedByDefault({ tensionMode: "lbs", tensionCustom: true, tensionLbs: "56" }, chips), false);
+  assert.equal(tensionAdvancedByDefault({ tensionMode: "lbs", tensionCustom: true, tensionLbs: "56", tensionCrossesLbs: "54" }, chips), true);
+  const item = bookingCheckoutItem({ racketName: "Blade", stringId: 21, gauge: "17", tensionMode: "lbs", tensionCustom: true, tensionLbs: "56.5" }, ctx);
+  assert.deepEqual([item.tension_lbs_mains, item.tension_lbs_crosses], [56.5, 56.5]);
 });
