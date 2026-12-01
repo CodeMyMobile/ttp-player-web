@@ -92,3 +92,9 @@ test("a full match has no Share to fill; a league match says so; a lesson shows 
 test("nothing booked: no card", () => {
   assert.equal(upNextCard(buildUpNext(week([]), MORNING)), null);
 });
+
+test("the forecast goes after the venue", () => {
+  const upNext = buildUpNext(week([dingles()]), MORNING);
+  assert.equal(upNextCard(upNext, "64° sunny")?.detail, "Penmar Rec Center · 64° sunny · 2 of 8 in");
+  assert.equal(upNextCard(upNext, null)?.detail, "Penmar Rec Center · 2 of 8 in");
+});
