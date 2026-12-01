@@ -59,6 +59,7 @@ import {
   stringsInGroup,
   tensionProblem,
   tensionGuide,
+  walletBalance,
   tensionLabel,
   tensionNote,
 } from "./bookingModel.js";
@@ -294,6 +295,8 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     usePoints: state.usePoints,
     useCredit: state.useCredit,
   });
+  // What they hold here, shown above the switches (signed in, with points or credit).
+  const balance = walletBalance(wallet, totals);
 
   if (checkout && vendor && tier) {
     return (
@@ -886,8 +889,13 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           <p>{dropOff}</p>
         </div>
       ) : null}
-      {totals.pointsOffer || totals.creditOffer ? (
+      {balance ? (
         <div className="rb-wallet" role="group" aria-label="Points and store credit">
+          <p className="rb-wallet__balance">
+            <b>{balance.have}</b>
+            {balance.after ? <span>{balance.after}</span> : null}
+            {balance.next ? <span>{balance.next}</span> : null}
+          </p>
           {totals.pointsOffer ? (
             <label className={`rb-toggle${state.usePoints ? " is-on" : ""}`}>
               <input

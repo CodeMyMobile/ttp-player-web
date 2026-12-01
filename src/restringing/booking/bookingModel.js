@@ -594,3 +594,37 @@ export const startFromLink = ({ start, racketId = null, rackets, orders, vendorI
   const quiz = start === "quiz";
   return { state: base, step: racket ? 1 : 0, focusSearch: !quiz, openQuiz: quiz };
 };
+
+// ----- Review: their balance -----------------------------------------------------------
+
+const countOf = (value) => Math.max(0, Math.floor(Number(value) || 0));
+const pointsText = (count) => `${count} point${count === 1 ? "" : "s"}`;
+
+/**
+ * What they hold at this shop, for Review: "You have 192 points and $1 store credit"; once
+ * they use some, what's left ("Left after this: 92 points · $1 store credit"); and, when
+ * they hold points but no whole reward fits, how far they are from one. Null without a
+ * wallet or with nothing to show.
+ */
+export const walletBalance = (wallet, totals) => {
+  if (!wallet) return null;
+  const points = countOf(wallet.points);
+  const credit = countOf(wallet.credit_cents);
+  const showPoints = points > 0 || wallet.loyalty_enabled === true;
+  if (!showPoints && credit <= 0) return null;
+  const have = [showPoints ? pointsText(points) : null, credit > 0 ? `${bookingDollars(credit)} store credit` : null].filter(Boolean);
+  const usedPoints = countOf(totals?.points);
+  const usedCredit = countOf(totals?.creditCents);
+  const after = usedPoints || usedCredit
+    ? [showPoints ? pointsText(points - usedPoints) : null, credit > 0 ? `${bookingDollars(credit - usedCredit)} store credit` : null].filter(Boolean)
+    : null;
+  const toNext = countOf(wallet.points_to_next_reward);
+  const block = countOf(wallet.redeem_block_cents);
+  return {
+    have: `You have ${have.join(" and ")}`,
+    after: after ? `Left after this: ${after.join(" · ")}` : null,
+    next: showPoints && !totals?.pointsOffer && toNext > 0 && block > 0
+      ? `${pointsText(toNext)} more to your next ${bookingDollars(block)} off`
+      : null,
+  };
+};
