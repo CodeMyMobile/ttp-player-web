@@ -17,6 +17,7 @@ const FLAG_OVERRIDES = {
   myweek: "ttp_flag_my_week",
   homev2: "ttp_flag_home_v2",
   restringv2: "ttp_flag_restring_v2",
+  homepoints: "ttp_flag_home_points",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -72,6 +73,12 @@ export const isMyWeekEnabled = () =>
 // turns it on for one browser.
 export const isRestringV2Enabled = () =>
   truthy(import.meta.env?.VITE_RESTRING_V2) || isOverridden(FLAG_OVERRIDES.restringv2);
+
+// VITE_HOME_POINTS gates points on the redesigned home (features/points): the header chip,
+// the "Your points" card, earn hints, the earned toast, the intro banner and /points.
+// Default OFF; ?homepoints=1 turns it on for one browser. Home v2 must be on too.
+export const isHomePointsEnabled = () =>
+  truthy(import.meta.env?.VITE_HOME_POINTS) || isOverridden(FLAG_OVERRIDES.homepoints);
 
 // VITE_VENDOR_PAGE gates the redesigned public vendor page at /:vendorSlug. Default OFF: when
 // unset/false the existing RestringingPlayerFlow renders for vendor links unchanged.

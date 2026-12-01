@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+
+import {
+  earnedToast,
+  expiryLine,
+  formatDollars,
+  howToEarn,
+  isZeroBalance,
+  organiserStrip,
+  pointsToCents,
+  rewardProgress,
+} from "./pointsMath";
+
+const wallet = {
+  points: 240,
+  points_value_cents: 1200,
+  redeem_block_points: 100,
+  redeem_block_cents: 500,
+  redeemable_points: 200,
+  redeemable_cents: 1000,
+  points_to_next_reward: 60,
+  next_expiry: null,
+  entries: [],
+};
+
+test("balance to dollars: the wallet's own value, else 5¢ a point", () => {
+  assert.equal(pointsToCents(240, wallet), 1200);
+  assert.equal(formatDollars(pointsToCents(240, wallet)), "$12");
+  assert.equal(pointsToCents(240, null), 1200);
+  // A shop whose points are worth 2¢.
+  assert.equal(pointsToCents(150, { points: 150, points_value_cents: 300 }), 300);
+  assert.equal(formatDollars(845), "$8.45");
+});
+
+test("progress to the next $5 off", () => {
+  assert.deepEqual(rewardProgress(wallet), { points: 240, readyCents: 1000, toNext: 60, blockCents: 500, percent: 40 });
+  assert.deepEqual(
+    rewardProgress({ points: 75, redeemable_cents: 0, points_to_next_reward: 25, redeem_block_points: 100, redeem_block_cents: 500 }),
+    { points: 75, readyCents: 0, toNext: 25, blockCents: 500, percent: 75 },
+  );
+  // From config when the API sends only the balance.
+  assert.deepEqual(rewardProgress({ points: 30 }), { points: 30, readyCents: 0, toNext: 70, blockCents: 500, percent: 30 });
+  assert.equal(rewardProgress({ points: 0 }).percent, 0);
+});
+
+test("the zero-balance state: no points, or no wallet at the Garage", () => {
+  assert.equal(isZeroBalance(null), true);
+  assert.equal(isZeroBalance({ points: 0, credit_cents: 500 }), true);
+  assert.equal(isZeroBalance(wallet), false);
+});
+
+test("expiry line only within 30 days", () => {
+  const now = new Date("2026-12-01T12:00:00Z");
+  const soon = { ...wallet, next_expiry: { expires_at: "2026-12-20T12:00:00Z", points: 50 } };
+  assert.match(expiryLine(soon, now, 30, "en-US") || "", /^50 points expire Dec 20$/);
+  const later = { ...wallet, next_expiry: { expires_at: "2027-02-20T12:00:00Z", points: 50 } };
+  assert.equal(expiryLine(later, now, 30, "en-US"), null);
+  assert.equal(expiryLine(wallet, now), null);
+});
+
+test("the earned toast names the reason, and never shows for spending or expiry", () => {
+  const earned = (reason: string, amount: number, points: number) =>
+    ({ points, entries: [{ id: 1, kind: "points" as const, amount, reason }] });
+  assert.equal(earnedToast(215, earned("match_organised", 25, 240)), "+25 points for organising a match");
+  assert.equal(earnedToast(235, earned("match_played", 5, 240)), "+5 points for playing a match");
+  assert.equal(earnedToast(192, earned("order_earned", 48, 240)), "+48 points from your Garage order");
+  assert.equal(earnedToast(340, earned("order_redeemed", -100, 240)), null);
+  assert.equal(earnedToast(290, earned("expired", -50, 240)), null);
+  // Nothing seen yet: no toast the first time.
+  assert.equal(earnedToast(null, earned("match_organised", 25, 240)), null);
+  // Unknown reason: just the amount.
+  assert.equal(earnedToast(230, earned("something_new", 10, 240)), "+10 points");
+});
+
+test("the organiser strip: on, hosting and under the cap, with the API's numbers", () => {
+  const summary = { enabled: true, host_points: 25, monthly_cap: 8, organised_this_month: 3 };
+  assert.equal(
+    organiserStrip(summary, { hosting: true, singles: true }),
+    "You're organising: earn 25 points once it's played with at least 1 other player",
+  );
+  assert.equal(
+    organiserStrip(summary, { hosting: true, singles: false }),
+    "You're organising: earn 25 points once it's played with at least 3 other players",
+  );
+  assert.equal(organiserStrip(summary, { hosting: false, singles: true }), null);
+  assert.equal(organiserStrip({ ...summary, organised_this_month: 8 }, { hosting: true, singles: true }), null);
+  assert.equal(organiserStrip({ enabled: false }, { hosting: true, singles: true }), null);
+});
+
+test("how to earn includes the monthly cap", () => {
+  const ways = howToEarn({ enabled: true, host_points: 25, player_points: 5, monthly_cap: 8 });
+  assert.deepEqual(ways.map((way) => way.detail), [
+    "+25 points once it's played, for up to 8 matches a month",
+    "+5 points each, for up to 8 matches a month",
+    "1 point for every $1 you spend",
+  ]);
+  assert.deepEqual(howToEarn({ enabled: false }).map((way) => way.key), ["shop"]);
+});
