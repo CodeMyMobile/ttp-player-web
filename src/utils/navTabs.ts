@@ -8,7 +8,7 @@ export const MY_WEEK_PATH = "/my-week";
 export const PLAY_PATH = "/play";
 export const SCHEDULE_PATH = "/player/calendar";
 
-export type NavTabKey = "home" | "coaches" | "leagues" | "schedule" | "play" | "my-week";
+export type NavTabKey = "home" | "coaches" | "leagues" | "schedule" | "play" | "my-week" | "garage";
 
 export interface NavTab {
   key: NavTabKey;
@@ -46,6 +46,24 @@ export const primaryNavTabs = (myWeek: boolean, playSections = false): NavTab[] 
         { key: "leagues", label: "Leagues", match: ["/leagues"] },
         { key: "schedule", label: "Schedule", to: SCHEDULE_PATH, match: [SCHEDULE_PATH] },
       ];
+
+/**
+ * Home v3's phone tabs (VITE_HOME_V3): Home, Play, Garage, My Week. Garage takes the Coaches
+ * tab's place (coaches stay in home's shortcut row and its lessons-and-coaches section). Its
+ * page is the Garage's own (`garagePath`, e.g. /thetennisgarage, from the points data); until
+ * that's known it opens Restring. Restring lights Garage, not Home. Desktop keeps
+ * primaryNavTabs until mobile ships.
+ */
+export const homeV3NavTabs = (garagePath: string | null, playSections = false): NavTab[] => {
+  const [home, , play, myWeek] = primaryNavTabs(true, playSections);
+  const garage = typeof garagePath === "string" && garagePath.startsWith("/") ? garagePath : null;
+  return [
+    { ...home, match: ["/"] },
+    play,
+    { key: "garage", label: "Garage", to: garage ?? "/restring", match: [...(garage ? [garage] : []), "/restring"] },
+    myWeek,
+  ];
+};
 
 /** Whether `pathname` is one of `match` or under one. "/" only matches itself. */
 export const isTabActive = (pathname: string, match: string[]): boolean =>

@@ -10,6 +10,7 @@ import {
   Home,
   Plus,
   Search,
+  Store,
   Trophy,
   UserSearch,
   Users,
@@ -24,8 +25,9 @@ import { listMyLeagues } from "../api/leagues";
 import { getAwaitingScores, type AwaitingScore } from "../api/awaitingScores";
 import { useAuth } from "../context/AuthContext";
 import { getStoredAuthToken } from "../services/authToken";
-import { isHomeV2Enabled, isMyWeekEnabled } from "../utils/featureFlags";
-import { isTabActive, leaguesDestination, primaryNavTabs, type NavTabKey } from "../utils/navTabs";
+import { isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled } from "../utils/featureFlags";
+import { homeV3NavTabs, isTabActive, leaguesDestination, primaryNavTabs, type NavTabKey } from "../utils/navTabs";
+import { useGaragePath } from "../features/points/useGaragePath";
 import { isPlaySectionsEnabled } from "../utils/playSections";
 import { badgeLabel, useMyWeekBadge } from "../features/myWeek/useMyWeek";
 import {
@@ -333,6 +335,7 @@ const TAB_ICONS: Record<NavTabKey, LucideIcon> = {
   schedule: CalendarDays,
   play: Trophy,
   "my-week": CalendarDays,
+  garage: Store,
 };
 
 const MobileHomeBottomNav = () => {
@@ -412,7 +415,11 @@ const MobileHomeBottomNav = () => {
   const myWeekOn = isMyWeekEnabled();
   // Things only this player can answer: invites, stale invites they sent, league matches due.
   const waitingCount = useMyWeekBadge(myWeekOn && Boolean(token));
-  const tabs: TabDef[] = primaryNavTabs(myWeekOn, isPlaySectionsEnabled()).map((tab) => ({
+  // Home v3: Home, Play, Garage, My Week on a phone (the desktop bar keeps today's tabs).
+  const homeV3On = isHomeV3Enabled();
+  const garagePath = useGaragePath(homeV3On && Boolean(token));
+  const navTabs = homeV3On ? homeV3NavTabs(garagePath, isPlaySectionsEnabled()) : primaryNavTabs(myWeekOn, isPlaySectionsEnabled());
+  const tabs: TabDef[] = navTabs.map((tab) => ({
     ...tab,
     icon: TAB_ICONS[tab.key],
     onClick: tab.key === "leagues" ? goLeagues : undefined,

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { isTabActive, leaguesDestination, primaryNavTabs } from "./navTabs";
+import { homeV3NavTabs, isTabActive, leaguesDestination, primaryNavTabs } from "./navTabs";
 
 test("with My Week off, the tabs are today's", () => {
   assert.deepEqual(
@@ -56,4 +56,26 @@ test("with home v2's Play sections, Group lessons and Find players light up Play
   assert.ok(play && isTabActive("/find-players", play.match));
   const before = primaryNavTabs(true).find((tab) => tab.key === "play");
   assert.ok(before && !isTabActive("/group-lessons", before.match));
+});
+
+test("home v3's phone tabs: Home, Play, Garage (the Garage's page), My Week", () => {
+  const tabs = homeV3NavTabs("/thetennisgarage", true);
+  assert.deepEqual(tabs.map((tab) => [tab.label, tab.to]), [
+    ["Home", "/"],
+    ["Play", "/play"],
+    ["Garage", "/thetennisgarage"],
+    ["My Week", "/my-week"],
+  ]);
+  const [home, play, garage] = tabs;
+  for (const path of ["/thetennisgarage", "/thetennisgarage/restring", "/restring"]) {
+    assert.equal(isTabActive(path, garage.match), true, path);
+  }
+  assert.equal(isTabActive("/restring", home.match), false, "Restring lights Garage, not Home");
+  assert.equal(isTabActive("/group-lessons", play.match), true);
+});
+
+test("home v3's Garage tab opens Restring until the Garage's page is known", () => {
+  const garage = homeV3NavTabs(null).find((tab) => tab.key === "garage");
+  assert.equal(garage?.to, "/restring");
+  assert.deepEqual(garage?.match, ["/restring"]);
 });
