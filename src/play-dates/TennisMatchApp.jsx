@@ -339,9 +339,14 @@ const getMatchStartDate = (match = {}) => {
   return getMatchWallDate(match);
 };
 
+// How far ahead the Matches day strip reaches. The list itself isn't limited: "All" is
+// every upcoming match, loaded a page at a time ("Show more").
+const DAY_STRIP_DAYS = 14;
+const MATCHES_PER_PAGE = 20;
+
 const buildDayStripOptions = () => {
   const today = new Date();
-  return Array.from({ length: 7 }, (_, index) => {
+  return Array.from({ length: DAY_STRIP_DAYS }, (_, index) => {
     const date = new Date(today);
     date.setDate(today.getDate() + index);
     const fallbackCountKey =
@@ -2205,6 +2210,8 @@ const TennisMatchApp = ({
   });
   const [, setMatchPagination] = useState(null);
   const [matchPage, setMatchPage] = useState(1);
+  // Whether the API has more matches after the pages loaded so far ("Show more").
+  const [hasMoreMatches, setHasMoreMatches] = useState(false);
   const [matchSearch, setMatchSearch] = useState("");
   // Track players already part of the match (participants or previously invited)
   const [existingPlayerIds, setExistingPlayerIds] = useState(new Set());
@@ -3010,7 +3017,7 @@ const TennisMatchApp = ({
           : {};
       const includeHidden =
         apiFilter === "my" || activeFilter === "archived" || activeFilter === "draft";
-      const when = getMatchWhenParam();
+      const when = selectedDayKey || getMatchWhenParam();
       const level = getMatchLevelParam(selectedLevelFilter);
       const format =
         selectedFormatFilter && selectedFormatFilter !== "Any"
@@ -3026,7 +3033,7 @@ const TennisMatchApp = ({
         status,
         search: matchSearch,
         page: matchPage,
-        perPage: selectedDayKey ? 50 : 10,
+        perPage: selectedDayKey ? 50 : MATCHES_PER_PAGE,
         when,
         level,
         format,
@@ -3047,7 +3054,7 @@ const TennisMatchApp = ({
         status,
         search: matchSearch,
         page: matchPage,
-        perPage: selectedDayKey ? 50 : 10,
+        perPage: selectedDayKey ? 50 : MATCHES_PER_PAGE,
         when,
         level,
         format,
@@ -3056,6 +3063,8 @@ const TennisMatchApp = ({
         ...locationParams,
       });
       const rawMatches = data.matches || [];
+      // Only the "All" list pages; a picked day loads up to 50 at once.
+      if (!selectedDayKey) setHasMoreMatches(rawMatches.length >= MATCHES_PER_PAGE);
       const counts = data.counts || {};
       const archivedCount =
         counts.archived ?? counts.archieve ?? counts.archive ?? 0;
@@ -3500,7 +3509,18 @@ const TennisMatchApp = ({
       }
 
       setMatchCounts(normalizedCounts);
-      setMatches(transformed);
+      if (matchPage > 1) {
+        // "Show more": add the next page under what's loaded, skipping any repeats.
+        // A refetch of a later page refreshes the copies already shown.
+        setMatches((previous) => {
+          const fresh = new Map(transformed.map((match) => [String(match.id), match]));
+          const kept = previous.map((match) => fresh.get(String(match.id)) ?? match);
+          const seen = new Set(kept.map((match) => String(match.id)));
+          return [...kept, ...transformed.filter((match) => !seen.has(String(match.id)))];
+        });
+      } else {
+        setMatches(transformed);
+      }
       matchesRequestKeyRef.current = { key: requestKey, at: Date.now() };
     } catch (err) {
       displayToast(
@@ -4690,7 +4710,11 @@ const TennisMatchApp = ({
 
   const distanceOptions = useMemo(() => [5, 10, 20, 50], []);
   const dayStripOptions = useMemo(() => buildDayStripOptions(), []);
-  const allWeekMatchCount = matchesWithDistance.length;
+  // The real number of open matches from the API's counts, never fewer than are loaded.
+  const allWeekMatchCount = Math.max(Number(matchCounts?.open) || 0, matchesWithDistance.length);
+  // Per-day counts for the strip. While a day is picked only that day is loaded, so the
+  // other days keep the counts from the last "All" load.
+  const allDayCountsRef = useRef(new Map());
   const matchCountsByDay = useMemo(() => {
     const counts = new Map();
     matchesWithDistance.forEach((match) => {
@@ -4699,8 +4723,14 @@ const TennisMatchApp = ({
       if (!key) return;
       counts.set(key, (counts.get(key) || 0) + 1);
     });
-    return counts;
-  }, [matchesWithDistance]);
+    if (!selectedDayKey) {
+      allDayCountsRef.current = counts;
+      return counts;
+    }
+    const merged = new Map(allDayCountsRef.current);
+    merged.set(selectedDayKey, counts.get(selectedDayKey) || 0);
+    return merged;
+  }, [matchesWithDistance, selectedDayKey]);
   const groupedDisplayedMatches = useMemo(() => {
     const groups = [];
     const groupMap = new Map();
@@ -7217,6 +7247,8 @@ const TennisMatchApp = ({
               matchesNeedingAttention={matchesNeedingAttention}
               distanceOptions={distanceOptions}
               allWeekMatchCount={allWeekMatchCount}
+              hasMoreMatches={hasMoreMatches}
+              onShowMoreMatches={() => setMatchPage((page) => page + 1)}
               dayStripOptions={dayStripOptions}
               matchCountsByDay={matchCountsByDay}
               displayedMatches={displayedMatches}
