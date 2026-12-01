@@ -18,6 +18,7 @@ const FLAG_OVERRIDES = {
   homev2: "ttp_flag_home_v2",
   restringv2: "ttp_flag_restring_v2",
   homepoints: "ttp_flag_home_points",
+  shopbooking: "ttp_flag_shop_booking",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -79,6 +80,12 @@ export const isRestringV2Enabled = () =>
 // Default OFF; ?homepoints=1 turns it on for one browser. Home v2 must be on too.
 export const isHomePointsEnabled = () =>
   truthy(import.meta.env?.VITE_HOME_POINTS) || isOverridden(FLAG_OVERRIDES.homepoints);
+
+// VITE_SHOP_BOOKING_V2 gates the restring booking redesign: the shop page without its inline
+// booking form ("Book a restring" in the header, a slim points line) and the full-screen
+// booking at /<shop>/restring. Default OFF; ?shopbooking=1 turns it on for one browser.
+export const isShopBookingV2Enabled = () =>
+  truthy(import.meta.env?.VITE_SHOP_BOOKING_V2) || isOverridden(FLAG_OVERRIDES.shopbooking);
 
 // VITE_VENDOR_PAGE gates the redesigned public vendor page at /:vendorSlug. Default OFF: when
 // unset/false the existing RestringingPlayerFlow renders for vendor links unchanged.

@@ -1249,3 +1249,39 @@
     flex-shrink: 0;
   }
 }
+
+/* compactBrand (the shop page) on phones: the logo alone, one row, and only the location
+   pill shrinks (with an ellipsis); sign-in, points and the avatar keep their size. */
+@media (max-width: 479px) {
+  .app-nav--compact-brand .app-nav__brand {
+    flex: 0 0 auto;
+  }
+
+  .app-nav--compact-brand .app-nav__brand strong {
+    display: none;
+  }
+
+  .app-nav--compact-brand .app-nav__left {
+    flex: 0 0 auto;
+  }
+
+  .app-nav--compact-brand .app-nav__right {
+    flex: 1 1 auto;
+    min-width: 0;
+    justify-content: flex-end;
+  }
+
+  .app-nav--compact-brand .app-nav__location-wrap {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-right: auto;
+  }
+
+  .app-nav--compact-brand .app-nav__location {
+    max-width: 100%;
+  }
+
+  .app-nav--compact-brand .app-nav__right > :not(.app-nav__location-wrap) {
+    flex-shrink: 0;
+  }
+}

@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   hasWalletToShow,
+  shopPointsLine,
   walletCreditLine,
   walletDollars,
   walletEntryLine,
@@ -52,4 +53,21 @@ test("history lines", () => {
   assert.deepEqual(walletEntryLine({ kind: "credit", amount: 8400, reason: "consignment_sale" }), { label: "Your consigned racket sold", change: "+$84" });
   assert.deepEqual(walletEntryLine({ kind: "points", amount: 25, reason: "match_organised" }), { label: "Organised a match", change: "+25 points" });
   assert.deepEqual(walletEntryLine({ kind: "points", amount: 5, reason: "match_played" }), { label: "Played a match", change: "+5 points" });
+});
+
+test("the shop page's points line: balance and what's ready, or how close, plus credit", () => {
+  const base = { loyalty_enabled: true, redeem_block_cents: 500 };
+  assert.equal(shopPointsLine({ ...base, points: 192, redeemable_cents: 500 }), "192 points · $5 off ready");
+  assert.equal(shopPointsLine({ ...base, points: 45, redeemable_cents: 0, points_to_next_reward: 55 }), "45 points · 55 more to $5 off");
+  assert.equal(
+    shopPointsLine({ ...base, points: 192, redeemable_cents: 500, credit_cents: 1200 }),
+    "192 points · $5 off ready · $12 store credit",
+  );
+  assert.equal(shopPointsLine({ loyalty_enabled: false, points: 0, credit_cents: 850 }), "$8.50 store credit");
+});
+
+test("signed out, or nothing held yet: what the shop gives, or nothing", () => {
+  assert.equal(shopPointsLine(null, { points_per_dollar: 1 }), "Earn 1 point per $1 here");
+  assert.equal(shopPointsLine(null, null), null);
+  assert.equal(shopPointsLine({ loyalty_enabled: false, points: 0 }, null), null);
 });

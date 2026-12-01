@@ -14,17 +14,19 @@ const shortDate = (value) => {
  * history. Hidden when there's nothing to show or the lookup fails: the shop
  * page works the same without it.
  */
-export default function VendorWalletCard({ vendorId, vendorName }) {
-  const [wallet, setWallet] = useState(null);
+export default function VendorWalletCard({ vendorId, vendorName, wallet: givenWallet = undefined }) {
+  const [fetchedWallet, setWallet] = useState(null);
+  // Passed in when the page already has it (the shop booking v2 points line); fetched otherwise.
+  const wallet = givenWallet === undefined ? fetchedWallet : givenWallet;
 
   useEffect(() => {
-    if (!vendorId) return undefined;
+    if (!vendorId || givenWallet !== undefined) return undefined;
     let cancelled = false;
     getMyWallet(vendorId)
       .then((next) => { if (!cancelled) setWallet(next); })
       .catch(() => { if (!cancelled) setWallet(null); });
     return () => { cancelled = true; };
-  }, [vendorId]);
+  }, [vendorId, givenWallet]);
 
   if (!hasWalletToShow(wallet)) return null;
   const points = walletPointsParts(wallet);

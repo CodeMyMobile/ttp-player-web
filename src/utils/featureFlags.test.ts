@@ -1,7 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
-import { applyFlagOverridesFromUrl, isHomePointsEnabled, isHomeV2Enabled, isMyWeekEnabled, isRestringV2Enabled } from "./featureFlags";
+import {
+  applyFlagOverridesFromUrl,
+  isHomePointsEnabled,
+  isHomeV2Enabled,
+  isMyWeekEnabled,
+  isRestringV2Enabled,
+  isShopBookingV2Enabled,
+} from "./featureFlags";
 
 const memoryStorage = () => {
   const items = new Map<string, string>();
@@ -89,5 +96,16 @@ test("points on home: off by default, on for one browser with ?homepoints=1", ()
     assert.equal(isHomePointsEnabled(), true);
     applyFlagOverridesFromUrl({ search: "", hash: "#/?homepoints=0" }, storage);
     assert.equal(isHomePointsEnabled(), false);
+  });
+});
+
+test("shop booking v2: off by default, on for one browser with ?shopbooking=1", () => {
+  const storage = memoryStorage();
+  withWindow(storage, () => {
+    assert.equal(isShopBookingV2Enabled(), false);
+    applyFlagOverridesFromUrl({ search: "?shopbooking=1", hash: "" }, storage);
+    assert.equal(isShopBookingV2Enabled(), true);
+    applyFlagOverridesFromUrl({ search: "", hash: "#/?shopbooking=0" }, storage);
+    assert.equal(isShopBookingV2Enabled(), false);
   });
 });
