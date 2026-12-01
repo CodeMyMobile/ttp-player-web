@@ -25,6 +25,7 @@ import {
 } from "../hooks/useHomeStatus";
 import { useRestringActivity } from "../hooks/useRestringActivity";
 import { isHomeFindPlayersEnabled, isHomePointsEnabled, isMyWeekEnabled } from "../utils/featureFlags";
+import { PointsCard } from "../features/points/PointsCard";
 import { PointsChip } from "../features/points/PointsChip";
 import { useHomePoints } from "../features/points/useHomePoints";
 import { useMyWeek } from "../features/myWeek/useMyWeek";
@@ -35,7 +36,7 @@ import "./HomePage.css";
 /**
  * The redesigned home page (VITE_HOME_V2; otherwise App.jsx renders DashboardPage untouched).
  *
- * Order: Up next, Action needed, Your tennis circle, Players to hit with, Play this week,
+ * Order: Up next, Your points (VITE_HOME_POINTS), Action needed, Your tennis circle, Players to hit with, Play this week,
  * Quick actions, Get better. Each section shows a skeleton while it loads and renders nothing
  * when it comes back empty, except Up next, which has an empty state.
  */
@@ -107,6 +108,9 @@ export default function HomePage() {
           weekLabel={myWeekOn ? "My week" : "Schedule"}
           onFindSomething={scrollToPlay}
         />
+
+        {/* Points at The Tennis Garage (VITE_HOME_POINTS); renders nothing when off. */}
+        <PointsCard state={points} />
 
         <ActionNeeded
           seasons={seasons}
