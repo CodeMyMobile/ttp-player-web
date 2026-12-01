@@ -523,3 +523,43 @@
 .rb-row--first {
   margin: 0 0 10px;
 }
+
+/* String search: the box, section labels, and the no-match state. */
+.rb-search {
+  position: relative;
+  margin: 0 0 14px;
+}
+
+.rb-search__icon {
+  position: absolute;
+  top: 50%;
+  left: 12px;
+  color: var(--rb-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.rb-search__input {
+  width: 100%;
+  padding-left: 38px;
+  box-sizing: border-box;
+}
+
+.rb-subheading {
+  margin: 4px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--rb-body);
+}
+
+.rb-nomatch {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.rb-nomatch__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}

@@ -251,3 +251,72 @@ export const clearBookingDraft = (vendorId, { storage = sessionStore() } = {}) =
     // ignore storage errors
   }
 };
+
+// ----- String search ----------------------------------------------------------------
+
+/** Lower case, letters and digits, single spaces: "Hyper-G" and "hyper g" read the same. */
+const searchWords = (value) => String(value ?? "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+const compact = (value) => searchWords(value).replace(/ /g, "");
+
+/**
+ * How well a string matches what's typed, or 0 for no match: by brand and model, model
+ * alone, or any of its search aliases; case, spaces and punctuation ignored, partial matches
+ * count ("hyperg" finds Hyper-G, "rpm" finds RPM Blast and RPM Rough). Higher is better.
+ */
+export const stringMatchScore = (string, query) => {
+  const words = searchWords(query);
+  if (!words) return 0;
+  const tight = words.replace(/ /g, "");
+  const name = searchWords(string?.name);
+  const full = searchWords(`${string?.brand ?? ""} ${string?.name ?? ""}`);
+  const aliases = (Array.isArray(string?.search_aliases) ? string.search_aliases : []).map(searchWords);
+  // Every typed word starts a word of the text, in the order typed ("babolat rpm", "hyper g
+  // so"); a stray fragment inside a word ("so" in "solinco") doesn't count.
+  const allWords = (text) => {
+    const textWords = text.split(" ");
+    let from = 0;
+    return words.split(" ").every((word) => {
+      const at = textWords.findIndex((textWord, index) => index >= from && textWord.startsWith(word));
+      if (at === -1) return false;
+      from = at + 1;
+      return true;
+    });
+  };
+  if (name.startsWith(words) || compact(string?.name).startsWith(tight)) return 4;
+  if (full.startsWith(words) || compact(full).startsWith(tight)) return 3;
+  if (allWords(full) || compact(full).includes(tight)) return 2;
+  if (aliases.some((alias) => alias.startsWith(words) || compact(alias).startsWith(tight) || allWords(alias))) return 1;
+  return 0;
+};
+
+/** The strings that match, best first, then by brand and name. Nothing typed: none. */
+export const searchStrings = (strings, query) =>
+  (Array.isArray(strings) ? strings : [])
+    .map((string) => ({ string, score: stringMatchScore(string, query) }))
+    .filter((row) => row.score > 0)
+    .sort((a, b) => b.score - a.score || `${a.string.brand} ${a.string.name}`.localeCompare(`${b.string.brand} ${b.string.name}`))
+    .map((row) => row.string);
+
+/**
+ * Up to three strings they've had at this shop, newest first, that can be booked now:
+ * quick picks before they type.
+ */
+export const recentStrings = (orders, { vendorId, strings, limit = 3 }) => {
+  const bookable = new Map((Array.isArray(strings) ? strings : []).map((string) => [Number(string.id), string]));
+  const picks = [];
+  [...(Array.isArray(orders) ? orders : [])]
+    .filter((order) => order && Number(order.vendor_id) === Number(vendorId) && !order.cancelled_at)
+    .sort((a, b) => new Date(b.created_at || 0) - new Date(a.created_at || 0) || Number(b.id) - Number(a.id))
+    .forEach((order) => (Array.isArray(order.items) ? order.items : []).forEach((item) => {
+      const string = bookable.get(Number(item?.string_id));
+      if ((item?.item_type || "restring") === "restring" && string && !picks.includes(string)) picks.push(string);
+    }));
+  return picks.slice(0, limit);
+};
+
+/** (310) 463-5004 from +13104635004, for "Text us at …"; null when there's no number. */
+export const displayPhone = (value) => {
+  const digits = String(value ?? "").replace(/\D/g, "");
+  const local = digits.length === 11 && digits.startsWith("1") ? digits.slice(1) : digits;
+  return local.length === 10 ? `(${local.slice(0, 3)}) ${local.slice(3, 6)}-${local.slice(6)}` : null;
+};

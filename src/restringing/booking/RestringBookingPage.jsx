@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate, useParams } from "react-router-dom";
-import { Check, X } from "lucide-react";
+import { Check, Search, X } from "lucide-react";
 
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
@@ -20,13 +20,16 @@ import {
   bookingTier,
   chosenString,
   clearBookingDraft,
+  displayPhone,
   gaugesOf,
   lastSetupForRacket,
   lastSetupLabel,
   loadBookingDraft,
   ownStringTier,
   readyByLabel,
+  recentStrings,
   saveBookingDraft,
+  searchStrings,
   startingPoint,
   stepComplete,
   tensionChoices,
@@ -80,6 +83,8 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const [ready, setReady] = useState(false);
   const [checkout, setCheckout] = useState(false);
   const [savingRacket, setSavingRacket] = useState(false);
+  // What's typed in the string search; not kept with the draft.
+  const [stringQuery, setStringQuery] = useState("");
 
   // The shop, its services and its strings.
   useEffect(() => {
@@ -162,6 +167,11 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const ctx = useMemo(() => ({ tiers, catalog }), [tiers, catalog]);
   const strings = useMemo(() => bookableStrings(catalog, tiers), [catalog, tiers]);
   const update = useCallback((changes) => setState((previous) => ({ ...previous, ...changes })), []);
+  // Strings they've had here before, as quick picks before they type.
+  const recents = useMemo(
+    () => (vendor ? recentStrings(orders, { vendorId: vendor.id, strings }) : []),
+    [orders, strings, vendor],
+  );
   // What this racket was last strung with here, if it can be booked again as it was.
   const lastSetup = useMemo(
     () => (vendor ? lastSetupForRacket(orders, { vendorId: vendor.id, racketId: state.racketId, racketName: state.racketName, tiers, catalog }) : null),
@@ -295,6 +305,76 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     </section>
   );
 
+  // One string: name and one-line description on the left; price and gauge chips on the
+  // right. A gauge (or the row, when there's only one) picks it and goes on to tension.
+  const renderStringRow = (row) => {
+    const gauges = gaugesOf(row);
+    const selected = !state.ownString && Number(state.stringId) === Number(row.id);
+    const price = bookingPriceCents({ stringId: row.id, gauge: gauges[0] }, ctx);
+    return (
+      <li key={row.id} className={`rb-string${selected ? " is-selected" : ""}`}>
+        <button
+          type="button"
+          className="rb-string__main"
+          onClick={() => (gauges.length === 1 ? chooseString(row, gauges[0]) : undefined)}
+          aria-label={gauges.length === 1 ? `${row.brand} ${row.name} ${gauges[0]}, ${bookingDollars(price)}` : undefined}
+          tabIndex={gauges.length === 1 ? 0 : -1}
+        >
+          <span className="rb-string__name">{row.brand} {row.name}</span>
+          {row.short_description ? <span className="rb-string__desc">{row.short_description}</span> : null}
+        </button>
+        <div className="rb-string__side">
+          <span className="rb-price">{bookingDollars(price)}</span>
+          <span className="rb-gauges" role="group" aria-label={`${row.name} gauges`}>
+            {gauges.map((gauge) => (
+              <button
+                key={gauge}
+                type="button"
+                aria-pressed={selected && state.gauge === gauge}
+                className={`rb-chip${selected && state.gauge === gauge ? " is-selected" : ""}`}
+                onClick={() => chooseString(row, gauge)}
+              >
+                {gauge}
+              </button>
+            ))}
+          </span>
+        </div>
+      </li>
+    );
+  };
+
+  const query = stringQuery.trim();
+  const results = query ? searchStrings(strings, query) : [];
+  const shopPhone = displayPhone(vendor?.public_phone);
+  const ownStringBlock = (
+    ownTier ? (
+      <div className={`rb-own${state.ownString ? " is-selected" : ""}`}>
+        <button
+          type="button"
+          aria-pressed={Boolean(state.ownString)}
+          className="rb-own__toggle"
+          onClick={() => update({ ownString: !state.ownString, stringId: null, gauge: null })}
+        >
+          <span>Bring my own string</span>
+          <span className="rb-price">{bookingDollars(ownTier.price_cents)}</span>
+        </button>
+        {state.ownString ? (
+          <label className="rb-field">
+            <span className="rb-field__label">Which string are you bringing?</span>
+            <input
+              type="text"
+              autoComplete="off"
+              placeholder="RPM Blast 17"
+              value={state.ownStringText || ""}
+              onChange={(event) => update({ ownStringText: event.target.value })}
+              className="rb-input"
+            />
+          </label>
+        ) : null}
+      </div>
+    ) : null
+  );
+
   const strungOn = lastSetup?.strungAt
     ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(lastSetup.strungAt))
     : null;
@@ -324,69 +404,47 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           </span>
         </button>
       ) : null}
-      <ul className="rb-list" aria-label="Strings">
-        {strings.map((row) => {
-          const gauges = gaugesOf(row);
-          const selected = !state.ownString && Number(state.stringId) === Number(row.id);
-          const price = bookingPriceCents({ stringId: row.id, gauge: gauges[0] }, ctx);
-          return (
-            <li key={row.id} className={`rb-string${selected ? " is-selected" : ""}`}>
-              <button
-                type="button"
-                className="rb-string__main"
-                onClick={() => (gauges.length === 1 ? chooseString(row, gauges[0]) : undefined)}
-                aria-label={gauges.length === 1 ? `${row.brand} ${row.name} ${gauges[0]}, ${bookingDollars(price)}` : undefined}
-                tabIndex={gauges.length === 1 ? 0 : -1}
-              >
-                <span className="rb-string__name">{row.brand} {row.name}</span>
-                {row.short_description ? <span className="rb-string__desc">{row.short_description}</span> : null}
-              </button>
-              <div className="rb-string__side">
-                <span className="rb-price">{bookingDollars(price)}</span>
-                <span className="rb-gauges" role="group" aria-label={`${row.name} gauges`}>
-                  {gauges.map((gauge) => (
-                    <button
-                      key={gauge}
-                      type="button"
-                      aria-pressed={selected && state.gauge === gauge}
-                      className={`rb-chip${selected && state.gauge === gauge ? " is-selected" : ""}`}
-                      onClick={() => chooseString(row, gauge)}
-                    >
-                      {gauge}
-                    </button>
-                  ))}
-                </span>
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-      {ownTier ? (
-        <div className={`rb-own${state.ownString ? " is-selected" : ""}`}>
-          <button
-            type="button"
-            aria-pressed={Boolean(state.ownString)}
-            className="rb-own__toggle"
-            onClick={() => update({ ownString: !state.ownString, stringId: null, gauge: null })}
-          >
-            <span>Bring my own string</span>
-            <span className="rb-price">{bookingDollars(ownTier.price_cents)}</span>
-          </button>
-          {state.ownString ? (
-            <label className="rb-field">
-              <span className="rb-field__label">Which string are you bringing?</span>
-              <input
-                type="text"
-                autoComplete="off"
-                placeholder="RPM Blast 17"
-                value={state.ownStringText || ""}
-                onChange={(event) => update({ ownStringText: event.target.value })}
-                className="rb-input"
-              />
-            </label>
+      <div className="rb-search">
+        <Search size={18} aria-hidden="true" className="rb-search__icon" />
+        <input
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          aria-label="Search strings"
+          placeholder="Search strings, e.g. Hyper-G, RPM Blast"
+          value={stringQuery}
+          onChange={(event) => setStringQuery(event.target.value)}
+          className="rb-input rb-search__input"
+        />
+      </div>
+      {query ? (
+        results.length ? (
+          <ul className="rb-list" aria-label={`Strings matching ${query}`}>{results.map(renderStringRow)}</ul>
+        ) : (
+          <div className="rb-nomatch" role="status">
+            <p className="rb-nomatch__title">No strings match “{query}”</p>
+            {ownStringBlock}
+            {shopPhone ? (
+              <p className="rb-note">
+                Looking for something else?{" "}
+                {vendor?.sms_href ? <a className="rb-link" href={vendor.sms_href}>Text us at {shopPhone}</a> : `Text us at ${shopPhone}`}.
+              </p>
+            ) : null}
+          </div>
+        )
+      ) : (
+        <>
+          {recents.length ? (
+            <>
+              <h3 className="rb-subheading">Your recent strings</h3>
+              <ul className="rb-list" aria-label="Your recent strings">{recents.map(renderStringRow)}</ul>
+            </>
           ) : null}
-        </div>
-      ) : null}
+          <h3 className="rb-subheading">All strings</h3>
+          <ul className="rb-list" aria-label="All strings">{strings.map(renderStringRow)}</ul>
+          {ownStringBlock}
+        </>
+      )}
     </section>
   );
 
