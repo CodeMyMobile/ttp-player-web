@@ -1195,3 +1195,38 @@
 .vp-wallet-history li b {
   white-space: nowrap;
 }
+
+/* "How points work": the shop's points explained, for people without an app login too. */
+.vp-points-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.vp-points-list li {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding-left: 14px;
+  border-left: 3px solid var(--vp-purple-tint);
+}
+
+.vp-points-list b {
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--vp-ink);
+}
+
+.vp-points-list span {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--vp-body);
+}
+
+/* A #how-points-work link lands with the heading clear of the sticky header. */
+.vp-points {
+  scroll-margin-top: 84px;
+}
