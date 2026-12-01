@@ -1,6 +1,11 @@
+import { useMemo } from "react";
 import AppNav from "../components/AppNav";
 import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import { ShortcutRow } from "../components/homeV3/ShortcutRow";
+import { UpNextCard } from "../components/homeV3/UpNextCard";
+import { upNextCard } from "../components/homeV3/upNextModel";
+import { useMyWeek } from "../features/myWeek/useMyWeek";
+import { buildUpNext } from "../utils/homeUpNext";
 import { useAuth } from "../context/AuthContext";
 import { readViewerId } from "../hooks/useHomeStatus";
 import { PointsChip } from "../features/points/PointsChip";
@@ -21,13 +26,19 @@ export default function HomeV3Page() {
   // Points at The Tennis Garage: the header chip, and the Shop shortcut's page.
   const points = useHomePoints({ enabled: isHomePointsEnabled() && Boolean(viewerId) });
 
+  // The week, from My Week's shared load: Up next reads the same list as the My Week tab.
+  const week = useMyWeek({ enabled: true });
+  const upNext = useMemo(() => upNextCard(buildUpNext(week.days, Date.now())), [week.days]);
+
   return (
     <div className="player-home home-v3">
       {/* Logo, location, points, notifications, avatar; no greeting on a phone. */}
       <AppNav homeHeader hideMobileNewMatch onNewMatch={undefined} onBack={undefined} pointsChip={<PointsChip state={points} />} />
       <ShortcutRow shopPath={points.shopPath} />
 
-      <main className="home-v3__main" aria-label="Home" />
+      <main className="home-v3__main" aria-label="Home">
+        <UpNextCard card={upNext} loading={week.loading} />
+      </main>
 
       <MobileHomeBottomNav />
     </div>
