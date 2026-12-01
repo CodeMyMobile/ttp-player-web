@@ -797,3 +797,31 @@ export const getLeaguePlayerCourts = ({
 /** Courts the viewer has logged results at. */
 export const getMyPlayedCourts = ({ token, signal }: { token?: string; signal?: AbortSignal } = {}) =>
   request<{ courts: PlayedCourt[] }>("/match-results/my-courts", { token, signal });
+
+export interface LeagueLatestResult {
+  fixture_id: number;
+  winner_id: number;
+  winner_name: string | null;
+  loser_id: number | null;
+  loser_name: string | null;
+  score: string | null;
+  confirmed_at: string;
+  rank_before: number | null;
+  rank_after: number | null;
+}
+
+export interface LeagueLatestRequest {
+  fixture_id: number;
+  match_id: number;
+  from_id: number;
+  from_name: string | null;
+  proposed_times: string[];
+  timezone: string | null;
+}
+
+/** Home's "Latest" for one league: recent results with moves, and proposals to answer. */
+export const getLeagueLatest = ({ leagueId, token, signal }: { leagueId: number | string; token?: string; signal?: AbortSignal }) =>
+  request<{ league_id: number; results: LeagueLatestResult[]; requests: LeagueLatestRequest[] }>(`/leagues/${leagueId}/latest`, {
+    token,
+    signal,
+  });
