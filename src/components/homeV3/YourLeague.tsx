@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import type { LatestLine } from "./latestModel";
 import { standingsHref, type HomeLeagueRow } from "./leagueModel";
 
 /**
@@ -6,7 +7,7 @@ import { standingsHref, type HomeLeagueRow } from "./leagueModel";
  * table, how far through the season they are, and Arrange (the league's dashboard, where
  * the arrange flow lives). Nothing when they're in no running league.
  */
-export function YourLeague({ rows, loading }: { rows: HomeLeagueRow[]; loading: boolean }) {
+export function YourLeague({ rows, loading, latest = [] }: { rows: HomeLeagueRow[]; loading: boolean; latest?: LatestLine[] }) {
   if (loading && !rows.length) {
     return <section className="home-v3-section home-v3-league home-v3-league--loading" aria-label="Your league" aria-busy="true" />;
   }
@@ -38,6 +39,16 @@ export function YourLeague({ rows, loading }: { rows: HomeLeagueRow[]; loading: 
             </Link>
           </div>
         ))}
+        {latest.length ? (
+          <div className="home-v3-latest">
+            <span className="home-v3-latest__title">Latest</span>
+            {latest.map((line) => (
+              <Link key={line.key} className="home-v3-latest__line" to={line.href}>
+                <b>{line.lead}</b> {line.rest}
+              </Link>
+            ))}
+          </div>
+        ) : null}
       </div>
     </section>
   );

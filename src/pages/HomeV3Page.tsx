@@ -14,6 +14,8 @@ import { YourRacket } from "../components/homeV3/YourRacket";
 import { useRacketDue } from "../components/homeV3/useRacketDue";
 import { circleActivityRows, playersNearLine } from "../components/homeV3/circleModel";
 import { homeLeagueRows } from "../components/homeV3/leagueModel";
+import { latestLines } from "../components/homeV3/latestModel";
+import { useLeagueLatest } from "../components/homeV3/useLeagueLatest";
 import { upNextCard } from "../components/homeV3/upNextModel";
 import { useUpNextWeather } from "../components/homeV3/useUpNextWeather";
 import { useMyWeek } from "../features/myWeek/useMyWeek";
@@ -53,6 +55,12 @@ export default function HomeV3Page() {
   // Leagues the player plays in (active memberships), with place, played and weeks left.
   const { seasons, loading: seasonsLoading } = useActiveSeasons(user);
   const leagueRows = useMemo(() => homeLeagueRows(seasons), [seasons]);
+  // Latest: proposals to answer, then recent results with moves in the table.
+  const leagueLatest = useLeagueLatest(leagueRows.map((row) => row.id));
+  const latest = useMemo(
+    () => latestLines(leagueLatest, viewerId === null || viewerId === undefined ? null : Number(viewerId)),
+    [leagueLatest, viewerId],
+  );
 
   // Your circle: open matches people they know are in, then how many players are near them
   // (Find Players' count, as home v2's carousel showed).
@@ -107,7 +115,7 @@ export default function HomeV3Page() {
 
       <main className="home-v3__main" aria-label="Home">
         <UpNextCard card={upNext} loading={week.loading} />
-        <YourLeague rows={leagueRows} loading={seasonsLoading} />
+        <YourLeague rows={leagueRows} loading={seasonsLoading} latest={latest} />
         <YourRacket racket={racket} pointsOff={pointsOff} />
         <YourCircle
           rows={circleRows}

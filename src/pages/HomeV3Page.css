@@ -642,3 +642,32 @@
   flex: none;
   color: #9ca3af;
 }
+
+/* Your league's Latest: short lines under the leagues. */
+.home-v3-latest {
+  display: flex;
+  flex-direction: column;
+  padding: 8px 14px 6px;
+  border-top: 1px solid #f0f1f4;
+}
+
+.home-v3-latest__title {
+  padding: 4px 0;
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.home-v3-latest__line {
+  display: block;
+  padding: 10px 0;
+  line-height: 1.4;
+  color: #374151;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.home-v3-latest__line b {
+  font-weight: 600;
+  color: #111827;
+}
