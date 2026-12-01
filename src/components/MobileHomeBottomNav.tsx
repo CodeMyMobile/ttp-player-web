@@ -49,6 +49,7 @@ import { ANALYTICS_EVENTS, track } from "../utils/analytics";
 import { todayYmd } from "../utils/dateTime";
 import { readViewerId, useLadderStanding } from "../hooks/useHomeStatus";
 
+import { usePlayCircleDot } from "../features/play/usePlayCircleDot";
 import "./MobileHomeBottomNav.css";
 
 // Global mobile bottom navigation — 5 slots with a center FAB:
@@ -417,8 +418,13 @@ const MobileHomeBottomNav = () => {
     onClick: tab.key === "leagues" ? goLeagues : undefined,
   }));
 
+  // A dot on Play when someone the player knows has a new open match (features/play).
+  const playTab = tabs.find((tab) => tab.key === "play");
+  const playDot = usePlayCircleDot(Boolean(playTab) && Boolean(token), Boolean(playTab) && isActive(playTab?.match ?? []));
+
   const renderTab = (tab: TabDef) => {
     const active = isActive(tab.match);
+    const dot = tab.key === "play" && playDot;
     const Icon = tab.icon;
     return (
       <button
@@ -426,12 +432,13 @@ const MobileHomeBottomNav = () => {
         type="button"
         role="tab"
         aria-selected={active}
-        aria-label={tab.label}
+        aria-label={dot ? `${tab.label}, new from your circle` : tab.label}
         className={`mbn__tab${active ? " is-active" : ""}`}
         onClick={() => (tab.onClick ? tab.onClick() : tab.to && navigate(tab.to))}
       >
         <span className="mbn__icon">
           <Icon size={26} />
+          {dot ? <span className="mbn__dot" aria-hidden="true" /> : null}
           {tab.key === "my-week" && waitingCount > 0 ? (
             <span className="mbn__badge" aria-label={`${waitingCount} waiting on you`}>
               {badgeLabel(waitingCount)}

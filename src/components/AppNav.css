@@ -1180,3 +1180,13 @@
     font-size: 13px;
   }
 }
+
+/* Play's dot: someone the player knows has a new open match (features/play). */
+.app-nav__play-dot {
+  width: 8px;
+  height: 8px;
+  margin-left: 2px;
+  border-radius: 9999px;
+  background: #f04438;
+  flex-shrink: 0;
+}

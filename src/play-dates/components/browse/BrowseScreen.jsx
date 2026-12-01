@@ -15,7 +15,11 @@ import {
   Plus,
 } from "lucide-react";
 
+import { Link } from "react-router-dom";
+
 import MatchCard from "./MatchCard";
+import { loadCircle } from "../../../features/play/usePlayCircleDot";
+import { buildCircleRows } from "../../../utils/homeCircle";
 
 // Extracted from TennisMatchApp.jsx (Step 0), restyled to the v2 design. Every
 // value the screen reads (state, setters, derived data, handlers, helpers, and
@@ -70,6 +74,21 @@ const BrowseScreen = ({
     const [openMenu, setOpenMenu] = useState(null);
     const controlsRef = useRef(null);
     const topAttentionMatches = matchesNeedingAttention.slice(0, 3);
+    // "From your circle": open matches people the player knows are in (GET /matches/circle,
+    // shared with the Play tab's dot). Nothing shows while it loads or if it fails.
+    const [circleRows, setCircleRows] = useState([]);
+    useEffect(() => {
+      if (!currentUser) return undefined;
+      let cancelled = false;
+      loadCircle()
+        .then((response) => {
+          if (!cancelled) setCircleRows(buildCircleRows(response).filter((row) => row.kind === "match"));
+        })
+        .catch(() => {});
+      return () => {
+        cancelled = true;
+      };
+    }, [currentUser]);
 
     const userNtrp =
       currentUser?.skillLevel ?? currentUser?.usta_rating ?? currentUser?.skill_level ?? "";
@@ -219,6 +238,47 @@ const BrowseScreen = ({
                 </button>
               </div>
             </section>
+
+            {scopeTab === "discover" && circleRows.length > 0 && (
+              <section className="mb-7" aria-labelledby="browse-circle-title">
+                <div
+                  id="browse-circle-title"
+                  className="mb-3 inline-flex items-center gap-2 text-xs font-black uppercase tracking-[0.18em] text-slate-500"
+                >
+                  <Users className="h-4 w-4 text-violet-500" />
+                  From your circle
+                </div>
+                <ul className="scrollbar-hide -mx-1 flex snap-x gap-3 overflow-x-auto px-1 pb-1">
+                  {circleRows.map((row) => (
+                    <li key={row.key} className="w-[260px] flex-none snap-start">
+                      <Link
+                        to={row.href}
+                        className="flex h-full flex-col gap-1 rounded-[14px] border border-slate-200 bg-white p-4 transition hover:border-violet-400"
+                      >
+                        <span className="text-[11px] font-bold uppercase tracking-wide text-violet-600">
+                          {row.eyebrow}
+                        </span>
+                        <span className="flex items-center gap-2">
+                          {row.avatarUrl ? (
+                            <img src={row.avatarUrl} alt="" className="h-7 w-7 flex-none rounded-full object-cover" />
+                          ) : (
+                            <span
+                              className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-violet-100 text-[11px] font-bold text-violet-700"
+                              aria-hidden="true"
+                            >
+                              {row.initials}
+                            </span>
+                          )}
+                          <span className="truncate text-[15px] font-bold text-slate-900">{row.title}</span>
+                        </span>
+                        {row.when ? <span className="text-[13px] font-semibold text-slate-600">{row.when}</span> : null}
+                        {row.detail ? <span className="text-[12px] text-slate-500">{row.detail}</span> : null}
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
 
             {topAttentionMatches.length > 0 && (
               <section className="mb-7">
