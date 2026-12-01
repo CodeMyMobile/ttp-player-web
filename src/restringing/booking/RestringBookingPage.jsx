@@ -31,6 +31,8 @@ import {
   bookingPriceCents,
   bookingSummary,
   bookingTaxCents,
+  chosenCrosses,
+  crossesStrings,
   bookingTier,
   chosenString,
   clearBookingDraft,
@@ -114,6 +116,9 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   // shop can't book what it picked).
   const [quizOpen, setQuizOpen] = useState(false);
   const [quizResult, setQuizResult] = useState(null);
+  // The crosses picker of a hybrid: its own search and group view.
+  const [crossesQuery, setCrossesQuery] = useState("");
+  const [crossesView, setCrossesView] = useState(null);
   // Tension "Advanced" (separate mains and crosses, any tension): null follows the default
   // (open for a hybrid, a split or an off-chip tension); true or false once they toggle it.
   const [advancedOpen, setAdvancedOpen] = useState(null);
@@ -268,7 +273,15 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
       tensionLbs: chips.includes(Number(state.tensionLbs)) ? state.tensionLbs : defaultLbs,
       tensionCrossesLbs: null,
       tensionMode: state.tensionMode || "lbs",
+      // A new mains can't also be the crosses.
+      ...(Number(state.crossesStringId) === Number(row.id) ? { crossesStringId: null, crossesGauge: null } : {}),
     });
+    if (!state.hybrid) goTo(2);
+  };
+
+  // A hybrid's crosses: set, then on to tension (mains and crosses shown there).
+  const chooseCrosses = (row, gauge) => {
+    update({ crossesStringId: row.id, crossesGauge: gauge, tensionMode: "lbs" });
     goTo(2);
   };
 
@@ -362,16 +375,23 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
 
   // One string: name and one-line description on the left; price and gauge chips on the
   // right. A gauge (or the row, when there's only one) picks it and goes on to tension.
-  const renderStringRow = (row) => {
+  const renderStringRow = (row, { forCrosses = false } = {}) => {
     const gauges = gaugesOf(row);
-    const selected = !state.ownString && Number(state.stringId) === Number(row.id);
-    const price = bookingPriceCents({ stringId: row.id, gauge: gauges[0] }, ctx);
+    const pick = forCrosses ? chooseCrosses : chooseString;
+    const selected = forCrosses
+      ? Number(state.crossesStringId) === Number(row.id)
+      : !state.ownString && Number(state.stringId) === Number(row.id);
+    const chosenGauge = forCrosses ? state.crossesGauge : state.gauge;
+    // A crosses row shows what the hybrid would cost; a mains row, the string on its own.
+    const price = forCrosses
+      ? bookingPriceCents({ ...state, hybrid: true, crossesStringId: row.id, crossesGauge: gauges[0] }, ctx)
+      : bookingPriceCents({ stringId: row.id, gauge: gauges[0] }, ctx);
     return (
       <li key={row.id} className={`rb-string${selected ? " is-selected" : ""}`}>
         <button
           type="button"
           className="rb-string__main"
-          onClick={() => (gauges.length === 1 ? chooseString(row, gauges[0]) : undefined)}
+          onClick={() => (gauges.length === 1 ? pick(row, gauges[0]) : undefined)}
           aria-label={gauges.length === 1 ? `${row.brand} ${row.name} ${gauges[0]}, ${bookingDollars(price)}` : undefined}
           tabIndex={gauges.length === 1 ? 0 : -1}
         >
@@ -385,9 +405,9 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
               <button
                 key={gauge}
                 type="button"
-                aria-pressed={selected && state.gauge === gauge}
-                className={`rb-chip${selected && state.gauge === gauge ? " is-selected" : ""}`}
-                onClick={() => chooseString(row, gauge)}
+                aria-pressed={selected && chosenGauge === gauge}
+                className={`rb-chip${selected && chosenGauge === gauge ? " is-selected" : ""}`}
+                onClick={() => pick(row, gauge)}
               >
                 {gauge}
               </button>
@@ -445,15 +465,11 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const strungOn = lastSetup?.strungAt
     ? new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", year: "numeric" }).format(new Date(lastSetup.strungAt))
     : null;
-  const stringStep = (
-    <section>
-      {heading("Which string?")}
-      {state.racketName ? (
-        <p className="rb-context">
-          For your {state.racketName}
-          <button type="button" className="rb-link" onClick={() => goTo(0)}>Change</button>
-        </p>
-      ) : null}
+  const crossesOptions = crossesStrings(strings, state.stringId);
+  const crossesTerm = crossesQuery.trim();
+  const crossesResults = crossesTerm ? searchStrings(crossesOptions, crossesTerm) : [];
+  const mainsPicker = (
+    <>
       {lastSetup ? (
         // Fills in last time's string and tension and goes straight to Review.
         <button
@@ -572,6 +588,93 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
           </>
         )
       )}
+    </>
+  );
+  const crossesPanel = (
+    <>
+      <div className="rb-again rb-again--static rb-mains" aria-label="Mains">
+        <span className="rb-again__eyebrow">Mains</span>
+        <span className="rb-again__what">{string ? `${string.brand} ${string.name} ${state.gauge ?? ""}`.trim() : ""}</span>
+        <button type="button" className="rb-link" onClick={() => update({ stringId: null, gauge: null, crossesStringId: null, crossesGauge: null })}>
+          Change mains
+        </button>
+      </div>
+      <h3 className="rb-subheading">Crosses</h3>
+      <div className="rb-search">
+        <Search size={18} aria-hidden="true" className="rb-search__icon" />
+        <input
+          type="search"
+          inputMode="search"
+          autoComplete="off"
+          aria-label="Search strings for the crosses"
+          placeholder="Search strings for the crosses"
+          value={crossesQuery}
+          onChange={(event) => setCrossesQuery(event.target.value)}
+          className="rb-input rb-search__input"
+        />
+      </div>
+      {crossesTerm ? (
+        crossesResults.length ? (
+          <ul className="rb-list" aria-label={`Crosses matching ${crossesTerm}`}>
+            {crossesResults.map((row) => renderStringRow(row, { forCrosses: true }))}
+          </ul>
+        ) : (
+          <p className="rb-note" role="status">No strings match “{crossesTerm}”.</p>
+        )
+      ) : crossesView ? (
+        <>
+          <button type="button" className="rb-link rb-backlink" onClick={() => setCrossesView(null)}>
+            <ChevronLeft size={16} aria-hidden="true" /> All groups
+          </button>
+          <ul className="rb-list" aria-label="Crosses">
+            {(crossesView === "all" ? crossesOptions : stringsInGroup(crossesOptions, crossesView, ctx))
+              .map((row) => renderStringRow(row, { forCrosses: true }))}
+          </ul>
+          {crossesView !== "all" ? (
+            <button type="button" className="rb-link" onClick={() => setCrossesView("all")}>See all strings</button>
+          ) : null}
+        </>
+      ) : (
+        <div className="rb-feel" role="list">
+          {feelGroupTiles(crossesOptions, ctx).map((tile) => (
+            <button key={tile.key} type="button" role="listitem" className="rb-feel__tile" onClick={() => setCrossesView(tile.key)}>
+              <span className="rb-feel__title">{tile.title}</span>
+              <span className="rb-feel__from">{tile.count} {tile.count === 1 ? "string" : "strings"}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+  const stringStep = (
+    <section>
+      {heading("Which string?")}
+      {state.racketName ? (
+        <p className="rb-context">
+          For your {state.racketName}
+          <button type="button" className="rb-link" onClick={() => goTo(0)}>Change</button>
+        </p>
+      ) : null}
+      {state.hybrid && string ? crossesPanel : mainsPicker}
+      {!state.ownString ? (
+        <label className={`rb-toggle rb-toggle--hybrid${state.hybrid ? " is-on" : ""}`}>
+          <input
+            type="checkbox"
+            role="switch"
+            checked={Boolean(state.hybrid)}
+            onChange={(event) => update(
+              event.target.checked
+                ? { hybrid: true }
+                : { hybrid: false, crossesStringId: null, crossesGauge: null, tensionCrossesLbs: null },
+            )}
+          />
+          <span className="rb-toggle__track" aria-hidden="true"><span /></span>
+          <span className="rb-toggle__text">
+            Different string for crosses
+            <small>A hybrid: priced as the labour plus half of each string.</small>
+          </span>
+        </label>
+      ) : null}
     </section>
   );
 
@@ -579,7 +682,12 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   // "Same as last time" on the tension step: offered when it's last time's string again.
   const offerLastTension = Boolean(
     lastSetup && lastSetup.tensionMode === "lbs" &&
-    (state.ownString ? lastSetup.ownString : Number(lastSetup.stringId) === Number(state.stringId)),
+    (state.ownString
+      ? lastSetup.ownString
+      : Number(lastSetup.stringId) === Number(state.stringId) &&
+        // The same setup: a hybrid only matches a hybrid with the same crosses.
+        Boolean(lastSetup.hybrid) === Boolean(state.hybrid) &&
+        (!state.hybrid || Number(lastSetup.crossesStringId) === Number(state.crossesStringId))),
   );
   const lastTensionChosen = offerLastTension && state.tensionMode !== "stringer" &&
     Number(state.tensionLbs) === lastSetup.tensionLbs && (state.tensionCrossesLbs ?? null) === lastSetup.tensionCrossesLbs;
@@ -691,7 +799,11 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         {reviewRow("Racket", state.racketName, 0)}
         {reviewRow(
           "String",
-          state.ownString ? `Your own: ${clean(state.ownStringText)}` : string ? `${string.brand} ${string.name} · ${state.gauge}` : "",
+          state.ownString
+            ? `Your own: ${clean(state.ownStringText)}`
+            : string && chosenCrosses(state, catalog)
+              ? `Mains: ${string.brand} ${string.name} ${state.gauge} · Crosses: ${chosenCrosses(state, catalog).brand} ${chosenCrosses(state, catalog).name} ${state.crossesGauge}`
+              : string ? `${string.brand} ${string.name} · ${state.gauge}` : "",
           1,
         )}
         {reviewRow("Tension", state.tensionMode === "stringer" ? "Stringer's choice" : tensionLabel(state), 2)}

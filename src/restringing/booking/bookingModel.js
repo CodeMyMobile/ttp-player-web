@@ -52,6 +52,27 @@ export const tensionChoices = (category) => {
 export const chosenString = (state, catalog) =>
   state?.stringId ? (Array.isArray(catalog) ? catalog : []).find((row) => Number(row.id) === Number(state.stringId)) || null : null;
 
+/** The crosses string of a hybrid, from the catalog; null when it isn't one. */
+export const chosenCrosses = (state, catalog) =>
+  state?.hybrid && state?.crossesStringId && !state?.ownString
+    ? (Array.isArray(catalog) ? catalog : []).find((row) => Number(row.id) === Number(state.crossesStringId)) || null
+    : null;
+
+/**
+ * Strings that can go in the crosses: in stock, priced by the shop (the API prices a hybrid
+ * from both strings' prices) and stocked in a gauge. Any category but a ready-made hybrid
+ * set; not the mains string.
+ */
+// Ready-made hybrid sets (e.g. VS Touch / RPM Hybrid) are already two strings.
+const HYBRID_SET_CATEGORIES = new Set(["gut_poly", "poly_multi"]);
+
+export const crossesStrings = (catalog, mainsId = null) =>
+  (Array.isArray(catalog) ? catalog : []).filter(
+    (string) => string?.in_stock !== false && string?.string_price_cents != null
+      && gaugesOf(string).length > 0 && Number(string.id) !== Number(mainsId)
+      && !HYBRID_SET_CATEGORIES.has(string.category),
+  );
+
 /** The tier this booking goes under, or null until a string (or own string) is chosen. */
 export const bookingTier = (state, { tiers, catalog }) =>
   state?.ownString ? ownStringTier(tiers) : tierForString(tiers, chosenString(state, catalog));
@@ -60,7 +81,8 @@ export const bookingTier = (state, { tiers, catalog }) =>
 export const bookingPriceCents = (state, { tiers, catalog }) => {
   const tier = bookingTier(state, { tiers, catalog });
   if (!tier) return null;
-  return restringUnitPrice(tier, state.ownString ? null : chosenString(state, catalog)).unitCents;
+  // A hybrid: labour plus half of each string (checkout's and the API's rule).
+  return restringUnitPrice(tier, state.ownString ? null : chosenString(state, catalog), chosenCrosses(state, catalog)).unitCents;
 };
 
 const shortStringName = (string) => clean(string?.name) || clean(string?.brand);
@@ -79,8 +101,11 @@ export const tensionLabel = (state) => {
 export const bookingSummary = (state, { catalog }) => {
   const parts = [];
   const string = chosenString(state, catalog);
+  const crosses = chosenCrosses(state, catalog);
   if (state?.ownString) parts.push("Own string");
-  else if (string) parts.push([shortStringName(string), clean(state.gauge)].filter(Boolean).join(" "));
+  else if (string && crosses) {
+    parts.push(`${[shortStringName(string), clean(state.gauge)].filter(Boolean).join(" ")} / ${[shortStringName(crosses), clean(state.crossesGauge)].filter(Boolean).join(" ")}`);
+  } else if (string) parts.push([shortStringName(string), clean(state.gauge)].filter(Boolean).join(" "));
   if (parts.length && state?.tensionMode === "stringer") parts.push("stringer's tension");
   // Only a tension that can be booked (a half-typed or out-of-range one isn't shown).
   else if (parts.length && parseTension(state?.tensionLbs) !== null) parts.push(tensionLabel(state));
@@ -94,7 +119,10 @@ export const stepComplete = (stepKey, state, { tiers, catalog }) => {
   if (stepKey === "string") {
     if (state?.ownString) return Boolean(ownStringTier(tiers)) && Boolean(clean(state.ownStringText));
     const string = chosenString(state, catalog);
-    return Boolean(string && tierForString(tiers, string) && gaugesOf(string).includes(clean(state.gauge)));
+    const mainsOk = Boolean(string && tierForString(tiers, string) && gaugesOf(string).includes(clean(state.gauge)));
+    if (!state?.hybrid) return mainsOk;
+    const crosses = chosenCrosses(state, catalog);
+    return mainsOk && Boolean(crosses && gaugesOf(crosses).includes(clean(state.crossesGauge)));
   }
   if (stepKey === "tension") {
     if (state?.tensionMode === "stringer") return true;
@@ -136,7 +164,11 @@ export const bookingCheckoutItem = (state, { tiers, catalog }) => {
   const withTension = state.tensionMode !== "stringer" && mains !== null
     ? { ...item, tension_lbs_mains: mains, tension_lbs_crosses: crosses ?? mains }
     : item;
-  return state.racketId ? { ...withTension, player_racket_id: Number(state.racketId) } : withTension;
+  const crossesString = chosenCrosses(state, catalog);
+  const withCrossesString = crossesString
+    ? { ...withTension, crosses_string_id: Number(crossesString.id), crosses_gauge: clean(state.crossesGauge) || null }
+    : withTension;
+  return state.racketId ? { ...withCrossesString, player_racket_id: Number(state.racketId) } : withCrossesString;
 };
 
 /** What the API accepts: 40 to 70 lbs. */
@@ -206,8 +238,6 @@ export const lastSetupForRacket = (orders, { vendorId, racketId = null, racketNa
   if (!candidates.length) return null;
   candidates.sort((a, b) => b.at - a.at || b.orderId - a.orderId || Number(b.item.id) - Number(a.item.id));
   const { item, at } = candidates[0];
-  if (item.crosses_string_id) return null;
-
   const stringerTension = item.notes === STRINGER_TENSION_NOTE || (lbs(item.tension_lbs_mains) === null && !item.advice_requested);
   const mains = lbs(item.tension_lbs_mains);
   const crosses = lbs(item.tension_lbs_crosses);
@@ -223,7 +253,14 @@ export const lastSetupForRacket = (orders, { vendorId, racketId = null, racketNa
     const string = (Array.isArray(catalog) ? catalog : []).find((row) => Number(row.id) === Number(item.string_id));
     const gauge = clean(item.gauge);
     if (!string || string.in_stock === false || !tierForString(tiers, string) || !gaugesOf(string).includes(gauge)) return null;
-    choice = { ownString: false, ownStringText: "", stringId: string.id, gauge };
+    choice = { ownString: false, ownStringText: "", stringId: string.id, gauge, hybrid: false, crossesStringId: null, crossesGauge: null };
+    if (item.crosses_string_id) {
+      // A hybrid: only when its crosses can be booked again too.
+      const crosses = crossesStrings(catalog, string.id).find((row) => Number(row.id) === Number(item.crosses_string_id));
+      const crossesGauge = clean(item.crosses_gauge);
+      if (!crosses || !gaugesOf(crosses).includes(crossesGauge)) return null;
+      choice = { ...choice, hybrid: true, crossesStringId: crosses.id, crossesGauge };
+    }
   }
   return { ...choice, ...tension, strungAt: Number.isFinite(at) && at > 0 ? new Date(at).toISOString() : null };
 };
@@ -240,7 +277,11 @@ export const applyLastSetup = (state, setup) => {
 export const lastSetupLabel = (setup, catalog) => {
   if (!setup) return "";
   const string = setup.ownString ? null : chosenString(setup, catalog);
-  const what = setup.ownString ? `Your own: ${setup.ownStringText}` : `${string?.brand ?? ""} ${string?.name ?? ""} ${setup.gauge ?? ""}`.replace(/\s+/g, " ").trim();
+  const crosses = chosenCrosses(setup, catalog);
+  const named = (row, gauge) => `${row?.brand ?? ""} ${row?.name ?? ""} ${gauge ?? ""}`.replace(/\s+/g, " ").trim();
+  const what = setup.ownString
+    ? `Your own: ${setup.ownStringText}`
+    : crosses ? `${named(string, setup.gauge)} / ${named(crosses, setup.crossesGauge)}` : named(string, setup.gauge);
   const tension = setup.tensionMode === "stringer" ? "stringer's tension" : tensionLabel(setup);
   return `${what} · ${tension}`;
 };
@@ -416,7 +457,7 @@ export const recommendedChoice = (option, ctx) => {
 export const bookingTaxCents = (state, { tiers, catalog }, taxRate) => {
   const tier = bookingTier(state, { tiers, catalog });
   if (!tier) return 0;
-  const { taxableCents } = restringUnitPrice(tier, state.ownString ? null : chosenString(state, catalog));
+  const { taxableCents } = restringUnitPrice(tier, state.ownString ? null : chosenString(state, catalog), chosenCrosses(state, catalog));
   return Math.round(taxableCents * (Number(taxRate) || 0));
 };
 

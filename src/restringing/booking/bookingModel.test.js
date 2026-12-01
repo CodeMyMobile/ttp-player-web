@@ -9,6 +9,8 @@ import {
   bookingPriceCents,
   bookingSummary,
   bookingTaxCents,
+  chosenCrosses,
+  crossesStrings,
   displayPhone,
   feelGroupTiles,
   lastSetupForRacket,
@@ -132,7 +134,7 @@ test("same as last time: the newest restring of this racket at this shop, ready 
     order(5, "2026-11-25T10:00:00Z", [item({})], { vendor_id: 2 }),
   ]);
   assert.deepEqual(setup, {
-    ownString: false, ownStringText: "", stringId: 21, gauge: "17",
+    ownString: false, ownStringText: "", stringId: 21, gauge: "17", hybrid: false, crossesStringId: null, crossesGauge: null,
     tensionMode: "lbs", tensionLbs: 52, tensionCrossesLbs: null, strungAt: "2026-10-01T10:00:00.000Z",
   });
   assert.equal(lastSetupLabel(setup, CATALOG), "Solinco Hyper-G 17 · 52 lbs");
@@ -160,7 +162,8 @@ test("nothing to offer when it can't be booked again as it was", () => {
   assert.equal(lookup([order(1, "2026-10-01", [item({ gauge: "18" })])]), null, "gauge not stocked");
   assert.equal(lookup([order(1, "2026-10-01", [item({ string_id: 23 })])]), null, "out of stock");
   assert.equal(lookup([order(1, "2026-10-01", [item({ string_id: 22 })])]), null, "no service for it");
-  assert.equal(lookup([order(1, "2026-10-01", [item({ crosses_string_id: 21 })])]), null, "hybrid, not yet");
+  assert.equal(lookup([order(1, "2026-10-01", [item({ crosses_string_id: 21, crosses_gauge: "17" })])]), null, "hybrid with itself");
+  assert.equal(lookup([order(1, "2026-10-01", [item({ crosses_string_id: 23, crosses_gauge: "17" })])]), null, "hybrid crosses out of stock");
   assert.equal(lookup([order(1, "2026-10-01", [item({ item_type: "racket" })])]), null, "a racket sale");
 });
 
@@ -354,4 +357,49 @@ test("nothing on offer: no wallet, nothing redeemable, or an order smaller than 
   const notYet = reviewTotals({ priceCents: 4398, taxCents: 143, wallet: { ...WALLET, redeemable_points: 0, credit_cents: 0 }, usePoints: true, useCredit: true });
   assert.deepEqual([notYet.pointsOffer, notYet.creditOffer, notYet.dueCents], [null, null, 4541]);
   assert.equal(reviewTotals({ priceCents: 400, taxCents: 0, wallet: WALLET }).pointsOffer, null);
+});
+
+// ----- Hybrids -----
+// Hyper-G: $43.98 = $29.99 labour + $13.99 string. A multi to cross it with:
+const MLT = { id: 24, brand: "Head", name: "MLT", category: "std_multi", gauges: ["16"], gauges_stocked: ["16"], in_stock: true, restring_price_cents: 4498, string_price_cents: 1499 };
+const HYB = [HYPER_G, NO_TIER, OUT, MLT];
+const hctx = { tiers: TIERS, catalog: HYB };
+const hybrid = { racketId: 5, racketName: "Pure Aero", stringId: 21, gauge: "17", hybrid: true, crossesStringId: 24, crossesGauge: "16", tensionMode: "lbs", tensionLbs: 52, tensionCrossesLbs: 54 };
+
+test("hybrid price: labour plus half of each string, rounded once; tax on the strings", () => {
+  // $29.99 + round(($13.99 + $14.99) / 2) = $29.99 + $14.49 = $44.48
+  assert.equal(bookingPriceCents(hybrid, hctx), 4448);
+  assert.equal(bookingTaxCents(hybrid, hctx, 0.1025), Math.round(1449 * 0.1025));
+  const totals = reviewTotals({ priceCents: bookingPriceCents(hybrid, hctx), taxCents: bookingTaxCents(hybrid, hctx, 0.1025), wallet: WALLET, usePoints: true });
+  assert.deepEqual([totals.totalCents, totals.dueCents], [4448 + 149, 4448 + 149 - 500]);
+});
+
+test("hybrid choices: crosses can be any stocked, priced string but the mains", () => {
+  assert.deepEqual(crossesStrings(HYB, 21).map((row) => row.id), [22, 24]);
+  const set = { id: 30, brand: "Babolat", name: "VS Touch / RPM Hybrid", category: "gut_poly", gauges: ["16L"], gauges_stocked: ["16L"], in_stock: true, string_price_cents: 4999 };
+  assert.deepEqual(crossesStrings([...HYB, set], 21).map((row) => row.id), [22, 24], "a ready-made hybrid set isn't a crosses string");
+  assert.equal(chosenCrosses({ ...hybrid, hybrid: false }, HYB), null, "switched off: no crosses");
+  assert.equal(chosenCrosses(hybrid, HYB).name, "MLT");
+});
+
+test("hybrid summary, completeness and order", () => {
+  assert.equal(bookingSummary(hybrid, hctx), "Hyper-G 17 / MLT 16 · 52/54 lbs");
+  assert.equal(stepComplete("string", { ...hybrid, crossesStringId: null }, hctx), false);
+  assert.equal(stepComplete("string", { ...hybrid, crossesGauge: "17" }, hctx), false);
+  assert.equal(stepComplete("string", hybrid, hctx), true);
+  const item = bookingCheckoutItem(hybrid, hctx);
+  assert.deepEqual(
+    [item.service_tier_id, item.string_id, item.gauge, item.crosses_string_id, item.crosses_gauge, item.tension_lbs_mains, item.tension_lbs_crosses],
+    [1, 21, "17", 24, "16", 52, 54],
+  );
+  assert.equal(bookingCheckoutItem({ ...hybrid, hybrid: false }, hctx).crosses_string_id, undefined);
+});
+
+test("same as last time brings back a hybrid when both strings can be booked", () => {
+  const setup = lastSetupForRacket(
+    [order(1, "2026-10-01", [item({ crosses_string_id: 24, crosses_gauge: "16", tension_lbs_mains: "52", tension_lbs_crosses: "54" })])],
+    { vendorId: 1, racketId: 5, racketName: "Babolat Pure Aero 98", tiers: TIERS, catalog: HYB },
+  );
+  assert.deepEqual([setup.hybrid, setup.crossesStringId, setup.crossesGauge, setup.tensionCrossesLbs], [true, 24, "16", 54]);
+  assert.equal(lastSetupLabel(setup, HYB), "Solinco Hyper-G 17 / Head MLT 16 · 52/54 lbs");
 });

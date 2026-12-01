@@ -810,3 +810,36 @@
 .rb-sum + .rb-total {
   margin-top: 10px;
 }
+
+/* Hybrid: the switch at the end of the string step, and the mains card above the crosses. */
+.rb-toggle--hybrid {
+  margin-top: 18px;
+}
+
+.rb-toggle--hybrid .rb-toggle__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.rb-toggle--hybrid small {
+  font-size: 13px;
+  font-weight: 400;
+  color: var(--rb-muted);
+}
+
+.rb-mains {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: baseline;
+  column-gap: 10px;
+}
+
+.rb-mains .rb-again__eyebrow {
+  flex-basis: 100%;
+}
+
+.rb-mains .rb-again__what {
+  flex: 1;
+  min-width: 0;
+}
