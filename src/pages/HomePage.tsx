@@ -99,7 +99,14 @@ export default function HomePage() {
 
   return (
     <div className="player-home home-v2">
-      <AppNav homeHeader hideMobileNewMatch hideMobileNotifications pointsChip={<PointsChip state={points} />} />
+      <AppNav
+        homeHeader
+        hideMobileNewMatch
+        hideMobileNotifications
+        onNewMatch={undefined}
+        onBack={undefined}
+        pointsChip={<PointsChip state={points} />}
+      />
       <ActionGrid
         restringBadge={points.status === "ready" && Number(points.wallet?.redeemable_cents || 0) > 0 ? "Use points" : null}
       />

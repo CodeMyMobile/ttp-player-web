@@ -64,6 +64,7 @@ import PostAvailabilityPage from "./pages/PostAvailabilityPage";
 import AvailabilityReviewPage from "./pages/AvailabilityReviewPage";
 import CreditsPage from "./pages/CreditsPage";
 import NotificationsPage from "./pages/NotificationsPage";
+import PointsPage from "./pages/PointsPage";
 import RatingQuizPage from "./pages/RatingQuizPage";
 import SaveQuizLevelPage from "./pages/SaveQuizLevelPage";
 import PlayerCalendar from "./screens/Player/PlayerCalendar";
@@ -708,6 +709,16 @@ const AppRoutes = () => (
       element={(
         <ProtectedRoute>
           <NotificationsPage />
+        </ProtectedRoute>
+      )}
+    />
+    {/* Points at The Tennis Garage (VITE_HOME_POINTS). Declared, so /points never falls
+        through to /:vendorSlug. PointsPage sends the player home when the flag is off. */}
+    <Route
+      path="/points"
+      element={(
+        <ProtectedRoute>
+          <PointsPage />
         </ProtectedRoute>
       )}
     />
