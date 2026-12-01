@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { ChevronRight, ClipboardList, Lightbulb, MapPin, Navigation, RotateCcw, Target } from "lucide-react";
-import { formatMoneyCents, isPresetCompositionTier, vendorImageSrc } from "./playerFlow.js";
-import { directionsUrl, displayAddress } from "./myOrders.js";
-import { distanceLabel, lastRestring, orderAgainCard, stringerListing, stringerTags } from "./entryV2.js";
+import { ChevronRight, ClipboardList, Lightbulb, MapPin, RotateCcw, Target } from "lucide-react";
+import { formatMoneyCents, isPresetCompositionTier } from "./playerFlow.js";
+import { lastRestring, orderAgainCard, stringerListing, stringerTags } from "./entryV2.js";
 import { listVendorStrings, listVendors } from "./restringingService.js";
 import {
   DEFAULT_RADIUS_MILES,
@@ -11,6 +10,7 @@ import {
   requestLocationPicker,
   USER_LOCATION_CHANGED_EVENT,
 } from "../utils/userLocation";
+import RestringShopCard from "./RestringShopCard.jsx";
 import "./RestringEntryV2.css";
 
 const takesOwnString = (tiers) =>
@@ -96,7 +96,7 @@ function useShopStrings(entry) {
  * The redesigned restring entry (VITE_RESTRING_V2): Order again, the two ways in, Stringers
  * near you, and My orders. Choosing and paying stay in RestringingPlayerFlow.
  */
-export default function RestringEntryV2({ tiers, orders, isAuthenticated, ordersLine, busy, onKnow, onHelp, onShop, onOrders, onReorder }) {
+export default function RestringEntryV2({ tiers, orders, isAuthenticated, ordersLine, busy, onKnow, onHelp, onOrders, onReorder }) {
   const entry = lastRestring(orders);
   const againCatalog = useShopStrings(entry);
   const card = orderAgainCard(entry, tiers, againCatalog.catalog);
@@ -183,40 +183,13 @@ export default function RestringEntryV2({ tiers, orders, isAuthenticated, orders
         ) : nearby.vendors.length === 0 ? (
           <p className="rsx-muted">No stringers on The Tennis Plan yet.</p>
         ) : (
-          nearby.vendors.map((vendor) => {
-            const tags = stringerTags(vendor, { stringCount: nearby.stringCounts[vendor.id], takesOwnString: ownString });
-            const directions = directionsUrl(vendor.address);
-            const distance = distanceLabel(vendor);
-            return (
-              <article key={vendor.id} className="rsx-shop">
-                {/* The card orders from this shop: its strings, then the rest of the flow. */}
-                <button type="button" className="rsx-shop__pick" disabled={busy} onClick={() => onShop(vendor)}>
-                  <span className="rsx-shop__img">
-                    {vendorImageSrc(vendor) ? <img src={vendorImageSrc(vendor)} alt="" /> : <span aria-hidden="true">🎾</span>}
-                  </span>
-                  <span className="rsx-shop__body">
-                    <b>{vendor.name}</b>
-                    <span className="rsx-shop__addr">
-                      <MapPin size={13} aria-hidden="true" />
-                      {[displayAddress(vendor.address) || "Address pending", distance].filter(Boolean).join(" · ")}
-                    </span>
-                    {tags.length ? (
-                      <span className="rsx-shop__tags">
-                        {tags.map((tag) => <span key={tag} className="rsx-tag">{tag}</span>)}
-                      </span>
-                    ) : null}
-                    <span className="rsx-shop__cta">See strings and order</span>
-                  </span>
-                  <ChevronRight className="rsx-shop__chev" size={18} aria-hidden="true" />
-                </button>
-                {directions ? (
-                  <a className="rsx-shop__dir" href={directions} target="_blank" rel="noopener noreferrer">
-                    <Navigation size={14} aria-hidden="true" /> Directions
-                  </a>
-                ) : null}
-              </article>
-            );
-          })
+          nearby.vendors.map((vendor) => (
+            <RestringShopCard
+              key={vendor.id}
+              vendor={vendor}
+              tags={stringerTags(vendor, { stringCount: nearby.stringCounts[vendor.id], takesOwnString: ownString })}
+            />
+          ))
         )}
       </section>
 
