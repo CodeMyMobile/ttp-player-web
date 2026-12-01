@@ -199,6 +199,11 @@ export const tensionProblem = (value) => {
 export const tensionAdvancedByDefault = (state, chips) => {
   if (state?.crossesStringId) return true;
   if (state?.tensionMode === "stringer") return false;
+  // Their own single tension has its own box; Advanced is for a split.
+  if (state?.tensionCustom) {
+    const split = parseTension(state?.tensionCrossesLbs);
+    return split !== null && split !== parseTension(state?.tensionLbs);
+  }
   const mains = parseTension(state?.tensionLbs);
   const crosses = parseTension(state?.tensionCrossesLbs);
   if (crosses !== null && crosses !== mains) return true;
@@ -489,5 +494,30 @@ export const reviewTotals = ({ priceCents, taxCents, wallet, usePoints = false, 
     pointsCents: plan.pointsCents,
     creditCents: plan.creditCents,
     dueCents: Math.max(0, total - plan.pointsCents - plan.creditCents),
+  };
+};
+
+// ----- Tension guide -------------------------------------------------------------------
+
+const POLY_CATEGORIES = new Set(["std_poly", "prem_poly"]);
+
+/**
+ * The tension step's short guide: the suggested range for this string (its chips), what
+ * lower and higher tension do, and the nudge for anyone unsure. Polyester gets a note that
+ * it's usually strung a little lower than softer strings.
+ */
+export const tensionGuide = (category, stringName = "") => {
+  const { chips } = tensionChoices(category);
+  const low = Math.min(...chips);
+  const high = Math.max(...chips);
+  const name = clean(stringName);
+  return {
+    suggested: `Suggested${name ? ` for ${name}` : ""}: ${low}–${high} lbs.`,
+    lower: "Lower tension feels softer, with more power and comfort.",
+    higher: "Higher tension feels firmer, with more control.",
+    poly: POLY_CATEGORIES.has(category)
+      ? "Polyester is usually strung a few pounds lower than softer strings."
+      : null,
+    unsure: "Not sure? Pick the middle, or let the stringer decide.",
   };
 };

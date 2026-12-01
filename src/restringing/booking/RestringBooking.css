@@ -843,3 +843,36 @@
   flex: 1;
   min-width: 0;
 }
+
+/* Tension: the short guide under the heading, and the "Other" box. */
+.rb-guide {
+  margin: -4px 0 14px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--rb-bg);
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--rb-body);
+}
+
+.rb-guide p {
+  margin: 0;
+}
+
+.rb-guide p + p {
+  margin-top: 4px;
+}
+
+.rb-guide__suggested {
+  font-weight: 600;
+  color: var(--rb-ink);
+}
+
+.rb-guide__unsure {
+  color: var(--rb-muted);
+}
+
+.rb-own-tension {
+  max-width: 220px;
+  margin-top: 12px;
+}

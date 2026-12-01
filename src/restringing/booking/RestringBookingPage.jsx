@@ -55,6 +55,7 @@ import {
   tensionAdvancedByDefault,
   tensionProblem,
   tensionChoices,
+  tensionGuide,
   tensionLabel,
 } from "./bookingModel.js";
 import "./RestringBooking.css";
@@ -689,12 +690,12 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         Boolean(lastSetup.hybrid) === Boolean(state.hybrid) &&
         (!state.hybrid || Number(lastSetup.crossesStringId) === Number(state.crossesStringId))),
   );
-  const lastTensionChosen = offerLastTension && state.tensionMode !== "stringer" &&
+  const lastTensionChosen = offerLastTension && state.tensionMode !== "stringer" && !state.tensionCustom &&
     Number(state.tensionLbs) === lastSetup.tensionLbs && (state.tensionCrossesLbs ?? null) === lastSetup.tensionCrossesLbs;
   const showAdvanced = advancedOpen ?? tensionAdvancedByDefault(state, tensionChips);
-  const chipChosen = (lbs) => state.tensionMode !== "stringer" && Number(state.tensionLbs) === lbs &&
+  const chipChosen = (lbs) => state.tensionMode !== "stringer" && !state.tensionCustom && Number(state.tensionLbs) === lbs &&
     (state.tensionCrossesLbs === null || state.tensionCrossesLbs === undefined || state.tensionCrossesLbs === "");
-  const tensionBox = (key, label) => {
+  const tensionBox = (key, label, id = undefined) => {
     const value = state[key] ?? "";
     const problem = tensionTouched[key] ? tensionProblem(value) : null;
     return (
@@ -702,6 +703,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         <span className="rb-field__label">{label}</span>
         <span className="rb-tension-box">
           <input
+            id={id}
             type="text"
             inputMode="decimal"
             autoComplete="off"
@@ -718,9 +720,15 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
       </label>
     );
   };
+  const guide = tensionGuide(state.ownString ? null : string?.category ?? null, state.ownString ? "" : string?.name);
   const tensionStep = (
     <section>
       {heading("What tension?")}
+      <div className="rb-guide">
+        <p className="rb-guide__suggested">{guide.suggested}</p>
+        <p>{guide.lower} {guide.higher}{guide.poly ? ` ${guide.poly}` : ""}</p>
+        <p className="rb-guide__unsure">{guide.unsure}</p>
+      </div>
       <div role="radiogroup" aria-label="Tension" className="rb-tension-options">
         {offerLastTension ? (
           <button
@@ -728,7 +736,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
             role="radio"
             aria-checked={lastTensionChosen}
             className={`rb-row rb-row--single rb-row--first${lastTensionChosen ? " is-selected" : ""}`}
-            onClick={() => update({ tensionMode: "lbs", tensionLbs: lastSetup.tensionLbs, tensionCrossesLbs: lastSetup.tensionCrossesLbs })}
+            onClick={() => update({ tensionMode: "lbs", tensionCustom: false, tensionLbs: lastSetup.tensionLbs, tensionCrossesLbs: lastSetup.tensionCrossesLbs })}
           >
             <span className="rb-row__main">Same as last time · {tensionLabel(lastSetup)}</span>
             <span className="rb-radio" aria-hidden="true">
@@ -744,18 +752,34 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
               role="radio"
               aria-checked={chipChosen(lbs)}
               className={`rb-chip rb-chip--lg${chipChosen(lbs) ? " is-selected" : ""}`}
-              onClick={() => update({ tensionMode: "lbs", tensionLbs: lbs, tensionCrossesLbs: null })}
+              onClick={() => update({ tensionMode: "lbs", tensionCustom: false, tensionLbs: lbs, tensionCrossesLbs: null })}
             >
               {lbs} lbs
             </button>
           ))}
+          {/* Their own tension: any from 40 to 70 lbs, in the box below. */}
+          <button
+            type="button"
+            role="radio"
+            aria-checked={state.tensionMode !== "stringer" && Boolean(state.tensionCustom)}
+            className={`rb-chip rb-chip--lg${state.tensionMode !== "stringer" && state.tensionCustom ? " is-selected" : ""}`}
+            onClick={() => {
+              update({ tensionMode: "lbs", tensionCustom: true, tensionCrossesLbs: null });
+              setTimeout(() => document.getElementById("rb-own-tension")?.focus(), 0);
+            }}
+          >
+            Other
+          </button>
         </div>
+        {state.tensionMode !== "stringer" && state.tensionCustom && !showAdvanced ? (
+          <div className="rb-own-tension">{tensionBox("tensionLbs", "Your tension", "rb-own-tension")}</div>
+        ) : null}
         <button
           type="button"
           role="radio"
           aria-checked={state.tensionMode === "stringer"}
           className={`rb-row rb-row--single${state.tensionMode === "stringer" ? " is-selected" : ""}`}
-          onClick={() => update({ tensionMode: "stringer", tensionCrossesLbs: null })}
+          onClick={() => update({ tensionMode: "stringer", tensionCustom: false, tensionCrossesLbs: null })}
         >
           <span className="rb-row__main">Let the stringer decide</span>
           <span className="rb-radio" aria-hidden="true">{state.tensionMode === "stringer" ? <Check size={14} strokeWidth={3} /> : null}</span>
@@ -766,9 +790,13 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
         className="rb-link rb-advanced-toggle"
         aria-expanded={showAdvanced}
         aria-controls="rb-advanced"
-        onClick={() => setAdvancedOpen(!showAdvanced)}
+        onClick={() => {
+          // Closing the split puts the crosses back to the mains.
+          if (showAdvanced) update({ tensionCrossesLbs: null });
+          setAdvancedOpen(!showAdvanced);
+        }}
       >
-        {showAdvanced ? "Hide advanced" : "Advanced: separate mains and crosses, any tension"}
+        {showAdvanced ? "Same tension for mains and crosses" : "Different tension for mains and crosses"}
       </button>
       {showAdvanced ? (
         <div id="rb-advanced" className="rb-advanced">
