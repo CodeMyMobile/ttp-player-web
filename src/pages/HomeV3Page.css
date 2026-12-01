@@ -73,3 +73,134 @@
     justify-content: center;
   }
 }
+
+/* Buttons used across home v3's sections. */
+.home-v3-btn {
+  display: inline-flex;
+  flex: 1 1 0;
+  min-width: 0;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  padding: 0 14px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.home-v3-btn--primary {
+  border: 0;
+  background: #6d28d9;
+  color: #fff;
+}
+
+.home-v3-btn--primary:hover {
+  background: #5b21b6;
+  color: #fff;
+}
+
+.home-v3-btn--secondary {
+  border: 1px solid #ddd6fe;
+  background: #fff;
+  color: #5b21b6;
+}
+
+.home-v3-btn:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
+
+/* Up next: a light lavender card. */
+.home-v3-upnext {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid #e9e5fb;
+  border-radius: 18px;
+  background: #f5f3ff;
+}
+
+.home-v3-upnext--loading {
+  min-height: 168px;
+  animation: home-v3-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes home-v3-pulse {
+  50% { opacity: 0.6; }
+}
+
+.home-v3-upnext__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.home-v3-upnext__label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b21b6;
+}
+
+.home-v3-upnext__in {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #15803d;
+}
+
+.home-v3-upnext__body {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-v3-upnext__when {
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #111827;
+}
+
+.home-v3-upnext__detail {
+  margin: 0;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.home-v3-upnext__actions {
+  display: flex;
+  gap: 8px;
+}
+
+.home-v3-upnext__note {
+  margin: -4px 0 0;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.home-v3-upnext__then {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding-top: 10px;
+  border-top: 1px solid #e9e5fb;
+  font-size: 13px;
+  color: #6b7280;
+  text-decoration: none;
+}
+
+.home-v3-upnext__then svg {
+  flex: none;
+}
