@@ -49,7 +49,8 @@ const thenLine = (entry: UpNextEntry): string => {
   return `Then ${when} · ${name}`;
 };
 
-export const upNextCard = (upNext: UpNext): UpNextCardModel | null => {
+/** `weather`: "64° sunny" for the hero, placed after the venue, or null (no line for it). */
+export const upNextCard = (upNext: UpNext, weather: string | null = null): UpNextCardModel | null => {
   const hero = upNext.hero;
   if (!hero) return null;
   const match = matchRow(hero);
@@ -61,11 +62,11 @@ export const upNextCard = (upNext: UpNext): UpNextCardModel | null => {
   if (match) {
     label = `Up next · ${league ? "League match" : formatName(match.match_format ?? match.format) ?? "Match"}`;
     const spots = spotsIn(match, hero);
-    detail = [league ? hero.title : null, venue, spots.line].filter((part): part is string => Boolean(part));
+    detail = [league ? hero.title : null, venue, weather, spots.line].filter((part): part is string => Boolean(part));
     if (!league && spots.open > 0 && match.id != null) shareMatchId = String(match.id);
   } else {
     label = `Up next · ${hero.tag}`;
-    detail = [hero.title, venue].filter((part): part is string => Boolean(part));
+    detail = [hero.title, venue, weather].filter((part): part is string => Boolean(part));
   }
   const next = upNext.rest[0] ?? null;
   return {

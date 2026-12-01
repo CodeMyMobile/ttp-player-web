@@ -15,6 +15,7 @@ import { useRacketDue } from "../components/homeV3/useRacketDue";
 import { circleActivityRows, playersNearLine } from "../components/homeV3/circleModel";
 import { homeLeagueRows } from "../components/homeV3/leagueModel";
 import { upNextCard } from "../components/homeV3/upNextModel";
+import { useUpNextWeather } from "../components/homeV3/useUpNextWeather";
 import { useMyWeek } from "../features/myWeek/useMyWeek";
 import { buildUpNext } from "../utils/homeUpNext";
 import { useAuth } from "../context/AuthContext";
@@ -43,7 +44,11 @@ export default function HomeV3Page() {
 
   // The week, from My Week's shared load: Up next reads the same list as the My Week tab.
   const week = useMyWeek({ enabled: true });
-  const upNext = useMemo(() => upNextCard(buildUpNext(week.days, Date.now())), [week.days]);
+  const upNextEntries = useMemo(() => buildUpNext(week.days, Date.now()), [week.days]);
+  // The forecast for it (National Weather Service, through the API), when its venue has
+  // coordinates and it's within about a week.
+  const weather = useUpNextWeather(upNextEntries.hero);
+  const upNext = useMemo(() => upNextCard(upNextEntries, weather), [upNextEntries, weather]);
 
   // Leagues the player plays in (active memberships), with place, played and weeks left.
   const { seasons, loading: seasonsLoading } = useActiveSeasons(user);
