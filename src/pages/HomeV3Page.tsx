@@ -12,7 +12,8 @@ import { YourCircle } from "../components/homeV3/YourCircle";
 import { YourLeague } from "../components/homeV3/YourLeague";
 import { YourRacket } from "../components/homeV3/YourRacket";
 import { useRacketDue } from "../components/homeV3/useRacketDue";
-import { circleActivityRows, playersNearLine } from "../components/homeV3/circleModel";
+import { circleActivityRows, circleRows as mergeCircleRows, circleWinRows, playersNearLine } from "../components/homeV3/circleModel";
+import { useCircleWins } from "../components/homeV3/useCircleWins";
 import { homeLeagueRows } from "../components/homeV3/leagueModel";
 import { latestLines } from "../components/homeV3/latestModel";
 import { useLeagueLatest } from "../components/homeV3/useLeagueLatest";
@@ -69,7 +70,12 @@ export default function HomeV3Page() {
     [week.days, week.later],
   );
   const circle = usePlayerCircle(viewerId);
-  const circleRows = useMemo(() => circleActivityRows(circle.data, { bookedKeys }), [circle.data, bookedKeys]);
+  // Then recent wins by people in the circle ("Artur won 6–4, 7–5 · now TPR 4.1").
+  const circleWins = useCircleWins(Boolean(viewerId));
+  const circleRows = useMemo(
+    () => mergeCircleRows(circleActivityRows(circle.data, { bookedKeys }), circleWinRows(circleWins)),
+    [circle.data, bookedKeys, circleWins],
+  );
   const findPlayersOn = isHomeFindPlayersEnabled();
   const connect = usePlayerConnect({ enabled: findPlayersOn, source: "home" });
   const homePlayers = useHomePlayers({

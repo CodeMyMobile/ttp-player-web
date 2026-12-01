@@ -1,8 +1,9 @@
-// Home v3's "Your circle": what people the player knows are up to. For now, open matches
+// Home v3's "Your circle": what people the player knows are up to. Open matches
 // from GET /matches/circle (people they've added or played, in a match that still has room):
-// "Federico is looking to hit" (singles or no format), "Samuel is hosting Dingles". Logged
-// results ("Artur won 6–4, 7–5 · now TRP 4.1") come with the backend step. A coach's classes
+// "Federico is looking to hit" (singles or no format), "Samuel is hosting Dingles"; then recent
+// wins (GET /player/circle/results): "Artur won 6–4, 7–5 · now TPR 4.1". A coach's classes
 // from that endpoint belong to "Lessons and coaches", not here. Pure, so it's tested.
+import type { CircleWin } from "../../api/circle";
 import type { CircleMatch, CirclePerson, CircleResponse } from "../../utils/homeCircle";
 import { initialsOf } from "../../utils/homeCircle";
 import { normalizeVenueLabel } from "../../utils/venueLabel";
@@ -96,3 +97,38 @@ export const playersNearLine = (total: number | null | undefined): string | null
   if (!Number.isFinite(count) || count <= 0) return null;
   return `${count} player${count === 1 ? "" : "s"} to hit with near you`;
 };
+
+/** "Today", "Yesterday", or the weekday ("Sat") for a YYYY-MM-DD date. */
+const dayLabel = (date: string, now: Date): string => {
+  const [year, month, day] = date.split("-").map(Number);
+  if (!year || !month || !day) return "";
+  const played = new Date(year, month - 1, day);
+  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const days = Math.round((today.getTime() - played.getTime()) / (24 * 60 * 60 * 1000));
+  if (days <= 0) return "Today";
+  if (days === 1) return "Yesterday";
+  return played.toLocaleDateString("en-US", { weekday: "short" });
+};
+
+/** "Artur won 6–4, 7–5", "Yesterday · now TPR 4.1", to the winner's profile. */
+export const circleWinRows = (wins: CircleWin[], now: Date = new Date()): CircleActivityRow[] =>
+  wins.map((win) => {
+    const score = win.score ? win.score.replace(/(\d)\s*-\s*(\d)/g, "$1–$2") : null;
+    const rating = Number(win.rating_after);
+    return {
+      key: `result-${win.result_id}`,
+      title: `${firstName(win.winner.full_name) || "Someone you know"} won${score ? ` ${score}` : ""}${win.retired ? " (retired)" : ""}`,
+      detail: [dayLabel(win.played_at, now), win.rating_after !== null && Number.isFinite(rating) ? `now TPR ${rating.toFixed(1)}` : null]
+        .filter(Boolean)
+        .join(" · ") || null,
+      avatarUrl: win.winner.picture || null,
+      initials: initialsOf(win.winner.full_name),
+      href: `/players/${win.winner.id}`,
+      cta: null,
+    };
+  });
+
+/** Open matches first (something to do), then results, three rows in all: two matches at most
+ *  when there's a result to show, so it isn't always crowded out. */
+export const circleRows = (matches: CircleActivityRow[], wins: CircleActivityRow[]): CircleActivityRow[] =>
+  [...matches.slice(0, wins.length ? MAX_ROWS - 1 : MAX_ROWS), ...wins].slice(0, MAX_ROWS);
