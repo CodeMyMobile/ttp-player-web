@@ -3,11 +3,13 @@ import AppNav from "../components/AppNav";
 import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
+import { YourLeague } from "../components/homeV3/YourLeague";
+import { homeLeagueRows } from "../components/homeV3/leagueModel";
 import { upNextCard } from "../components/homeV3/upNextModel";
 import { useMyWeek } from "../features/myWeek/useMyWeek";
 import { buildUpNext } from "../utils/homeUpNext";
 import { useAuth } from "../context/AuthContext";
-import { readViewerId } from "../hooks/useHomeStatus";
+import { readViewerId, useActiveSeasons } from "../hooks/useHomeStatus";
 import { PointsChip } from "../features/points/PointsChip";
 import { useHomePoints } from "../features/points/useHomePoints";
 import { isHomePointsEnabled } from "../utils/featureFlags";
@@ -30,6 +32,10 @@ export default function HomeV3Page() {
   const week = useMyWeek({ enabled: true });
   const upNext = useMemo(() => upNextCard(buildUpNext(week.days, Date.now())), [week.days]);
 
+  // Leagues the player plays in (active memberships), with place, played and weeks left.
+  const { seasons, loading: seasonsLoading } = useActiveSeasons(user);
+  const leagueRows = useMemo(() => homeLeagueRows(seasons), [seasons]);
+
   return (
     <div className="player-home home-v3">
       {/* Logo, location, points, notifications, avatar; no greeting on a phone. */}
@@ -38,6 +44,7 @@ export default function HomeV3Page() {
 
       <main className="home-v3__main" aria-label="Home">
         <UpNextCard card={upNext} loading={week.loading} />
+        <YourLeague rows={leagueRows} loading={seasonsLoading} />
       </main>
 
       <MobileHomeBottomNav />
