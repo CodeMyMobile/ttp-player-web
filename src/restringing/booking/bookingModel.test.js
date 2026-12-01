@@ -7,13 +7,17 @@ import {
   bookingCheckoutItem,
   bookingPriceCents,
   bookingSummary,
+  displayPhone,
   lastSetupForRacket,
   lastSetupLabel,
   loadBookingDraft,
   readyByLabel,
+  recentStrings,
   saveBookingDraft,
+  searchStrings,
   startingPoint,
   stepComplete,
+  stringMatchScore,
   tensionChoices,
   tensionLabel,
   tierForString,
@@ -163,4 +167,61 @@ test("applying it fills the string and tension and keeps the racket", () => {
   assert.equal(checkout.tension_lbs_mains, 52);
   assert.equal(checkout.tension_lbs_crosses, 50);
   assert.equal(stepComplete("review", state, ctx), true);
+});
+
+// ----- Search -----
+
+const S = (id, brand, name, aliases = []) => ({ id, brand, name, search_aliases: aliases });
+const SHOP = [
+  S(1, "Solinco", "Hyper-G", ["hyper", "hg"]),
+  S(2, "Solinco", "Hyper-G Soft", ["hg soft"]),
+  S(3, "Babolat", "RPM Blast", ["rpm", "blast"]),
+  S(4, "Babolat", "RPM Rough", ["rpm rough"]),
+  S(5, "Yonex", "Poly Tour Pro", ["ptp", "poly tour"]),
+  S(6, "Luxilon", "Alu Power", ["alu", "alu power", "luxilon"]),
+  S(7, "Tecnifibre", "RazorCode", ["razor", "razor code", "technifibre"]),
+  S(8, "Head", "MLT - Pink", ["mlt pink", "pink"]),
+];
+const names = (query) => searchStrings(SHOP, query).map((string) => string.name);
+
+test("search: brand, model, partial, any case, spacing and punctuation ignored", () => {
+  assert.deepEqual(names("hyper-g"), ["Hyper-G", "Hyper-G Soft"]);
+  assert.deepEqual(names("HYPERG"), ["Hyper-G", "Hyper-G Soft"]);
+  assert.deepEqual(names("hyper g so"), ["Hyper-G Soft"]);
+  assert.deepEqual(names("solinco"), ["Hyper-G", "Hyper-G Soft"]);
+  assert.deepEqual(names("Babolat rpm"), ["RPM Blast", "RPM Rough"]);
+  assert.deepEqual(names("rpm b"), ["RPM Blast"]);
+  assert.deepEqual(names("mlt pink"), ["MLT - Pink"]);
+  assert.deepEqual(names("razorc"), ["RazorCode"]);
+});
+
+test("search: aliases find strings by their short names and old spellings", () => {
+  assert.deepEqual(names("ptp"), ["Poly Tour Pro"]);
+  assert.deepEqual(names("hg"), ["Hyper-G", "Hyper-G Soft"]);
+  assert.deepEqual(names("technifibre"), ["RazorCode"]);
+  assert.deepEqual(names("alu"), ["Alu Power"]);
+});
+
+test("search: the name match ranks above a brand-only or alias match; nothing typed finds nothing", () => {
+  assert.ok(stringMatchScore(SHOP[0], "hyper") > stringMatchScore(SHOP[0], "hg"));
+  assert.deepEqual(names("   "), []);
+  assert.deepEqual(names("zzz"), []);
+});
+
+test("recent strings: up to three they've had here, newest first, still bookable", () => {
+  const orders = [
+    { id: 1, vendor_id: 1, created_at: "2026-06-01", items: [{ string_id: 5 }] },
+    { id: 2, vendor_id: 1, created_at: "2026-09-01", items: [{ string_id: 1 }, { string_id: 3 }] },
+    { id: 3, vendor_id: 1, created_at: "2026-10-01", items: [{ string_id: 1 }] },
+    { id: 4, vendor_id: 1, created_at: "2026-11-01", items: [{ string_id: 99 }, { string_id: 6, item_type: "racket" }] },
+    { id: 5, vendor_id: 2, created_at: "2026-11-15", items: [{ string_id: 7 }] },
+    { id: 6, vendor_id: 1, created_at: "2026-11-20", items: [{ string_id: 8 }], cancelled_at: "2026-11-21" },
+  ];
+  assert.deepEqual(recentStrings(orders, { vendorId: 1, strings: SHOP }).map((string) => string.id), [1, 3, 5]);
+  assert.deepEqual(recentStrings([], { vendorId: 1, strings: SHOP }), []);
+});
+
+test("the shop's number for the text-us line", () => {
+  assert.equal(displayPhone("+13104635004"), "(310) 463-5004");
+  assert.equal(displayPhone(null), null);
 });
