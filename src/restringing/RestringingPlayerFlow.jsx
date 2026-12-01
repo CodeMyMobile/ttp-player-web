@@ -291,6 +291,11 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   const { isAuthenticated, loading: authLoading, logout } = useAuth();
   const authDrawer = useAuthDrawer();
   const [screen, setScreen] = useState(checkoutHandoff ? "checkout" : "home");
+  // A handed-off order with a chosen string starts checkout on that string and gauge, so the
+  // price shown before the server's quote is that string's, not the service's first string.
+  const handoffString = checkoutHandoff?.item?.string_selection === "specified" && checkoutHandoff.item.string_id
+    ? { id: String(checkoutHandoff.item.string_id), gauge: checkoutHandoff.item.gauge || "" }
+    : null;
   const [history, setHistory] = useState([]);
   const [tiers, setTiers] = useState(defaultTiers);
   const [vendors, setVendors] = useState([]);
@@ -316,7 +321,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   const [answers, setAnswers] = useState({});
   const [recommendation, setRecommendation] = useState(null);
   const [tierId, setTierId] = useState(checkoutHandoff?.tierId ?? null);
-  const [stringId, setStringId] = useState("");
+  const [stringId, setStringId] = useState(handoffString?.id ?? "");
   // A custom hybrid's crosses: any in-stock string the shop has priced, from all its strings.
   const [crossesId, setCrossesId] = useState("");
   const [crossesGauge, setCrossesGauge] = useState("");
@@ -332,7 +337,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   // Every catalog string for the own-string search, with this shop's stock; the open list and its highlighted row.
   const [allStrings, setAllStrings] = useState({ vendorId: null, rows: [] });
   const [ownSearch, setOwnSearch] = useState(null);
-  const [gauge, setGauge] = useState("16");
+  const [gauge, setGauge] = useState(handoffString?.gauge || "16");
   const [tension, setTension] = useState(54);
   const [splitTension, setSplitTension] = useState(false);
   const [crosses, setCrosses] = useState(52);
@@ -368,6 +373,9 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   // Reorder: the string (and gauge) to keep when the shop's catalog for the tier loads, instead
   // of the first in the list. Read once by the catalog effect.
   const preferredStringRef = useRef(null);
+  // Kept for every load of the service's strings: the services list arrives after a default
+  // one, so that load runs twice, and the second would otherwise fall back to the first string.
+  const handoffStringRef = useRef(handoffString);
   const [reorderNotice, setReorderNotice] = useState("");
   // "I know what I want": the nearest shop, its whole in-stock list, and the pick so far.
   const [pickerShop, setPickerShop] = useState(null);
@@ -664,7 +672,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
       .then((data) => {
         if (cancelled) return;
         const rows = data.catalog || [];
-        const preferred = preferredStringRef.current;
+        const preferred = preferredStringRef.current || handoffStringRef.current;
         preferredStringRef.current = null;
         setCatalog(rows);
         if (preferred?.id === "other") {
