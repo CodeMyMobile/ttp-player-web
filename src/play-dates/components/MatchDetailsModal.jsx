@@ -1149,6 +1149,21 @@ const MatchDetailsModal = ({
     });
   }, [committedParticipants, normalizedInvitees]);
 
+  // "Invited · waiting for reply" under Who's playing: everyone still pending, by name, with
+  // or without a phone or email on file (pendingInvitesList needs one for its contact buttons).
+  const invitedRows = useMemo(() => {
+    const seen = new Set();
+    return pendingInvitees.reduce((rows, invite, index) => {
+      const name = getInviteDisplayName(invite, null)?.trim();
+      if (!name || isPlaceholderInviteName(name)) return rows;
+      const key = getInviteIdentity(invite) || `invited-${index}`;
+      if (seen.has(key)) return rows;
+      seen.add(key);
+      rows.push({ key, name, avatar: getInviteAvatar(invite) });
+      return rows;
+    }, []);
+  }, [pendingInvitees]);
+
   const declinedInvitees = useMemo(() => {
     if (normalizedInvitees.length === 0) return [];
     return normalizedInvitees.filter((invite) => {
@@ -2316,6 +2331,16 @@ const MatchDetailsModal = ({
   const [lessonOptions, setLessonOptions] = useState({ coaches: [], group_lessons: [] });
   const [invitingPlayerId, setInvitingPlayerId] = useState(null);
   const [invitedPlayerIds, setInvitedPlayerIds] = useState(() => new Set());
+  // Everyone the match already has an invite out to, wherever it was sent from, so the
+  // "Players you could invite" rows say Invited rather than offering to invite them again.
+  const alreadyInvitedIds = useMemo(() => {
+    const ids = new Set();
+    normalizedInvitees.forEach((invite) => {
+      const id = Number(invite?.invitee_id ?? invite?.inviteeId ?? invite?.player_id ?? invite?.playerId);
+      if (Number.isFinite(id) && id > 0) ids.add(id);
+    });
+    return ids;
+  }, [normalizedInvitees]);
 
   useEffect(() => {
     if (!showFillSuggestions) {
@@ -4525,6 +4550,26 @@ const MatchDetailsModal = ({
                 {Number.isFinite(capacityLimit) && ` · ${committedCount} of ${capacityLimit}`}
               </p>
               {renderPlayers()}
+              {/* Who the host has invited and hasn't heard back from. Only the host sees them. */}
+              {isHost && invitedRows.length > 0 && (
+                <ul className={`mt-2 ${listCard}`} aria-label="Invited">
+                  {invitedRows.map((invite) => (
+                    <li key={invite.key} className="flex items-center gap-3 px-3 py-2.5">
+                      <PlayerAvatar
+                        name={invite.name}
+                        imageUrl={invite.avatar}
+                        fallback={initials(invite.name)}
+                        variant="indigo"
+                        size="sm"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-semibold text-slate-900">{invite.name}</p>
+                        <p className="text-xs text-slate-500">Invited · waiting for reply</p>
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
               {waitlistEntries.length > 0 && <div className="mt-3">{renderWaitlist()}</div>}
             </div>
 
@@ -4541,7 +4586,7 @@ const MatchDetailsModal = ({
                 <ul className={listCard}>
                   {players.slice(0, 5).map((player) => {
                     const playerId = Number(player.user_id ?? player.id);
-                    const invited = invitedPlayerIds.has(playerId);
+                    const invited = invitedPlayerIds.has(playerId) || alreadyInvitedIds.has(playerId);
                     return (
                       <li key={playerId} className={rowClass}>
                         <PlayerAvatar
