@@ -581,14 +581,31 @@ export const tensionNote = (value, category) => {
  * - start=quiz: the same, opening "Help me choose" (the quiz) instead of focusing the search.
  * A link wins over a saved draft: it's what they just tapped.
  */
-export const startFromLink = ({ start, racketId = null, rackets, orders, vendorId, tiers, catalog }) => {
+export const startFromLink = ({ start, racketId = null, stringId = null, rackets, orders, vendorId, tiers, catalog }) => {
   if (start !== "review" && start !== "string" && start !== "quiz") return null;
   const list = Array.isArray(rackets) ? rackets : [];
   const racket = (racketId && list.find((row) => String(row.id) === String(racketId))) || (list.length === 1 ? list[0] : null);
   const base = racket ? { racketId: racket.id, racketName: racket.display_name } : {};
   if (start === "review" && racket) {
     const setup = lastSetupForRacket(orders, { vendorId, racketId: racket.id, racketName: racket.display_name, tiers, catalog });
-    const state = applyLastSetup(base, setup);
+    let state = applyLastSetup(base, setup);
+    // &string=<id> (home's "Picked for you"): last time's setup with that string instead, in
+    // last time's gauge when it comes in it. Not bookable here: pick a string instead.
+    if (setup && stringId) {
+      const row = bookableStrings(catalog, tiers).find((string) => String(string.id) === String(stringId));
+      if (!row) return { state: base, step: 1, focusSearch: true, openQuiz: false };
+      const gauges = gaugesOf(row);
+      state = {
+        ...state,
+        ownString: false,
+        ownStringText: "",
+        stringId: row.id,
+        gauge: gauges.includes(clean(state.gauge)) ? state.gauge : gauges[0],
+        hybrid: false,
+        crossesStringId: null,
+        crossesGauge: null,
+      };
+    }
     if (setup && stepComplete("review", state, { tiers, catalog })) return { state, step: 3, focusSearch: false, openQuiz: false };
   }
   const quiz = start === "quiz";

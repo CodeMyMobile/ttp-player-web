@@ -112,6 +112,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
   const [searchParams] = useSearchParams();
   const linkStart = searchParams.get("start");
   const linkRacket = searchParams.get("racket");
+  const linkString = searchParams.get("string");
   // Focus the string search once, for "I know my string".
   const [focusSearch, setFocusSearch] = useState(false);
   // Open the quiz once the string step shows, for "Help me choose".
@@ -218,7 +219,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
       // A link from the Restring page: wait for what it needs, then start there, and tidy
       // the address so a refresh carries on from the draft instead.
       if (!ordersLoaded || !catalogLoaded || !tiers.length) return;
-      const fromLink = startFromLink({ start: linkStart, racketId: linkRacket, rackets, orders, vendorId: vendor.id, tiers, catalog });
+      const fromLink = startFromLink({ start: linkStart, racketId: linkRacket, stringId: linkString, rackets, orders, vendorId: vendor.id, tiers, catalog });
       if (fromLink) {
         setState(fromLink.state);
         setStep(fromLink.step);
@@ -235,7 +236,7 @@ export default function RestringBookingPage({ vendorSlug: directSlug = "" }) {
     setStep(start.step);
     setReady(true);
     if (draft?.pendingBook && isAuthenticated) setCheckout(true);
-  }, [catalog, catalogLoaded, isAuthenticated, linkRacket, linkStart, navigate, orders, ordersLoaded, rackets, ready, slug, tiers, vendor]);
+  }, [catalog, catalogLoaded, isAuthenticated, linkRacket, linkStart, linkString, navigate, orders, ordersLoaded, rackets, ready, slug, tiers, vendor]);
 
   // "I know my string": the search, focused once the string step is showing.
   useEffect(() => {

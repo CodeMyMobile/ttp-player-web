@@ -493,3 +493,26 @@ test("Review shows what they hold, and what's left once they use some", () => {
   assert.equal(walletBalance({ points: 0, credit_cents: 0 }, {}), null);
   assert.equal(walletBalance(null, {}), null);
 });
+
+test("a Picked-for-you link opens Review with last time's setup and the suggested string", () => {
+  const rackets = [{ id: 7, display_name: "Babolat Pure Aero 98" }];
+  const orders = [{
+    id: 40, vendor_id: 1, created_at: "2026-11-01T10:00:00Z",
+    items: [{ id: 1, item_type: "restring", player_racket_id: 7, racket_make_model: "Babolat Pure Aero 98", string_id: 21, gauge: "17", tension_lbs_mains: 52, tension_lbs_crosses: 50 }],
+  }];
+  // Hyper-G Soft: comes in 17 and 18, so last time's 17 is kept.
+  const soft = { ...HYPER_G, id: 28, name: "Hyper-G Soft", gauges: ["17", "18"], gauges_stocked: ["17", "18"] };
+  const catalog = [...CATALOG, soft];
+  const args = { start: "review", racketId: "7", rackets, orders, vendorId: 1, tiers: ctx.tiers, catalog };
+  const other = soft;
+  const picked = startFromLink({ ...args, stringId: String(other.id) });
+  assert.equal(picked.step, 3);
+  assert.equal(picked.state.stringId, other.id);
+  assert.equal(picked.state.gauge, "17", "last time's gauge, which it comes in");
+  // Only in 18: its own gauge instead.
+  const only18 = { ...soft, gauges: ["18"], gauges_stocked: ["18"] };
+  assert.equal(startFromLink({ ...args, catalog: [...CATALOG, only18], stringId: "28" }).state.gauge, "18");
+  assert.deepEqual([picked.state.tensionLbs, picked.state.tensionCrossesLbs], [52, 50], "last time's tension");
+  // A string the shop can't book: the string step, not last time's string.
+  assert.deepEqual(startFromLink({ ...args, stringId: "99999" }), { state: { racketId: 7, racketName: "Babolat Pure Aero 98" }, step: 1, focusSearch: true, openQuiz: false });
+});

@@ -5,6 +5,7 @@ import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
 import { ComingUp, useComingUp } from "../components/homeV3/ComingUp";
 import { LessonsAndCoaches } from "../components/homeV3/LessonsAndCoaches";
+import { PickedForYou, usePickedForYou } from "../components/homeV3/PickedForYou";
 import { homeCoachRows, homeLessonRows, tennisPlanCoachIds } from "../components/homeV3/lessonsModel";
 import { useHomeCoaches } from "../components/homeV3/useHomeCoaches";
 import { useLevelMatchedLessons } from "../features/leagueDashboard/useLevelMatchedLessons";
@@ -91,6 +92,9 @@ export default function HomeV3Page() {
   const coachData = useHomeCoaches(coachesOpened);
   const coachRows = useMemo(() => homeCoachRows(coachData.mine, coachData.suggested), [coachData.mine, coachData.suggested]);
 
+  // Picked for you: the softer version of their last string, when the shop links one.
+  const picked = usePickedForYou(Boolean(viewerId));
+
   // Coming up: leagues still taking sign-ups.
   const comingUp = useComingUp(Boolean(viewerId));
 
@@ -110,6 +114,7 @@ export default function HomeV3Page() {
           playersHref={findPlayersHref(playersRadius)}
           loading={circle.loading}
         />
+        <PickedForYou rows={picked} />
         <LessonsAndCoaches
           level={matched.level}
           lessons={lessonRows}

@@ -642,3 +642,16 @@
   flex: none;
   color: #9ca3af;
 }
+
+/* Picked for you: text rows with one action. */
+.home-v3-picked {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-bottom: 1px solid #f0f1f4;
+}
+
+.home-v3-picked:last-child {
+  border-bottom: 0;
+}
