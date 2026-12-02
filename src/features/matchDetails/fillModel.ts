@@ -1,5 +1,5 @@
-// "Fill your match": short reasons for suggested players, phone numbers typed into the
-// search, and who's been contacted with a friendly status (never raw values like sms_sent).
+// Filling a match: short reasons for suggested players, and the host's Invites list (invites
+// and heads-up texts together, each with a friendly status, never raw values like sms_sent).
 // Pure, so it's tested.
 
 /**
@@ -23,85 +23,114 @@ export const shortReasons = (reasons: unknown): string | null => {
   return short.length ? short.slice(0, 2).join(" · ") : null;
 };
 
-/** A phone number typed into the search (10+ digits, only phone characters), as digits; else null. */
-export const phoneFromQuery = (query: string): string | null => {
-  const text = query.trim();
-  if (!/^[+()\d\s.-]+$/.test(text)) return null;
-  const digits = text.replace(/\D/g, "");
-  if (digits.length < 10 || digits.length > 15) return null;
-  return text.startsWith("+") ? `+${digits}` : digits.length === 10 ? `+1${digits}` : `+${digits}`;
-};
+// ---- The host's Invites list (docs/Invite3) ----
 
-export type ContactStatus = "waiting" | "joined" | "declined";
+export type InviteTone = "waiting" | "problem" | "waitlisted" | "joined" | "declined";
 
-export const CONTACT_STATUS_LABELS: Record<ContactStatus, string> = {
-  waiting: "Texted · no reply yet",
-  joined: "Joined",
-  declined: "Declined",
-};
-
-export interface ContactInput {
+export interface InviteListInput {
   playerId: string | number | null;
   name: string;
   photo?: string | null;
-  /** For an invite: "pending", "declined", "accepted"...; a heads-up text has none. */
-  inviteStatus?: string | null;
+  /** The invite's or text's status as the API has it: "pending", "declined", "sms_sent"... */
+  status?: string | null;
+  /** When it went (an invite's created_at, a text's sent_at). */
+  at?: string | null;
+  /** The API says this invitee is in the match. */
+  joined?: boolean;
 }
 
-export interface Contact {
+export interface InviteListRow {
   key: string;
   playerId: string | number | null;
   name: string;
   photo: string | null;
-  status: ContactStatus;
+  label: string;
+  tone: InviteTone;
 }
 
-const RANK: Record<ContactStatus, number> = { waiting: 0, declined: 1, joined: 2 };
+/** "just now", "5 min ago", "3h ago", "yesterday", "4 days ago", then "Nov 28". */
+export const timeAgo = (at: string | null | undefined, now = new Date()): string | null => {
+  if (!at) return null;
+  const then = new Date(at);
+  if (Number.isNaN(then.getTime())) return null;
+  const minutes = Math.floor((now.getTime() - then.getTime()) / 60000);
+  if (minutes < 1) return "just now";
+  if (minutes < 60) return `${minutes} min ago`;
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) return `${hours}h ago`;
+  const days = Math.floor(hours / 24);
+  if (days === 1) return "yesterday";
+  if (days < 7) return `${days} days ago`;
+  return then.toLocaleDateString("en-US", { month: "short", day: "numeric" });
+};
+
+// The best news wins when someone was both invited and texted.
+const RANK: Record<InviteTone, number> = { problem: 0, waiting: 1, declined: 2, waitlisted: 3, joined: 4 };
+const ORDER: Record<InviteTone, number> = { waiting: 0, problem: 1, waitlisted: 2, joined: 3, declined: 4 };
 
 /**
- * Everyone the host has contacted (heads-up texts and invites), once each, with the best news
- * we have: joined if they're in the match, declined if they said no, otherwise no reply yet.
+ * Everyone the host has invited or texted, once each: "Joined", "Waitlisted", "Can't make it",
+ * "Invited · 5 min ago", "Texted · no reply yet", or "Text didn't send" / "No mobile number"
+ * when a heads-up couldn't go. Waiting first, newest first; "Can't make it" last.
  */
-export const contactStatuses = (
-  texted: ContactInput[],
-  invited: ContactInput[],
+export const inviteList = (
+  invites: InviteListInput[],
+  texts: InviteListInput[],
   joinedIds: Array<string | number>,
-): Contact[] => {
+  waitlistIds: Array<string | number>,
+  now = new Date(),
+): InviteListRow[] => {
   const joined = new Set(joinedIds.map(String));
-  const byKey = new Map<string, Contact>();
-  const add = (input: ContactInput, fromInvite: boolean) => {
+  const waitlisted = new Set(waitlistIds.map(String));
+  const rows = new Map<string, InviteListRow & { rank: number; time: number }>();
+  const add = (input: InviteListInput, fromInvite: boolean) => {
     const name = input.name.trim();
     if (!name) return;
-    const key = input.playerId !== null && input.playerId !== undefined && String(input.playerId) ? `id:${input.playerId}` : `name:${name.toLowerCase()}`;
-    const invite = String(input.inviteStatus ?? "").toLowerCase();
-    let status: ContactStatus = "waiting";
-    if (input.playerId !== null && input.playerId !== undefined && joined.has(String(input.playerId))) status = "joined";
-    else if (fromInvite && /declin|reject/.test(invite)) status = "declined";
-    else if (fromInvite && /accept|joined|confirm/.test(invite)) status = "joined";
-    const current = byKey.get(key);
-    if (!current || RANK[status] > RANK[current.status]) {
-      byKey.set(key, { key, playerId: input.playerId ?? null, name, photo: input.photo ?? current?.photo ?? null, status });
+    const id = input.playerId !== null && input.playerId !== undefined && String(input.playerId) ? String(input.playerId) : null;
+    const key = id ? `id:${id}` : `name:${name.toLowerCase()}`;
+    const status = String(input.status ?? "").toLowerCase();
+    let tone: InviteTone;
+    let label: string;
+    if ((id && joined.has(id)) || input.joined || /accept|joined|confirm/.test(status)) {
+      tone = "joined";
+      label = "Joined";
+    } else if (id && waitlisted.has(id)) {
+      tone = "waitlisted";
+      label = "Waitlisted";
+    } else if (/declin|reject/.test(status)) {
+      tone = "declined";
+      label = "Can't make it";
+    } else if (fromInvite) {
+      tone = "waiting";
+      const ago = timeAgo(input.at, now);
+      label = /expir/.test(status) ? "Invite expired" : ago ? `Invited · ${ago}` : "Invited";
+    } else if (/fail/.test(status)) {
+      tone = "problem";
+      label = "Text didn't send";
+    } else if (/missing_phone|no_phone/.test(status)) {
+      tone = "problem";
+      label = "No mobile number";
+    } else {
+      tone = "waiting";
+      label = "Texted · no reply yet";
+    }
+    const time = input.at ? new Date(input.at).getTime() || 0 : 0;
+    // An invite outranks a text at the same level of news.
+    const rank = RANK[tone] * 2 + (fromInvite ? 1 : 0);
+    const current = rows.get(key);
+    if (!current || rank > current.rank) {
+      rows.set(key, { key, playerId: input.playerId ?? null, name, photo: input.photo ?? current?.photo ?? null, label, tone, rank, time });
     }
   };
-  texted.forEach((input) => add(input, false));
-  invited.forEach((input) => add(input, true));
-  return [...byKey.values()];
+  texts.forEach((input) => add(input, false));
+  invites.forEach((input) => add(input, true));
+  return [...rows.values()]
+    .sort((a, b) => ORDER[a.tone] - ORDER[b.tone] || b.time - a.time)
+    .map(({ rank: _rank, time: _time, ...row }) => row);
 };
 
-const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
-
-/** "Federico, Sebastian, Grant +4" for everyone still to reply; null when nobody is. */
-export const waitingSummary = (contacts: Contact[], shown = 3): string | null => {
-  const waiting = contacts.filter((contact) => contact.status === "waiting").map((contact) => firstName(contact.name));
-  if (!waiting.length) return null;
-  const more = waiting.length - shown;
-  return `${waiting.slice(0, shown).join(", ")}${more > 0 ? ` +${more}` : ""}`;
-};
-
-/** "Sebastian, Maria" for everyone who said no; null when nobody has. */
-export const declinedSummary = (contacts: Contact[], shown = 3): string | null => {
-  const declined = contacts.filter((contact) => contact.status === "declined").map((contact) => firstName(contact.name));
-  if (!declined.length) return null;
-  const more = declined.length - shown;
-  return `${declined.slice(0, shown).join(", ")}${more > 0 ? ` +${more}` : ""}`;
+/** The status card's line: "3 invited · waiting for a reply"; null when nobody's waiting. */
+export const waitingLine = (rows: InviteListRow[]): string | null => {
+  const waiting = rows.filter((row) => row.tone === "waiting").length;
+  return waiting ? `${waiting} invited · waiting for a reply` : null;
 };

@@ -28,26 +28,20 @@ import {
 } from "lucide-react";
 import PlayerAvatar from "./PlayerAvatar";
 import { MatchLevelPrompt } from "../../components/matches/MatchLevelPrompt";
-import AddConnectionsSection from "./AddConnectionsSection";
 import SuggestTimeSection from "./SuggestTimeSection";
 import TimeSuggestionsSection from "./TimeSuggestionsSection";
 import {
   cancelMatch,
-  deleteMatchNotification,
   getShareLink,
   joinMatch,
   joinMatchWaitlist,
   leaveMatch,
   leaveMatchWaitlist,
   listMatchNotifications,
-  notifyMatchPlayers,
   openMatchToWaitlist,
   promoteWaitlistEntry,
   removeParticipant,
   removeWaitlistEntry,
-  listRecommendedPlayers,
-  searchPlayers,
-  sendInvites,
   updateMatch,
 } from "../services/matches";
 import { rejectInvite } from "../services/invites";
@@ -58,21 +52,15 @@ import {
   getMatchWaitlistState,
   readMatchWaitlist,
 } from "../utils/matchWaitlist";
-import { getPlayerSearchName } from "../utils/playerSearch";
 import { phoneContactHref } from "../utils/privacy";
 import { MatchWeatherChip } from "../../features/matchDetails/MatchWeatherRow";
 import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
 import { MatchStatusCard } from "../../features/matchDetails/MatchStatusCard";
 import { MatchWhere } from "../../features/matchDetails/MatchWhere";
 import { MessageAllSheet } from "../../features/matchDetails/MessageAllSheet";
-import {
-  CONTACT_STATUS_LABELS,
-  contactStatuses,
-  declinedSummary,
-  phoneFromQuery,
-  shortReasons,
-  waitingSummary,
-} from "../../features/matchDetails/fillModel";
+import { inviteList, waitingLine } from "../../features/matchDetails/fillModel";
+import { MatchInvites } from "../../features/matchDetails/MatchInvites";
+import { INVITE_SHEET_DONE_EVENT } from "../../features/inviteSheet/openInviteSheet";
 import { Avatar } from "../../components/Avatar";
 import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
@@ -957,11 +945,6 @@ const MatchDetailsModal = ({
   const [recentLocations, setRecentLocations] = useState(() => loadStoredLocations());
   const [showSavedLocations, setShowSavedLocations] = useState(false);
   const [matchNotifications, setMatchNotifications] = useState([]);
-  const [notificationsLoading, setNotificationsLoading] = useState(false);
-  const [notifySearch, setNotifySearch] = useState("");
-  const [notifyResults, setNotifyResults] = useState([]);
-  const [notifySelected, setNotifySelected] = useState([]);
-  const [notifySending, setNotifySending] = useState(false);
   const [selectedSlotTime, setSelectedSlotTime] = useState("");
   const [selectedSlotLocationIndex, setSelectedSlotLocationIndex] = useState(0);
   const googleApiKey = import.meta.env.VITE_GOOGLE_API_KEY;
@@ -1174,21 +1157,6 @@ const MatchDetailsModal = ({
       return true;
     });
   }, [committedParticipants, normalizedInvitees]);
-
-  // "Invited · waiting for reply" under Who's playing: everyone still pending, by name, with
-  // or without a phone or email on file (pendingInvitesList needs one for its contact buttons).
-  const invitedRows = useMemo(() => {
-    const seen = new Set();
-    return pendingInvitees.reduce((rows, invite, index) => {
-      const name = getInviteDisplayName(invite, null)?.trim();
-      if (!name || isPlaceholderInviteName(name)) return rows;
-      const key = getInviteIdentity(invite) || `invited-${index}`;
-      if (seen.has(key)) return rows;
-      seen.add(key);
-      rows.push({ key, name, avatar: getInviteAvatar(invite) });
-      return rows;
-    }, []);
-  }, [pendingInvitees]);
 
   const declinedInvitees = useMemo(() => {
     if (normalizedInvitees.length === 0) return [];
@@ -1424,143 +1392,57 @@ const MatchDetailsModal = ({
     onManageInvites(matchId);
   }, [canManageInvites, matchId, onManageInvites]);
 
-  const normalizePlayerId = useCallback(
-    (player) => Number(player?.user_id ?? player?.player_id ?? player?.playerId ?? player?.id),
-    [],
-  );
-
   const loadMatchNotifications = useCallback(async () => {
     if (!matchId || !isHost || !isOpenMatch) {
       setMatchNotifications([]);
       return;
     }
     try {
-      setNotificationsLoading(true);
       const data = await listMatchNotifications(matchId);
       setMatchNotifications(Array.isArray(data?.notifications) ? data.notifications : []);
     } catch (error) {
       console.error("Failed to load match notifications", error);
       setMatchNotifications([]);
-    } finally {
-      setNotificationsLoading(false);
     }
   }, [isHost, isOpenMatch, matchId]);
 
   useEffect(() => {
     loadMatchNotifications();
   }, [loadMatchNotifications]);
-
+  // The Invite players sheet sent texts or invites: show them in Invites.
   useEffect(() => {
-    if (!isOpen || !isHost || !isOpenMatch) return undefined;
-    const query = notifySearch.trim();
-    if (query.length < 2) {
-      setNotifyResults([]);
-      return undefined;
-    }
-
-    let cancelled = false;
-    const timeout = setTimeout(async () => {
-      try {
-        const data = await searchPlayers({ search: query, perPage: 8 });
-        if (cancelled) return;
-        const selectedIds = new Set(notifySelected.map(normalizePlayerId));
-        const notifiedIds = new Set(
-          matchNotifications.map((item) => Number(item.player_id)),
-        );
-        const participantIds = new Set(
-          participants.map((item) => Number(item.player_id ?? item.playerId)),
-        );
-        const players = (Array.isArray(data?.players) ? data.players : []).filter((player) => {
-          const id = normalizePlayerId(player);
-          return (
-            Number.isFinite(id) &&
-            !selectedIds.has(id) &&
-            !notifiedIds.has(id) &&
-            !participantIds.has(id)
-          );
-        });
-        setNotifyResults(players);
-      } catch (error) {
-        if (!cancelled) {
-          console.error("Failed to search players to notify", error);
-          setNotifyResults([]);
-        }
-      }
-    }, 250);
-
-    return () => {
-      cancelled = true;
-      clearTimeout(timeout);
+    const onDone = (event) => {
+      if (matchId && String(event.detail?.matchId) === String(matchId)) loadMatchNotifications();
     };
-  }, [
-    isHost,
-    isOpen,
-    isOpenMatch,
-    matchNotifications,
-    normalizePlayerId,
-    notifySearch,
-    notifySelected,
-    participants,
-  ]);
+    window.addEventListener(INVITE_SHEET_DONE_EVENT, onDone);
+    return () => window.removeEventListener(INVITE_SHEET_DONE_EVENT, onDone);
+  }, [loadMatchNotifications, matchId]);
 
-  const handleAddNotifyPlayer = useCallback(
-    (player) => {
-      const id = normalizePlayerId(player);
-      if (!Number.isFinite(id)) return;
-      setNotifySelected((prev) => {
-        if (prev.some((item) => normalizePlayerId(item) === id)) return prev;
-        return [...prev, player];
-      });
-      setNotifySearch("");
-      setNotifyResults([]);
-    },
-    [normalizePlayerId],
-  );
-
-  const handleSendNotifications = useCallback(async () => {
-    if (!matchId || notifySelected.length === 0) return;
-    const playerIds = notifySelected
-      .map(normalizePlayerId)
-      .filter((id) => Number.isFinite(id));
-    if (!playerIds.length) return;
-    try {
-      setNotifySending(true);
-      const response = await notifyMatchPlayers(matchId, { playerIds });
-      setNotifySelected([]);
-      setNotifySearch("");
-      setNotifyResults([]);
-      setMatchNotifications(Array.isArray(response?.notifications) ? response.notifications : []);
-      onToast?.(response?.message || `Notified ${playerIds.length} player(s).`);
-      onMatchRefresh?.();
-    } catch (error) {
-      console.error(error);
-      onToast?.(
-        error?.response?.data?.message ||
-          error?.response?.data?.error ||
-          error?.message ||
-          "Failed to notify players",
-        "error",
-      );
-    } finally {
-      setNotifySending(false);
-    }
-  }, [matchId, normalizePlayerId, notifySelected, onMatchRefresh, onToast]);
-
-  const handleDeleteNotification = useCallback(
-    async (notificationId) => {
-      if (!matchId || !notificationId) return;
-      try {
-        await deleteMatchNotification(matchId, notificationId);
-        setMatchNotifications((prev) =>
-          prev.filter((item) => Number(item.id) !== Number(notificationId)),
-        );
-      } catch (error) {
-        console.error(error);
-        onToast?.("Failed to remove notification", "error");
-      }
-    },
-    [matchId, onToast],
-  );
+  // The host's Invites: invites and heads-up texts together, each with a friendly status.
+  const inviteRows = useMemo(() => {
+    if (!isHost) return [];
+    return inviteList(
+      normalizedInvitees
+        .map((invite) => ({
+          playerId: invite?.invitee_id ?? invite?.inviteeId ?? invite?.player_id ?? null,
+          name: getInviteDisplayName(invite, null) || "",
+          photo: getInviteAvatar(invite),
+          status: getInviteStatus(invite),
+          at: invite?.created_at ?? invite?.createdAt ?? null,
+          joined: invite?.joined === true,
+        }))
+        .filter((invite) => invite.name && !isPlaceholderInviteName(invite.name)),
+      matchNotifications.map((notification) => ({
+        playerId: notification.player_id ?? null,
+        name: notification.profile?.full_name || "",
+        photo: notification.profile?.profile_picture || null,
+        status: notification.status ?? null,
+        at: notification.sent_at ?? notification.created_at ?? null,
+      })),
+      committedParticipants.map((participant) => getParticipantPlayerId(participant)).filter(Boolean),
+      waitlistEntries.map((entry) => entry.playerId).filter(Boolean),
+    );
+  }, [committedParticipants, isHost, matchNotifications, normalizedInvitees, waitlistEntries]);
 
   useEffect(() => {
     if ((!isHost || isArchived || isCancelled) && isEditing) {
@@ -1830,34 +1712,6 @@ const MatchDetailsModal = ({
 
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [messageAllOpen, setMessageAllOpen] = useState(false);
-  // "Fill your match" (the page, host): which way, the invite search, and the open panels.
-  const [fillTab, setFillTab] = useState("invite");
-  const [inviteQuery, setInviteQuery] = useState("");
-  const [inviteResults, setInviteResults] = useState([]);
-  const [addWithoutAskingOpen, setAddWithoutAskingOpen] = useState(false);
-  const [contactsOpen, setContactsOpen] = useState(false);
-  const [phoneInviting, setPhoneInviting] = useState(false);
-  useEffect(() => {
-    const query = inviteQuery.trim();
-    if (query.length < 2 || phoneFromQuery(query)) {
-      setInviteResults([]);
-      return undefined;
-    }
-    let cancelled = false;
-    const timeout = setTimeout(async () => {
-      try {
-        const data = await searchPlayers({ search: query, perPage: 8 });
-        const list = Array.isArray(data?.players) ? data.players : Array.isArray(data) ? data : [];
-        if (!cancelled) setInviteResults(list);
-      } catch {
-        if (!cancelled) setInviteResults([]);
-      }
-    }, 300);
-    return () => {
-      cancelled = true;
-      clearTimeout(timeout);
-    };
-  }, [inviteQuery]);
   const handleCancelMatch = async ({ confirmed = false } = {}) => {
     if (!match?.id || !isHost || isArchived || isCancelled) {
       return;
@@ -2396,52 +2250,6 @@ const MatchDetailsModal = ({
     Boolean(startDate) &&
     startDate.getTime() > Date.now() &&
     (remainingSpots === null || remainingSpots > 0);
-  const [suggestedPlayers, setSuggestedPlayers] = useState([]);
-  const [invitingPlayerId, setInvitingPlayerId] = useState(null);
-  const [invitedPlayerIds, setInvitedPlayerIds] = useState(() => new Set());
-  // Everyone the match already has an invite out to, wherever it was sent from, so the
-  // "Players you could invite" rows say Invited rather than offering to invite them again.
-  const alreadyInvitedIds = useMemo(() => {
-    const ids = new Set();
-    normalizedInvitees.forEach((invite) => {
-      const id = Number(invite?.invitee_id ?? invite?.inviteeId ?? invite?.player_id ?? invite?.playerId);
-      if (Number.isFinite(id) && id > 0) ids.add(id);
-    });
-    return ids;
-  }, [normalizedInvitees]);
-
-  useEffect(() => {
-    if (!showFillSuggestions) {
-      setSuggestedPlayers([]);
-      return undefined;
-    }
-    let alive = true;
-    listRecommendedPlayers(matchId)
-      .then((data) => {
-        if (alive) setSuggestedPlayers(Array.isArray(data?.players) ? data.players : []);
-      })
-      .catch((error) => console.error("Failed to load suggested players", error));
-    return () => {
-      alive = false;
-    };
-  }, [showFillSuggestions, matchId]);
-
-  // One tap sends the normal match invite (a text with the link), same as the invite screen.
-  const handleInviteSuggested = async (player) => {
-    const playerId = Number(player?.user_id ?? player?.id);
-    if (!matchId || !Number.isFinite(playerId) || invitingPlayerId) return;
-    setInvitingPlayerId(playerId);
-    try {
-      await sendInvites(matchId, { playerIds: [playerId], phoneNumbers: [] });
-      setInvitedPlayerIds((prev) => new Set(prev).add(playerId));
-      onToast?.(`Invite sent to ${String(player.full_name || "them").split(" ")[0]}.`);
-    } catch (error) {
-      onToast?.(error?.message || "Couldn't send the invite. Please try again.", "error");
-    } finally {
-      setInvitingPlayerId(null);
-    }
-  };
-
   // From home's players row: scroll to the player list once, when the match has drawn.
   useEffect(() => {
     if (!focusPlayers || focusedPlayersRef.current || !isOpen || !match || status !== "details") return undefined;
@@ -3709,115 +3517,15 @@ const MatchDetailsModal = ({
   // picker and adding a connection. Shared by the modal and the page layout.
   const renderFillSections = () => (
     <>
-          {isHost && isOpenMatch && !isArchived && !isCancelled && (
-            <section className="space-y-3 rounded-2xl border border-violet-100 bg-violet-50 p-4">
-              <div className="flex items-center gap-2">
-                <UserPlus className="h-4 w-4 text-violet-600" />
-                <p className="text-sm font-black text-violet-900">Notify players</p>
-              </div>
-              <p className="text-xs font-semibold text-violet-700">
-                Send a heads-up SMS. This does not reserve a spot.
-              </p>
-              <div className="relative">
-                <input
-                  value={notifySearch}
-                  onChange={(event) => setNotifySearch(event.target.value)}
-                  placeholder="Search players to notify"
-                  className="w-full rounded-xl border border-violet-100 bg-white px-3 py-2 text-sm font-semibold text-gray-700 outline-none focus:border-violet-300 focus:ring-2 focus:ring-violet-100"
-                />
-                {notifyResults.length > 0 && (
-                  <div className="absolute z-10 mt-2 max-h-56 w-full overflow-y-auto rounded-xl border border-violet-100 bg-white shadow-xl">
-                    {notifyResults.map((player) => {
-                      const id = Number(player.user_id ?? player.id);
-                      const name = getPlayerSearchName(player);
-                      return (
-                        <button
-                          key={id || name}
-                          type="button"
-                          onClick={() => handleAddNotifyPlayer(player)}
-                          className="flex w-full items-center justify-between gap-3 px-3 py-2 text-left text-sm font-semibold text-gray-700 hover:bg-violet-50"
-                        >
-                          <span>{name}</span>
-                          <Plus className="h-4 w-4 text-violet-500" />
-                        </button>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-              {notifySelected.length > 0 && (
-                <div className="flex flex-wrap gap-2">
-                  {notifySelected.map((player) => {
-                    const id = Number(player.user_id ?? player.id);
-                    const name = getPlayerSearchName(player);
-                    return (
-                      <span
-                        key={id || name}
-                        className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-xs font-bold text-violet-700"
-                      >
-                        {name}
-                        <button
-                          type="button"
-                          onClick={() =>
-                            setNotifySelected((prev) =>
-                              prev.filter((item) => normalizePlayerId(item) !== id),
-                            )
-                          }
-                        >
-                          <X className="h-3 w-3" />
-                        </button>
-                      </span>
-                    );
-                  })}
-                </div>
-              )}
-              <button
-                type="button"
-                onClick={handleSendNotifications}
-                disabled={notifySelected.length === 0 || notifySending}
-                className="inline-flex items-center gap-2 rounded-xl bg-violet-600 px-4 py-2 text-sm font-black text-white shadow-sm transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
-              >
-                <Send className="h-4 w-4" />
-                {notifySending ? "Sending" : `Send to ${notifySelected.length || 0}`}
-              </button>
-
-              <div className="space-y-2">
-                <p className="text-xs font-black uppercase tracking-wide text-violet-700">
-                  Notified {matchNotifications.length}
-                </p>
-                {notificationsLoading ? (
-                  <p className="text-xs font-semibold text-violet-700">Loading notified players...</p>
-                ) : matchNotifications.length === 0 ? (
-                  <p className="text-xs font-semibold text-violet-700">No heads-up notifications sent yet.</p>
-                ) : (
-                  matchNotifications.map((notification) => {
-                    const profile = notification.profile || {};
-                    const name = profile.full_name || `Player ${notification.player_id}`;
-                    return (
-                      <div
-                        key={notification.id}
-                        className="flex items-center justify-between gap-3 rounded-xl bg-white px-3 py-2"
-                      >
-                        <div>
-                          <p className="text-sm font-black text-gray-900">{name}</p>
-                          <p className="text-xs font-semibold text-gray-500">
-                            {notification.status || "delivered"}
-                          </p>
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleDeleteNotification(notification.id)}
-                          className="rounded-full p-2 text-gray-400 hover:bg-red-50 hover:text-red-500"
-                          aria-label={`Remove notification for ${name}`}
-                        >
-                          <X className="h-4 w-4" />
-                        </button>
-                      </div>
-                    );
-                  })
-                )}
-              </div>
-            </section>
+          {isHost && canManageInvites && !isArchived && !isCancelled && (
+            <button
+              type="button"
+              onClick={handleManageInvites}
+              className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 text-sm font-semibold text-white hover:bg-violet-700"
+            >
+              <UserPlus className="h-4 w-4" aria-hidden />
+              Invite players
+            </button>
           )}
 
           {isHost && matchPrivacy === "private" && pendingInvitesList.length > 0 && (
@@ -3869,14 +3577,6 @@ const MatchDetailsModal = ({
             </section>
           )}
 
-          {isHost && match?.id && !isArchived && !isCancelled && (
-            <AddConnectionsSection
-              matchId={match.id}
-              onAdded={reloadMatchQuietly}
-              onToast={onToast}
-              onInviteOthers={canManageInvites ? handleManageInvites : undefined}
-            />
-          )}
     </>
   );
 
@@ -4365,263 +4065,6 @@ const MatchDetailsModal = ({
     );
   };
 
-  // "Fill your match" (the page, host, while spots are open): Invite players (search by name or
-  // phone, Suggested with short reasons, and "Add without asking" for players they've played
-  // with) or Text a group (the heads-up texts). Under both, who's been contacted, with friendly
-  // statuses.
-  const renderFillYourMatch = (suggested) => {
-    const joinedIds = committedParticipants.map((participant) => getParticipantPlayerId(participant)).filter(Boolean);
-    const contacts = contactStatuses(
-      matchNotifications.map((notification) => ({
-        playerId: notification.player_id ?? null,
-        name: notification.profile?.full_name || "",
-        photo: notification.profile?.profile_picture || null,
-      })),
-      normalizedInvitees
-        .map((invite) => ({
-          playerId: invite?.invitee_id ?? invite?.inviteeId ?? invite?.player_id ?? null,
-          name: getInviteDisplayName(invite, null) || "",
-          photo: getInviteAvatar(invite),
-          inviteStatus: getInviteStatus(invite),
-        }))
-        .filter((invite) => invite.name && !isPlaceholderInviteName(invite.name)),
-      joinedIds,
-    );
-    const waiting = waitingSummary(contacts);
-    const declined = declinedSummary(contacts);
-    const contactedIds = new Set(contacts.map((contact) => String(contact.playerId)));
-    const isInvited = (playerId) =>
-      invitedPlayerIds.has(playerId) || alreadyInvitedIds.has(playerId) || contactedIds.has(String(playerId));
-    const inMatch = (playerId) => joinedIds.some((id) => idsMatch(id, playerId));
-    const phone = phoneFromQuery(inviteQuery);
-    const results = inviteResults.filter((player) => !inMatch(Number(player.user_id ?? player.id)));
-    const invite = async (player) => {
-      await handleInviteSuggested(player);
-      await reloadMatchQuietly();
-    };
-    const invitePhone = async () => {
-      if (!phone || phoneInviting) return;
-      setPhoneInviting(true);
-      try {
-        await sendInvites(matchId, { playerIds: [], phoneNumbers: [phone] });
-        onToast?.("Invite texted.");
-        setInviteQuery("");
-        await reloadMatchQuietly();
-      } catch (error) {
-        onToast?.(error?.message || "Couldn't text the invite. Please try again.", "error");
-      } finally {
-        setPhoneInviting(false);
-      }
-    };
-    const playerRow = (player, reason) => {
-      const playerId = Number(player.user_id ?? player.id);
-      const name = player.full_name || getPlayerSearchName(player);
-      const invited = isInvited(playerId);
-      return (
-        <li key={playerId} className="md-player">
-          <Avatar name={name} src={player.profile_picture} id={playerId} size={36} decorative />
-          <span className="md-player__text">
-            <span className="md-player__name">{name}</span>
-            {reason ? <span className="md-player__sub">{reason}</span> : null}
-          </span>
-          <button
-            type="button"
-            className="md-invite-btn"
-            onClick={() => void invite(player)}
-            disabled={invited || invitingPlayerId === playerId}
-          >
-            {invited ? "Invited" : invitingPlayerId === playerId ? "Sending…" : "Invite"}
-          </button>
-        </li>
-      );
-    };
-    // Heads-up texts are for open matches only (the API's rule); a private match just invites.
-    const textGroupAvailable = isOpenMatch;
-    const tab = textGroupAvailable ? fillTab : "invite";
-
-    return (
-      <section id="match-fill" className="md-fill" aria-labelledby="md-fill-title">
-        <h2 id="md-fill-title" className="md-fill__title">
-          Fill your match
-        </h2>
-        {textGroupAvailable ? (
-          <div role="tablist" aria-label="How to fill" className="md-tabs">
-            <button type="button" role="tab" aria-selected={tab === "invite"} className="md-tabs__tab" onClick={() => setFillTab("invite")}>
-              Invite players
-            </button>
-            <button type="button" role="tab" aria-selected={tab === "text"} className="md-tabs__tab" onClick={() => setFillTab("text")}>
-              Text a group
-            </button>
-          </div>
-        ) : null}
-        <div className="md-fill__card">
-          {tab === "invite" ? (
-            <>
-              <div className="md-fill__search">
-                <input
-                  type="search"
-                  value={inviteQuery}
-                  onChange={(event) => setInviteQuery(event.target.value)}
-                  placeholder="Search name or phone number"
-                  aria-label="Search name or phone number"
-                />
-              </div>
-              {phone ? (
-                <ul className="md-fill__list">
-                  <li className="md-player">
-                    <span className="md-player__text">
-                      <span className="md-player__name">{formatPhoneDisplay(phone) || phone}</span>
-                      <span className="md-player__sub">Text them an invite with the match link</span>
-                    </span>
-                    <button type="button" className="md-invite-btn" onClick={() => void invitePhone()} disabled={phoneInviting}>
-                      {phoneInviting ? "Sending…" : "Invite"}
-                    </button>
-                  </li>
-                </ul>
-              ) : inviteQuery.trim().length >= 2 ? (
-                results.length ? (
-                  <ul className="md-fill__list">{results.map((player) => playerRow(player, null))}</ul>
-                ) : (
-                  <p className="md-fill__empty">No players found. Try a phone number to text an invite.</p>
-                )
-              ) : suggested.length ? (
-                <>
-                  <p className="md-fill__label">Suggested</p>
-                  <ul className="md-fill__list">
-                    {suggested.slice(0, 5).map((player) => playerRow(player, shortReasons(player.reasons)))}
-                  </ul>
-                </>
-              ) : null}
-              <div className="md-fill__more">
-                <button
-                  type="button"
-                  className="md-link"
-                  onClick={() => setAddWithoutAskingOpen((open) => !open)}
-                  aria-expanded={addWithoutAskingOpen}
-                >
-                  {addWithoutAskingOpen ? "Hide add without asking" : "Add someone without asking"}
-                </button>
-                {canManageInvites ? (
-                  <button type="button" className="md-link" onClick={handleManageInvites}>
-                    Groups and contacts
-                  </button>
-                ) : null}
-              </div>
-              {addWithoutAskingOpen && match?.id ? (
-                <div className="md-fill__add">
-                  <AddConnectionsSection matchId={match.id} onAdded={reloadMatchQuietly} onToast={onToast} embedded />
-                </div>
-              ) : null}
-            </>
-          ) : (
-            <div className="md-fill__text">
-              <p className="md-fill__hint">A heads-up text with the match link. It doesn&apos;t hold a spot: first to join gets it.</p>
-              <div className="md-fill__search md-fill__search--flush">
-                <input
-                  type="search"
-                  value={notifySearch}
-                  onChange={(event) => setNotifySearch(event.target.value)}
-                  placeholder="Search players to text"
-                  aria-label="Search players to text"
-                />
-              </div>
-              {notifyResults.length > 0 ? (
-                <ul className="md-fill__list">
-                  {notifyResults.map((player) => {
-                    const id = Number(player.user_id ?? player.id);
-                    const name = getPlayerSearchName(player);
-                    return (
-                      <li key={id || name} className="md-player">
-                        <Avatar name={name} src={player.profile_picture} id={id} size={36} decorative />
-                        <span className="md-player__text">
-                          <span className="md-player__name">{name}</span>
-                        </span>
-                        <button type="button" className="md-invite-btn" onClick={() => handleAddNotifyPlayer(player)}>
-                          Add
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              ) : null}
-              {notifySelected.length > 0 ? (
-                <div className="md-fill__chips">
-                  {notifySelected.map((player) => {
-                    const id = Number(player.user_id ?? player.id);
-                    const name = getPlayerSearchName(player);
-                    return (
-                      <span key={id || name} className="md-fill__chip">
-                        {name}
-                        <button
-                          type="button"
-                          aria-label={`Don't text ${name}`}
-                          onClick={() => setNotifySelected((prev) => prev.filter((item) => normalizePlayerId(item) !== id))}
-                        >
-                          <X className="h-3 w-3" aria-hidden />
-                        </button>
-                      </span>
-                    );
-                  })}
-                </div>
-              ) : null}
-              <button
-                type="button"
-                className="md-btn md-btn--primary"
-                onClick={handleSendNotifications}
-                disabled={notifySelected.length === 0 || notifySending}
-              >
-                {notifySending
-                  ? "Sending…"
-                  : notifySelected.length
-                    ? `Text ${notifySelected.length} player${notifySelected.length === 1 ? "" : "s"}`
-                    : "Pick players to text"}
-              </button>
-            </div>
-          )}
-          {contacts.length > 0 ? (
-            <div className="md-fill__status">
-              <button
-                type="button"
-                className="md-fill__status-line"
-                onClick={() => setContactsOpen((open) => !open)}
-                aria-expanded={contactsOpen}
-              >
-                <span className="md-fill__status-text">
-                  {waiting ? (
-                    <span>
-                      <b>Texted, no reply yet:</b> {waiting}
-                    </span>
-                  ) : (
-                    <b>Everyone you contacted has replied</b>
-                  )}
-                  {declined ? (
-                    <span className="md-fill__declined">
-                      <b>Declined:</b> {declined}
-                    </span>
-                  ) : null}
-                </span>
-                <ChevronRight className={`h-4 w-4 flex-none text-slate-400 transition ${contactsOpen ? "rotate-90" : ""}`} aria-hidden />
-              </button>
-              {contactsOpen ? (
-                <ul className="md-fill__list md-fill__list--contacts">
-                  {contacts.map((contact) => (
-                    <li key={contact.key} className="md-player">
-                      <Avatar name={contact.name} src={contact.photo} id={contact.playerId} size={32} decorative />
-                      <span className="md-player__text">
-                        <span className="md-player__name">{contact.name}</span>
-                      </span>
-                      <span className={`md-status-pill md-status-pill--${contact.status}`}>{CONTACT_STATUS_LABELS[contact.status]}</span>
-                    </li>
-                  ))}
-                </ul>
-              ) : null}
-            </div>
-          ) : null}
-        </div>
-      </section>
-    );
-  };
-
   // The /matches/:id page: the group lesson page's layout, details on the left and the
   // player's or host's main action on the right (first, on a phone).
   const renderPageView = () => {
@@ -4654,10 +4097,8 @@ const MatchDetailsModal = ({
     // "Fill the last spot": the Invite players sheet.
     const goToFill = () => handleManageInvites();
     const otherPlayers = Math.max(committedCount - 1, 0);
-    const noOneJoined = showFillSuggestions && otherPlayers === 0;
-    const players = suggestedPlayers.filter(
-      (player) => !participants.some((p) => idsMatch(getParticipantPlayerId(p), player.user_id ?? player.id)),
-    );
+    // Only until someone's been asked: then Invites says who's still to reply.
+    const noOneJoined = showFillSuggestions && otherPlayers === 0 && !waitingLine(inviteRows);
     const spotsLabel = unresolvedSinglesSlot
       ? "1 singles slot"
       : remainingSpots === null
@@ -4670,8 +4111,6 @@ const MatchDetailsModal = ({
         ? Math.min(100, Math.round((committedCount / capacityLimit) * 100))
         : null;
     const sectionLabel = "mb-2.5 text-sm font-semibold text-slate-700";
-    const listCard = "divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white";
-    const initials = (name) => getAvatarInitials(name || "");
 
     return (
       <div className="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
@@ -4731,6 +4170,7 @@ const MatchDetailsModal = ({
                 count={committedCount}
                 limit={Number.isFinite(capacityLimit) && capacityLimit > 0 ? capacityLimit : null}
                 open={unresolvedSinglesSlot ? 1 : openSpotCount}
+                note={waitingLine(inviteRows)}
                 waiting={
                   waitlistState.count > 0
                     ? {
@@ -4826,7 +4266,7 @@ const MatchDetailsModal = ({
               <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5">
                 <p className="text-[15px] font-semibold text-amber-900">No one has joined yet</p>
                 <p className="mt-0.5 text-sm text-amber-800">
-                  Invite one of the players below, or share the link.
+                  Invite players or text a group to fill it, or share the link.
                 </p>
               </div>
             )}
@@ -4858,31 +4298,12 @@ const MatchDetailsModal = ({
                 ) : null}
               </div>
               {renderPlayers()}
-              {/* Who the host has invited and hasn't heard back from, once the match is full (while
-                  spots are open, Fill your match's status line says it). Only the host sees them. */}
-              {isHost && invitedRows.length > 0 && openSpotCount === 0 && (
-                <ul className={`mt-2 ${listCard}`} aria-label="Invited">
-                  {invitedRows.map((invite) => (
-                    <li key={invite.key} className="flex items-center gap-3 px-3 py-2.5">
-                      <PlayerAvatar
-                        name={invite.name}
-                        imageUrl={invite.avatar}
-                        fallback={initials(invite.name)}
-                        variant="indigo"
-                        size="sm"
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold text-slate-900">{invite.name}</p>
-                        <p className="text-xs text-slate-500">Invited · waiting for reply</p>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              )}
               {waitlistEntries.length > 0 && <div className="mt-3">{renderWaitlist()}</div>}
             </section>
 
-            {isHost && !isArchived && !isCancelled && openSpotCount > 0 && renderFillYourMatch(players)}
+            {isHost && !isArchived && !isCancelled && (inviteRows.length > 0 || openSpotCount > 0) ? (
+              <MatchInvites rows={inviteRows} onInviteMore={canManageInvites ? handleManageInvites : null} />
+            ) : null}
             {!isHost && renderFillSections()}
             {!isHost && renderShareSection()}
           </section>

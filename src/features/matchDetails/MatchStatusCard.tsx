@@ -28,6 +28,7 @@ export function MatchStatusCard({
   calendar = null,
   copy = null,
   footer = null,
+  note = null,
 }: {
   players: StatusCardPlayer[];
   count: number;
@@ -40,6 +41,8 @@ export function MatchStatusCard({
   calendar?: ReactNode;
   copy?: { label: string; onClick: () => void; disabled?: boolean } | null;
   footer?: ReactNode;
+  /** Under the bar: "3 invited · waiting for a reply". */
+  note?: string | null;
 }) {
   const summary = spotsSummary(count, limit, open);
   const faces = players.slice(0, MAX_FACES);
@@ -83,6 +86,7 @@ export function MatchStatusCard({
           <span style={{ width: `${percent}%` }} />
         </div>
       ) : null}
+      {note ? <p className="md-status__note">{note}</p> : null}
       {primary ? (
         <button type="button" className="md-btn md-btn--primary" onClick={primary.onClick}>
           {primary.icon}
