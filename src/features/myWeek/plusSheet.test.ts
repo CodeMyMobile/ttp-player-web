@@ -88,6 +88,7 @@ test("New match offers Friendly, then one League match per running league", () =
       ["League match", "Your league", "/leagues/9/dashboard"],
     ],
   );
+  assert.deepEqual(options.map((option) => option.leagueId), [undefined, "4", "9"]);
   assert.ok(!options.some((option) => /rated/i.test(option.label)));
 });
 

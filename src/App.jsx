@@ -97,6 +97,7 @@ import {
 import "./App.css";
 import NewMatchSheetRoot from "./features/createMatch/NewMatchSheet";
 import InviteSheetRoot from "./features/inviteSheet/InviteSheet";
+import LeagueOpponentSheetRoot from "./features/leaguePicker/LeagueOpponentSheet";
 import CreateMatchRedirect from "./features/createMatch/CreateMatchRedirect";
 
 const playDatesQueryClient = createPlayDatesQueryClient();
@@ -1037,6 +1038,8 @@ function App() {
         {isCreateV2Enabled() ? <NewMatchSheetRoot /> : null}
         {/* "Invite players" for a posted match, opened from its page and Match posted. */}
         <InviteSheetRoot />
+        {/* "Who do you want to play?": the + sheet's League match. */}
+        <LeagueOpponentSheetRoot />
         <AuthDrawerProvider>
           <LocationPermissionGate />
           <ProfileReferralReporter />
