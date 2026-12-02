@@ -8,6 +8,8 @@ import {
   matchWeatherLine,
   matchWeatherPlan,
   ballsLabel,
+  fillLabel,
+  spotsSummary,
   matchFormatTitle,
   matchVenueName,
   matchWhenLine,
@@ -88,4 +90,13 @@ test("the top: the format as the title, the venue's name, and who brings balls",
   assert.equal(ballsLabel("Rotate"), "Players take turns with balls");
   assert.equal(ballsLabel("New cans"), "Balls: New cans");
   assert.equal(ballsLabel(""), null);
+});
+
+test("the status card: the count, spots left or full, and the fill button", () => {
+  assert.deepEqual(spotsSummary(7, 8, 1), { count: "7 of 8", rest: " · 1 spot left" });
+  assert.deepEqual(spotsSummary(2, 4, 2), { count: "2 of 4", rest: " · 2 spots left" });
+  assert.deepEqual(spotsSummary(4, 4, 0), { count: "4 of 4", rest: " · Full" });
+  assert.deepEqual(spotsSummary(3, null, 0), { count: "3", rest: " in" });
+  assert.equal(fillLabel(1), "Fill the last spot");
+  assert.equal(fillLabel(3), "Fill 3 spots");
 });

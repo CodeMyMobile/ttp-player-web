@@ -228,3 +228,155 @@
 .md-confirm__keep:disabled {
   opacity: 0.6;
 }
+
+/* The host's status card. */
+.md-status {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 16px;
+  border: 1px solid #e9e5fb;
+  border-radius: 18px;
+  background: #fff;
+}
+
+.md-status__who {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.md-status__faces {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.md-status__face {
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  flex: none;
+}
+
+.md-status__face + .md-status__face {
+  margin-left: -8px;
+}
+
+.md-status__face--more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: #e5e7eb;
+  font-size: 11px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.md-status__open {
+  box-sizing: border-box;
+  width: 28px;
+  height: 28px;
+  margin-left: 4px;
+  border: 1.5px dashed #a78bfa;
+  border-radius: 50%;
+}
+
+.md-status__count {
+  min-width: 0;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.md-status__count b {
+  font-weight: 700;
+  color: #111827;
+}
+
+.md-status__waiting {
+  align-self: flex-start;
+  margin: -6px 0 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5b21b6;
+  cursor: pointer;
+}
+
+p.md-status__waiting {
+  color: #4b5563;
+  cursor: default;
+}
+
+.md-status__bar {
+  height: 6px;
+  overflow: hidden;
+  border-radius: 3px;
+  background: #eef0f4;
+}
+
+.md-status__bar span {
+  display: block;
+  height: 100%;
+  border-radius: 3px;
+  background: #6d28d9;
+}
+
+.md-status__pair {
+  display: flex;
+  gap: 8px;
+}
+
+.md-status__pair > * {
+  flex: 1;
+  min-width: 0;
+}
+
+.md-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  width: 100%;
+  border: 0;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-btn--primary {
+  min-height: 48px;
+  border-radius: 14px;
+  background: #6d28d9;
+  font-size: 15px;
+  color: #fff;
+}
+
+.md-btn--primary:hover {
+  background: #5b21b6;
+}
+
+.md-btn--soft {
+  min-height: 42px;
+  padding: 0 10px;
+  border: 1px solid #ddd6fe;
+  border-radius: 12px;
+  background: #fff;
+  font-size: 14px;
+  color: #5b21b6;
+}
+
+.md-btn--soft:hover {
+  background: #f5f3ff;
+}
+
+.md-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}

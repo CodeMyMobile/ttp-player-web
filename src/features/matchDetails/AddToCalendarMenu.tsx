@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Calendar, ChevronDown } from "lucide-react";
 
+import "./MatchDetails.css";
 import { googleCalendarUrl, icsContent, matchCalendarEvent } from "./matchDetailsModel";
 
 const downloadIcs = (content: string, filename: string) => {
@@ -23,11 +24,14 @@ export function AddToCalendarMenu({
   match,
   link,
   className = "",
+  variant = "outline",
 }: {
   match: Record<string, unknown>;
   /** The match's link for the event's notes. */
   link: string | null;
   className?: string;
+  /** "soft": the status card's purple-outlined button (MatchDetails.css), without the chevron. */
+  variant?: "outline" | "soft";
 }) {
   const [open, setOpen] = useState(false);
   const wrapRef = useRef<HTMLDivElement>(null);
@@ -62,10 +66,20 @@ export function AddToCalendarMenu({
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        className={
+          variant === "soft"
+            ? "md-btn md-btn--soft"
+            : "inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50"
+        }
       >
-        <Calendar className="h-4 w-4" aria-hidden /> Add to calendar
-        <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden />
+        {variant === "soft" ? (
+          "Add to calendar"
+        ) : (
+          <>
+            <Calendar className="h-4 w-4" aria-hidden /> Add to calendar
+            <ChevronDown className="h-4 w-4 text-slate-400" aria-hidden />
+          </>
+        )}
       </button>
       {open ? (
         <div
