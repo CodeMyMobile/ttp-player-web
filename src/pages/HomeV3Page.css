@@ -182,6 +182,100 @@
   gap: 8px;
 }
 
+/* Line 1 stays one line: the venue gives way (ellipsis), the forecast never does. */
+.home-v3-upnext__detail--one {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  white-space: nowrap;
+}
+
+.home-v3-upnext__venue {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.home-v3-upnext__sep {
+  flex: none;
+  white-space: pre;
+}
+
+.home-v3-upnext__detail--one .home-v3-wx {
+  flex: none;
+}
+
+/* Line 2: who's in. 28px faces, a 2px white ring, 8px overlap. */
+.home-v3-upnext__players {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+  margin-top: -4px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.home-v3-upnext__faces {
+  display: flex;
+  flex: none;
+  align-items: center;
+}
+
+.home-v3-upnext__face {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  object-fit: cover;
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.home-v3-upnext__face + .home-v3-upnext__face {
+  margin-left: -8px;
+}
+
+.home-v3-upnext__face--initials {
+  background: #ede9fe;
+  color: #6d28d9;
+}
+
+.home-v3-upnext__face--more {
+  background: #e5e7eb;
+  color: #4b5563;
+}
+
+.home-v3-upnext__face--open {
+  border: 1.5px dashed #a78bfa;
+  background: transparent;
+}
+
+/* The empty seat sits just apart from the faces, not under them. */
+.home-v3-upnext__face + .home-v3-upnext__face--open {
+  margin-left: 4px;
+}
+
+.home-v3-upnext__count {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.home-v3-upnext__count strong {
+  font-weight: 600;
+  color: #111827;
+}
+
 .home-v3-upnext__note {
   margin: -4px 0 0;
   font-size: 13px;

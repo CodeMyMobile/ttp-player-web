@@ -99,6 +99,28 @@ test("matches this player hosts or plays in are booked", () => {
   assert.equal(item.href, "/matches/40");
 });
 
+test("a match's roster: everyone in, this player too, in the API's order; and whether they host", () => {
+  const [hosting] = myMatchesToWeekItems([match()], ME, DAYS);
+  assert.deepEqual(hosting.roster, [
+    { id: "10", name: "Sam Rivera", photoUrl: null },
+    { id: "77", name: "Alex Kim", photoUrl: "alex.jpg" },
+  ]);
+  assert.equal(hosting.iHost, true);
+
+  const joined = match({
+    id: 44,
+    host_id: 77,
+    participants: [
+      { player_id: 77, status: "hosting", profile: { full_name: "Alex Kim" } },
+      { player_id: 10, status: "confirmed" },
+      { player_id: 78, status: "left", profile: { full_name: "Left Early" } },
+    ],
+  });
+  const [playing] = myMatchesToWeekItems([joined], ME, DAYS);
+  assert.deepEqual(playing.roster?.map((person) => person.name), ["Alex Kim", "You"]);
+  assert.equal(playing.iHost, false);
+});
+
 test("a match this player left, or is only invited to, isn't booked", () => {
   const left = match({ id: 41, host_id: 77, participants: [{ player_id: 10, status: "left" }, { player_id: 77, status: "hosting" }] });
   const invited = match({ id: 42, host_id: 77, participants: [{ player_id: 10, status: "invited" }] });

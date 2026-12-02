@@ -293,6 +293,7 @@ const MatchPage = () => {
         formatDateTime={formatDateTime}
         onManageInvites={handleManageInvites}
         openSuggestTime={Boolean(location.state?.suggestTime)}
+        focusPlayers={location.state?.focus === "players"}
         layout="page"
       />
     </div>,
