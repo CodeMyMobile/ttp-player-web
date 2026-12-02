@@ -101,6 +101,8 @@ export function LeagueOpponentSheet({ target, onClose }: { target: LeagueOpponen
   let body;
   if (error && !data) body = <p className="nm-help">The league couldn't be loaded. Close this and try again.</p>;
   else if (loading && !data) body = <p className="nm-help">Loading your league…</p>;
+  else if (!(data?.roster ?? []).some((player) => viewerId === null || String(player.playerId) !== String(viewerId)))
+    body = <p className="nm-help">Nobody else is in {leagueName} yet. Check back once players have joined.</p>;
   else if (!best.length && !rest.length)
     body = (
       <p className="nm-help">
