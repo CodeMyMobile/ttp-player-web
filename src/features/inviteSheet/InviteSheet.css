@@ -1,0 +1,230 @@
+/* "Invite players" for a posted match (docs/Invite1–3); the shell is NewMatchSheet.css's. */
+.inv-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 12px 12px 12px 20px;
+}
+
+.inv-head .nm-icon-btn--plain {
+  margin-left: -12px;
+}
+
+.inv-head__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.inv-title {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: #111827;
+}
+
+.inv-subline {
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.inv-subline__spots {
+  white-space: nowrap;
+  font-weight: 600;
+  color: #b45309;
+}
+
+.inv-chips {
+  display: flex;
+  gap: 6px;
+  margin-right: -20px;
+  padding-right: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.inv-chip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 2px;
+  height: 32px;
+  padding: 0 0 0 10px;
+  border-radius: 999px;
+  background: #ede9fe;
+  color: #3c1d8f;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+/* 44px to tap, drawn inside the 32px chip. */
+.inv-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 44px;
+  margin: -6px 0;
+  border: 0;
+  background: none;
+  color: #5b21b6;
+  cursor: pointer;
+}
+
+.inv-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #f4f5f8;
+  font-size: 13px;
+  line-height: 1.4;
+  color: #4b5563;
+}
+
+.inv-note--done {
+  background: #ecfdf3;
+  color: #067647;
+}
+
+.inv-groups {
+  display: flex;
+  gap: 8px;
+  margin-right: -20px;
+  padding-right: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.inv-groupcard {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 1px;
+  min-height: 52px;
+  max-width: 220px;
+  padding: 0 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inv-groupcard .nm-groupcard__name {
+  font-size: 14px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
+.inv-person {
+  position: relative;
+  display: flex;
+  align-items: center;
+  border-bottom: 1px solid #f0f1f4;
+}
+
+.inv-person__main {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  align-items: center;
+  gap: 12px;
+  min-height: 60px;
+  padding: 8px 4px 8px 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inv-tick {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 24px;
+  height: 24px;
+  border: 2px solid #d1d5db;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.inv-tick--on {
+  border-color: #6d28d9;
+  background: #6d28d9;
+}
+
+.inv-person__more {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-right: -10px;
+  border: 0;
+  border-radius: 12px;
+  background: none;
+  color: #6b7280;
+  cursor: pointer;
+}
+
+.inv-person__spacer {
+  flex: none;
+  width: 34px;
+}
+
+.inv-menu {
+  position: absolute;
+  top: calc(100% - 6px);
+  right: 0;
+  z-index: 2;
+  width: min(280px, 100%);
+  padding: 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #fff;
+  box-shadow: 0 12px 28px rgba(16, 24, 40, 0.16);
+}
+
+.inv-menu__item {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 100%;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inv-menu__item:hover,
+.inv-menu__item:focus-visible {
+  background: #f5f3ff;
+}
+
+.inv-chip__remove:focus-visible,
+.inv-groupcard:focus-visible,
+.inv-person__main:focus-visible,
+.inv-person__more:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
+
+.inv-menu__item .nm-option__sub {
+  white-space: normal;
+}

@@ -4651,12 +4651,8 @@ const MatchDetailsModal = ({
     const statusPlayers = [...playersList]
       .sort((a, b) => Number(b.isHost) - Number(a.isHost))
       .map((player) => ({ key: String(player.id), name: player.name, photo: player.avatar || null, id: player.playerId ?? null }));
-    // "Fill the last spot": down to the ways to fill it, or the invite screen when there are none here.
-    const goToFill = () => {
-      const fill = document.getElementById("match-fill") || document.getElementById("match-fill-more");
-      if (fill) fill.scrollIntoView({ behavior: "smooth", block: "start" });
-      else handleManageInvites();
-    };
+    // "Fill the last spot": the Invite players sheet.
+    const goToFill = () => handleManageInvites();
     const otherPlayers = Math.max(committedCount - 1, 0);
     const noOneJoined = showFillSuggestions && otherPlayers === 0;
     const players = suggestedPlayers.filter(
