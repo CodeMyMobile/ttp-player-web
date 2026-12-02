@@ -2,6 +2,7 @@ import { useState } from "react";
 import { ChevronRight } from "lucide-react";
 
 import type { MatchCreateContext } from "../../api/matchCreate";
+import { Avatar } from "../../components/Avatar";
 import { matchPointsLine } from "../../play-dates/utils/matchPointsLine";
 import {
   whatLabel,
@@ -11,6 +12,7 @@ import {
   type MatchDraft,
   type StepKey,
 } from "./createMatchModel";
+import { inviteeKey, openSpots, waitlistLine } from "./inviteModel";
 
 /**
  * Step 5 "Ready to post?": what, when, where and who, each with Edit; "I'll bring balls";
@@ -50,7 +52,36 @@ export function StepReview({
             </span>
           </button>
         ))}
+        {draft.type === "private" && draft.invites.length ? (
+          <button type="button" className="nm-review__row" onClick={() => onEdit("invite")} aria-label={`Inviting ${draft.invites.length}. Edit`}>
+            <span className="nm-review__label">Inviting</span>
+            <span className="nm-review__value nm-review__faces">
+              <span className="nm-faces" aria-hidden="true">
+                {draft.invites.slice(0, 4).map((invitee) => (
+                  <Avatar
+                    key={inviteeKey(invitee)}
+                    name={invitee.kind === "player" ? invitee.name : invitee.firstName}
+                    src={invitee.kind === "player" ? invitee.avatarUrl : null}
+                    id={invitee.kind === "player" ? invitee.id : invitee.phone}
+                    size={26}
+                    decorative
+                  />
+                ))}
+              </span>
+              {draft.invites.length} player{draft.invites.length === 1 ? "" : "s"}
+            </span>
+            <span className="nm-review__edit" aria-hidden="true">
+              Edit
+            </span>
+          </button>
+        ) : null}
       </div>
+      {draft.type === "private" && draft.invites.length ? (
+        <p className="nm-help">
+          We'll text and notify {draft.invites.length === 1 ? "them" : `all ${draft.invites.length}`}.
+          {draft.invites.length > openSpots(draft.playerLimit) ? ` ${waitlistLine(draft.playerLimit)}` : ""}
+        </p>
+      ) : null}
 
       <div className="nm-extras">
         <label className="nm-extras__row">

@@ -19,9 +19,7 @@ import {
   draftTouched,
   formatOption,
   playAgainLabels,
-  playersLabel,
   roundedLevel,
-  shortClock,
   stepsFor,
   togglePlace,
   type FormatKey,
@@ -36,6 +34,12 @@ import { StepWho } from "./StepWho";
 import { StepReview } from "./StepReview";
 import { StepDone, type PostedMatch } from "./StepDone";
 import { tipOverlayState } from "../tips/tipOverlay";
+import { GroupPicker, StepInvite, useInviteGroups, type InviteGroup } from "./StepInvite";
+import { addInvitees, inviteeKey, postLabel, rememberFailedText, forgetFailedText, type Invitee } from "./inviteModel";
+import { sendInvites } from "../../play-dates/services/matches";
+import { useAuth } from "../../context/AuthContext";
+import { readViewerId } from "../../hooks/useHomeStatus";
+import GroupDetailPage from "../../play-dates/pages/GroupDetailPage";
 import "./NewMatchSheet.css";
 
 const TITLES: Record<StepKey, string> = {
@@ -78,6 +82,15 @@ function useCreateContext() {
   }, []);
   return context;
 }
+
+/** The signed-in user as stored at login, for their id when the auth context hasn't one yet. */
+const storedUser = () => {
+  try {
+    return JSON.parse(window.localStorage.getItem("user") || "null");
+  } catch {
+    return null;
+  }
+};
 
 /** The host's level on the half-point scale ("Around 4.5"), or null when they have none. */
 function useHostLevel() {
@@ -146,30 +159,6 @@ function StepWhat({
   );
 }
 
-/** Steps still to come in later PRs (behind the flag): what's set so far and Next. */
-function StepComing({ step, draft }: { step: StepKey; draft: MatchDraft }) {
-  const format = formatOption(draft.format);
-  const time = draft.times[0];
-  const lines = [
-    format ? `${format.label} · ${playersLabel(draft.playerLimit)}` : null,
-    time ? `${time.date} · ${shortClock(time.time)}` : null,
-    draft.places[0]?.location_text ?? null,
-    draft.type === "private" ? "Private" : "Open",
-  ].filter(Boolean);
-  return (
-    <div className="nm-coming">
-      <p className="nm-coming__note">This step arrives in the next update ({step}).</p>
-      {lines.length ? (
-        <ul className="nm-coming__list">
-          {lines.map((line) => (
-            <li key={line}>{line}</li>
-          ))}
-        </ul>
-      ) : null}
-    </div>
-  );
-}
-
 /**
  * The New match bottom sheet (VITE_CREATE_V2): one question per step over the current page.
  * Grabber, back (from step 2), progress dots and close (asks first once something's entered);
@@ -198,6 +187,16 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const [posted, setPosted] = useState<PostedMatch | null>(null);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
+  // Private invites: the viewer (not invited), their groups, and the group being picked from.
+  const { user } = useAuth() as { user?: unknown };
+  const viewerId = readViewerId(user) ?? readViewerId(storedUser());
+  const [groupsVersion, setGroupsVersion] = useState(0);
+  const groups = useInviteGroups(groupsVersion);
+  const [openGroup, setOpenGroup] = useState<InviteGroup | null>(null);
+  const [groupPicked, setGroupPicked] = useState<Invitee[] | null>(null);
+  const [groupMembers, setGroupMembers] = useState<Invitee[]>([]);
+  const [newGroup, setNewGroup] = useState(false);
+  const [retrying, setRetrying] = useState(false);
   const keyboard = useKeyboardInset();
 
   const steps = stepsFor(draft);
@@ -229,6 +228,43 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
     setDirection("back");
     setStep(key);
   };
+  /**
+   * Sends the invites: players in one call, each text on its own so one bad number doesn't
+   * stop the rest. A text that doesn't go is remembered on this device to send again.
+   */
+  const deliverInvites = async (matchId: number, invites: Invitee[]) => {
+    const sent: Invitee[] = [];
+    const failed: Invitee[] = [];
+    const players = invites.filter((invitee) => invitee.kind === "player");
+    if (players.length) {
+      try {
+        await sendInvites(matchId, { playerIds: players.map((invitee) => invitee.id), phoneNumbers: [] });
+        sent.push(...players);
+      } catch {
+        failed.push(...players);
+      }
+    }
+    for (const invitee of invites) {
+      if (invitee.kind !== "phone") continue;
+      try {
+        await sendInvites(matchId, { playerIds: [], phoneNumbers: [{ phone: invitee.phone, firstName: invitee.firstName }] });
+        sent.push(invitee);
+        forgetFailedText(invitee.phone);
+      } catch {
+        failed.push(invitee);
+        rememberFailedText(invitee.phone, invitee.firstName);
+      }
+    }
+    return { sent, failed };
+  };
+  const retryInvites = async () => {
+    if (!posted || retrying) return;
+    setRetrying(true);
+    const again = await deliverInvites(posted.id, posted.failed);
+    setPosted({ ...posted, sent: [...posted.sent, ...again.sent], failed: again.failed });
+    setRetrying(false);
+  };
+
   const post = async () => {
     if (posting) return;
     setPosting(true);
@@ -240,7 +276,8 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
       const match: Record<string, unknown> = { ...payload, ...((response?.match ?? {}) as Record<string, unknown>) };
       const id = Number(match.id ?? match.match_id);
       if (!Number.isFinite(id)) throw new Error("Match created but no id came back");
-      setPosted({ id, match, shareUrl: response?.shareUrl ?? null });
+      const { sent, failed } = draft.type === "private" ? await deliverInvites(id, draft.invites) : { sent: [], failed: [] };
+      setPosted({ id, match, shareUrl: response?.shareUrl ?? null, sent, failed });
       setDirection("forward");
       setPosting(false);
     } catch (error) {
@@ -342,6 +379,8 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         onInvite={() => leaveTo(`/matches/${posted.id}`, { scrollTo: "match-fill" })}
         onTip={(tip) => leaveTo(`/tips/${tip.slug}`, { state: tipOverlayState(location) })}
         onPointsHelp={() => leaveTo("/points#how-to-earn")}
+        onRetry={() => void retryInvites()}
+        retrying={retrying}
       />
     );
     footer = (
@@ -427,18 +466,78 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
           </p>
         ) : null}
         <button type="button" className="nm-btn nm-btn--primary" disabled={posting} onClick={post}>
-          {posting ? "Posting…" : "Post match"}
+          {posting ? "Posting…" : postLabel(draft.type === "private" ? draft.invites.length : 0)}
         </button>
       </>
     );
+  } else if (openGroup) {
+    // "Pick from your group".
+    const fresh = (groupPicked ?? []).filter((invitee) => !draft.invites.some((row) => inviteeKey(row) === inviteeKey(invitee)));
+    body = (
+      <GroupPicker
+        group={openGroup}
+        invites={draft.invites}
+        playerLimit={draft.playerLimit}
+        viewerId={viewerId}
+        picked={groupPicked}
+        onPicked={(picked, members) => {
+          setGroupPicked(picked);
+          setGroupMembers(members);
+        }}
+      />
+    );
+    footer = (
+      <button
+        type="button"
+        className="nm-btn nm-btn--primary"
+        disabled={!fresh.length}
+        onClick={() => {
+          setDraft((current) => ({ ...current, invites: addInvitees(current.invites, fresh) }));
+          setOpenGroup(null);
+          setGroupPicked(null);
+          setDirection("back");
+        }}
+      >
+        {fresh.length ? `Add ${fresh.length} from this group` : groupMembers.length ? "Everyone here is already invited" : "Add"}
+      </button>
+    );
   } else {
-    body = <StepComing step={step} draft={draft} />;
-    footer =
-      index < steps.length - 1 ? (
-        <button type="button" className="nm-btn nm-btn--primary" onClick={goNext}>
-          Next
+    // "Who are you inviting?" (private).
+    const count = draft.invites.length;
+    body = (
+      <StepInvite
+        invites={draft.invites}
+        formatLabel={formatOption(draft.format)?.label ?? "Match"}
+        playerLimit={draft.playerLimit}
+        viewerId={viewerId}
+        groups={groups}
+        onUpdate={(update) => setDraft((current) => ({ ...current, invites: update(current.invites) }))}
+        onOpenGroup={(group) => {
+          setGroupPicked(null);
+          setGroupMembers([]);
+          setDirection("forward");
+          setOpenGroup(group);
+        }}
+        onNewGroup={() => setNewGroup(true)}
+      />
+    );
+    footer = (
+      <>
+        <button type="button" className="nm-btn nm-btn--primary" disabled={!count} onClick={goNext}>
+          {count ? `Next · invite ${count}` : "Next"}
         </button>
-      ) : null;
+        <button
+          type="button"
+          className="nm-btn nm-btn--text"
+          onClick={() => {
+            setDraft((current) => ({ ...current, invites: [] }));
+            goNext();
+          }}
+        >
+          Skip, invite later
+        </button>
+      </>
+    );
   }
 
   return (
@@ -460,8 +559,18 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         <div className="nm-drag" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
           <div className="nm-grabber" aria-hidden="true" />
           <div className="nm-head">
-            {index > 0 && !posted ? (
-              <button type="button" className="nm-icon-btn nm-icon-btn--plain" onClick={goBack} aria-label="Back">
+            {(index > 0 || openGroup) && !posted ? (
+              <button
+                type="button"
+                className="nm-icon-btn nm-icon-btn--plain"
+                onClick={() => {
+                  if (openGroup) {
+                    setOpenGroup(null);
+                    setDirection("back");
+                  } else goBack();
+                }}
+                aria-label="Back"
+              >
                 <ChevronLeft size={22} aria-hidden="true" />
               </button>
             ) : (
@@ -483,13 +592,33 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div aria-live="polite">
           <h1 ref={titleRef} tabIndex={-1} className={`nm-title${posted ? " nm-title--center" : ""}`}>
-            {posted ? "Match posted" : TITLES[step]}
+            {posted ? "Match posted" : openGroup && step === "invite" ? "Pick from your group" : TITLES[step]}
           </h1>
         </div>
-        <div key={posted ? "done" : step} className={`nm-body nm-body--${direction}`}>
+        <div key={posted ? "done" : openGroup && step === "invite" ? "group" : step} className={`nm-body nm-body--${direction}`}>
           {body}
         </div>
         {footer ? <div className="nm-footer">{footer}</div> : null}
+        {newGroup ? (
+          // A new group, then straight back with its members invited.
+          <div className="nm-overlay">
+            <GroupDetailPage
+              groupId="new"
+              backLabel="Back to your match"
+              initialMembers={draft.invites.filter((invitee) => invitee.kind === "player").map((invitee) => ({ id: invitee.id, user_id: invitee.id, full_name: invitee.kind === "player" ? invitee.name : "" }))}
+              onBack={() => setNewGroup(false)}
+              onSaved={(saved: { members?: Record<string, unknown>[] } | undefined) => {
+                setNewGroup(false);
+                setGroupsVersion((version) => version + 1);
+                const members = (saved?.members ?? [])
+                  .map((row) => ({ id: Number(row.player_id ?? row.user_id ?? row.id), name: String(row.full_name ?? row.name ?? "Player") }))
+                  .filter((row) => Number.isFinite(row.id) && row.id !== viewerId)
+                  .map((row) => ({ kind: "player" as const, id: row.id, name: row.name, avatarUrl: null, ntrp: null }));
+                if (members.length) setDraft((current) => ({ ...current, invites: addInvitees(current.invites, members) }));
+              }}
+            />
+          </div>
+        ) : null}
       </section>
       {confirmClose ? (
         <ConfirmSheet

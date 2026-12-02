@@ -7,6 +7,8 @@ import { tipTeaser } from "../tips/tipsModel";
 import { isTipsEnabled } from "../../utils/featureFlags";
 import { googleCalendarUrl, icsContent, matchCalendarEvent } from "../matchDetails/matchDetailsModel";
 import { postedPointsCard, postedSummary, type MatchDraft } from "./createMatchModel";
+import { Avatar } from "../../components/Avatar";
+import { inviteeKey, inviteeLabel, type Invitee } from "./inviteModel";
 import type { Tip } from "../../api/tips";
 
 export interface PostedMatch {
@@ -14,6 +16,9 @@ export interface PostedMatch {
   /** The row POST /matches answered with. */
   match: Record<string, unknown>;
   shareUrl: string | null;
+  /** Private: who the invites went to, and any that didn't go. */
+  sent: Invitee[];
+  failed: Invitee[];
 }
 
 const downloadIcs = (content: string, filename: string) => {
@@ -41,6 +46,8 @@ export function StepDone({
   onInvite,
   onTip,
   onPointsHelp,
+  onRetry,
+  retrying,
 }: {
   posted: PostedMatch;
   draft: MatchDraft;
@@ -49,6 +56,9 @@ export function StepDone({
   onInvite: () => void;
   onTip: (tip: Tip, opener: HTMLElement) => void;
   onPointsHelp: () => void;
+  /** Sends the invites that didn't go again. */
+  onRetry: () => void;
+  retrying: boolean;
 }) {
   const [shareNote, setShareNote] = useState<string | null>(null);
   const [summaryLine, placeLine] = postedSummary(draft, hostLevel);
@@ -111,8 +121,41 @@ export function StepDone({
         </div>
       ) : null}
 
+      {posted.sent.length ? (
+        <div className="nm-sent">
+          <span className="nm-faces" aria-hidden="true">
+            {posted.sent.slice(0, 5).map((invitee) => (
+              <Avatar
+                key={inviteeKey(invitee)}
+                name={invitee.kind === "player" ? invitee.name : invitee.firstName}
+                src={invitee.kind === "player" ? invitee.avatarUrl : null}
+                id={invitee.kind === "player" ? invitee.id : invitee.phone}
+                size={28}
+                decorative
+              />
+            ))}
+          </span>
+          <span className="nm-sent__text">
+            {posted.sent.length} invite{posted.sent.length === 1 ? "" : "s"} sent
+          </span>
+        </div>
+      ) : null}
+      {posted.failed.length ? (
+        <div className="nm-failed nm-failed--warn" role="alert">
+          <span className="nm-option__text">
+            <span className="nm-person__name">
+              {posted.failed.length === 1 ? "1 invite didn't send" : `${posted.failed.length} invites didn't send`}
+            </span>
+            <span className="nm-option__sub">{posted.failed.map(inviteeLabel).join(", ")}</span>
+          </span>
+          <button type="button" className="nm-chip-add" disabled={retrying} onClick={onRetry}>
+            {retrying ? "Sending…" : "Try again"}
+          </button>
+        </div>
+      ) : null}
+
       <div className="nm-group">
-        <p className="nm-group__label">Fill it faster</p>
+        <p className="nm-group__label">{posted.match.match_type === "private" ? "Invite more" : "Fill it faster"}</p>
         <div className="nm-row">
           <button type="button" className="nm-soft-btn nm-soft-btn--solid" onClick={onInvite}>
             Invite players

@@ -2,6 +2,7 @@
 // recent hosted match to the next same weekday). Pure, so it's tested.
 import { normalizeVenueLabel } from "../../utils/venueLabel";
 import { BALLS_DEFAULT_CUTOFF } from "../matchDetails/matchDetailsModel";
+import type { Invitee } from "./inviteModel";
 
 export type FormatKey = "singles" | "doubles" | "dingles" | "round_robin";
 
@@ -62,6 +63,8 @@ export interface MatchDraft {
   level: LevelChoice;
   balls: boolean;
   notes: string;
+  /** Private: who to invite once it's posted. */
+  invites: Invitee[];
 }
 
 export const blankDraft = (): MatchDraft => ({
@@ -74,11 +77,12 @@ export const blankDraft = (): MatchDraft => ({
   level: { mode: "around" },
   balls: false,
   notes: "",
+  invites: [],
 });
 
 /** Whether the host has entered anything worth asking about before closing. */
 export const draftTouched = (draft: MatchDraft) =>
-  Boolean(draft.format || draft.times.length || draft.places.length || draft.notes.trim());
+  Boolean(draft.format || draft.times.length || draft.places.length || draft.notes.trim() || draft.invites.length);
 
 const pad = (value: number) => String(value).padStart(2, "0");
 const dateKey = (date: Date) => `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
@@ -154,6 +158,7 @@ export const draftFromPlayAgain = (match: PlayAgainMatch, now = new Date()): Mat
       String(match.balls ?? "").trim().toLowerCase() === "host provides" &&
       Date.parse(match.start_date_time) >= Date.parse(BALLS_DEFAULT_CUTOFF),
     notes: match.notes ?? "",
+    invites: [],
   };
 };
 
@@ -408,8 +413,10 @@ export const whereReviewLabel = (draft: MatchDraft) => {
 };
 
 /** "Open · around 4.5", "Private · invite after posting". */
-export const whoLabel = (draft: MatchDraft, hostLevel: number | null) =>
-  draft.type === "private" ? "Private · invite after posting" : `Open · ${levelLabel(draft.level, hostLevel)}`;
+export const whoLabel = (draft: MatchDraft, hostLevel: number | null) => {
+  if (draft.type === "open") return `Open · ${levelLabel(draft.level, hostLevel)}`;
+  return draft.invites.length ? `Private · ${draft.playerLimit} spots` : "Private · invite after posting";
+};
 
 // ---- Post ----
 
