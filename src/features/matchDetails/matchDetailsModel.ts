@@ -266,3 +266,13 @@ export const googleCalendarUrl = (event: MatchCalendarEvent): string => {
   if (event.timeZone) params.set("ctz", event.timeZone);
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 };
+
+/** The status card's count: "7 of 8" (bold) and " · 1 spot left", " · 2 spots left" or " · Full". */
+export const spotsSummary = (count: number, limit: number | null, open: number): { count: string; rest: string } => {
+  if (!limit) return { count: String(count), rest: " in" };
+  if (open <= 0) return { count: `${count} of ${limit}`, rest: " · Full" };
+  return { count: `${count} of ${limit}`, rest: ` · ${open} spot${open === 1 ? "" : "s"} left` };
+};
+
+/** The host's primary button while spots are open: "Fill the last spot", "Fill 3 spots". */
+export const fillLabel = (open: number): string => (open === 1 ? "Fill the last spot" : `Fill ${open} spots`);

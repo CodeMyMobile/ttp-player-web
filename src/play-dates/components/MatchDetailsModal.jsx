@@ -62,10 +62,12 @@ import { getPlayerSearchName } from "../utils/playerSearch";
 import { phoneContactHref } from "../utils/privacy";
 import { MatchWeatherChip } from "../../features/matchDetails/MatchWeatherRow";
 import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
+import { MatchStatusCard } from "../../features/matchDetails/MatchStatusCard";
 import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
 import {
   ballsLabel,
+  fillLabel,
   matchFormatTitle,
   matchVenueName,
   matchWhenParts,
@@ -3112,7 +3114,7 @@ const MatchDetailsModal = ({
         ) : (
           rows
         )}
-        {openSpotCount > 0 && (
+        {openSpotCount > 0 && !isPageLayout && (
           <section className="rounded-2xl border border-dashed border-slate-200 bg-white px-4 py-4 shadow-inner">
             <div className="flex items-center gap-2 text-sm font-semibold text-slate-600">
               <Users className="h-4 w-4 text-slate-500" />
@@ -4379,6 +4381,16 @@ const MatchDetailsModal = ({
       if (address) window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "_blank", "noopener");
     };
     const hostLine = isHost ? "Hosted by you" : `Hosted by ${hostName}`;
+    // The status card's faces: the host first, then everyone in, in the order they joined.
+    const statusPlayers = [...playersList]
+      .sort((a, b) => Number(b.isHost) - Number(a.isHost))
+      .map((player) => ({ key: String(player.id), name: player.name, photo: player.avatar || null, id: player.playerId ?? null }));
+    // "Fill the last spot": down to the ways to fill it, or the invite screen when there are none here.
+    const goToFill = () => {
+      const fill = document.getElementById("match-fill") || document.getElementById("match-fill-more");
+      if (fill) fill.scrollIntoView({ behavior: "smooth", block: "start" });
+      else handleManageInvites();
+    };
     const otherPlayers = Math.max(committedCount - 1, 0);
     const noOneJoined = showFillSuggestions && otherPlayers === 0;
     const players = suggestedPlayers.filter(
@@ -4451,107 +4463,94 @@ const MatchDetailsModal = ({
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
           <aside className="flex flex-col gap-3 lg:sticky lg:top-6 lg:col-start-2 lg:row-start-1">
-            <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
-              <p className={sectionLabel}>{isHost ? "Your match" : isJoined ? "You're playing" : "This match"}</p>
-              {(spotsLabel || waitlistState.count > 0) && (
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-                  {spotsLabel && <p className="text-2xl font-bold text-slate-900">{spotsLabel}</p>}
-                  {/* The count is public; the names are the host's, so only the host gets a
-                      link down to them. */}
-                  {waitlistState.count > 0 &&
-                    (isHost && waitlistEntries.length > 0 ? (
-                      <button
-                        type="button"
-                        onClick={() =>
-                          document
-                            .getElementById(MATCH_WAITLIST_ID)
-                            ?.scrollIntoView({ behavior: "smooth", block: "start" })
+            {isHost && !isArchived && !isCancelled ? (
+              <MatchStatusCard
+                players={statusPlayers}
+                count={committedCount}
+                limit={Number.isFinite(capacityLimit) && capacityLimit > 0 ? capacityLimit : null}
+                open={unresolvedSinglesSlot ? 1 : openSpotCount}
+                waiting={
+                  waitlistState.count > 0
+                    ? {
+                        count: waitlistState.count,
+                        onClick:
+                          waitlistEntries.length > 0
+                            ? () =>
+                                document
+                                  .getElementById(MATCH_WAITLIST_ID)
+                                  ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                            : null,
+                      }
+                    : null
+                }
+                primary={
+                  openSpotCount > 0 && canManageInvites
+                    ? { label: fillLabel(openSpotCount), onClick: goToFill }
+                    : canMessageParticipants
+                      ? {
+                          label: "Message players",
+                          icon: <MessageCircle className="h-4 w-4" aria-hidden />,
+                          onClick: () => openSmsComposer(participantPhoneRecipients, onToast),
                         }
-                        className="text-sm font-semibold text-violet-700 hover:text-violet-800"
-                      >
-                        {waitlistState.count} waiting ›
-                      </button>
-                    ) : (
-                      <p className="text-sm font-semibold text-slate-600">{waitlistState.count} waiting</p>
-                    ))}
-                </div>
-              )}
-              {fillPercent !== null && (
-                <div className="mb-4 mt-3 h-2 rounded-full bg-slate-100" aria-hidden>
-                  <div className="h-2 rounded-full bg-violet-500" style={{ width: `${fillPercent}%` }} />
-                </div>
-              )}
-              {isHost && !isArchived && !isCancelled ? (
-                (() => {
-                  // Inviting is the job while there are spots to fill. Once the match is full,
-                  // talking to the players is, and inviting drops to the secondary row.
-                  const isFullNow = remainingSpots === 0;
-                  const inviteLeads = canManageInvites && !isFullNow;
-                  const messageLeads = canMessageParticipants && !inviteLeads;
-                  const primaryClass =
-                    "inline-flex min-h-[48px] w-full items-center justify-center gap-2 rounded-xl bg-violet-500 px-4 text-[15px] font-semibold text-white transition hover:bg-violet-600";
-                  const secondaryClass =
-                    "inline-flex min-h-[44px] flex-1 items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-60";
-                  const textAction = "text-sm font-semibold text-violet-700 hover:text-violet-800";
-                  return (
-                    <div className="mt-3 flex flex-col gap-2.5">
-                      {inviteLeads && (
-                        <button type="button" onClick={handleManageInvites} className={primaryClass}>
-                          <UserPlus className="h-4 w-4" aria-hidden /> Invite players
-                        </button>
-                      )}
-                      {messageLeads && (
+                      : null
+                }
+                calendar={
+                  eventDetails ? (
+                    <AddToCalendarMenu match={match} link={shareLink || buildMatchShareUrl(match.id)} variant="soft" />
+                  ) : null
+                }
+                copy={
+                  isOpenMatch
+                    ? { label: shareCopied ? "Link copied" : "Copy link", onClick: handleCopyShareLink, disabled: !shareLinkReady }
+                    : null
+                }
+                footer={
+                  // Until Who's playing gets "Message all" (PR 4), texting the group stays here.
+                  openSpotCount > 0 && canMessageParticipants ? (
+                    <button
+                      type="button"
+                      onClick={() => openSmsComposer(participantPhoneRecipients, onToast)}
+                      className="self-start text-sm font-semibold text-violet-700 hover:text-violet-800"
+                    >
+                      Message players
+                    </button>
+                  ) : null
+                }
+              />
+            ) : (
+              <div className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_4px_16px_rgba(16,24,40,0.06)]">
+                <p className={sectionLabel}>{isJoined ? "You're playing" : "This match"}</p>
+                {(spotsLabel || waitlistState.count > 0) && (
+                  <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+                    {spotsLabel && <p className="text-2xl font-bold text-slate-900">{spotsLabel}</p>}
+                    {/* The count is public; the names are the host's, so only the host gets a
+                        link down to them. */}
+                    {waitlistState.count > 0 &&
+                      (isHost && waitlistEntries.length > 0 ? (
                         <button
                           type="button"
-                          onClick={() => openSmsComposer(participantPhoneRecipients, onToast)}
-                          className={primaryClass}
+                          onClick={() =>
+                            document
+                              .getElementById(MATCH_WAITLIST_ID)
+                              ?.scrollIntoView({ behavior: "smooth", block: "start" })
+                          }
+                          className="text-sm font-semibold text-violet-700 hover:text-violet-800"
                         >
-                          <MessageCircle className="h-4 w-4" aria-hidden /> Message players
+                          {waitlistState.count} waiting ›
                         </button>
-                      )}
-                      {(isOpenMatch || (canManageInvites && !inviteLeads)) && (
-                        <div className="flex gap-2.5">
-                          {canManageInvites && !inviteLeads && (
-                            <button type="button" onClick={handleManageInvites} className={secondaryClass}>
-                              <UserPlus className="h-4 w-4" aria-hidden /> Invite
-                            </button>
-                          )}
-                          {isOpenMatch && (
-                            <button
-                              type="button"
-                              onClick={handleCopyShareLink}
-                              disabled={!shareLinkReady}
-                              className={secondaryClass}
-                            >
-                              <Copy className="h-4 w-4" aria-hidden />{" "}
-                              {shareCopied
-                                ? "Link copied"
-                                : canManageInvites && !inviteLeads
-                                  ? "Copy link"
-                                  : "Copy share link"}
-                            </button>
-                          )}
-                        </div>
-                      )}
-                      {eventDetails && <AddToCalendarMenu match={match} link={shareLink || buildMatchShareUrl(match.id)} />}
-                      {canMessageParticipants && !messageLeads && (
-                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-3">
-                          <button
-                            type="button"
-                            onClick={() => openSmsComposer(participantPhoneRecipients, onToast)}
-                            className={textAction}
-                          >
-                            Message players
-                          </button>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()
-              ) : (
+                      ) : (
+                        <p className="text-sm font-semibold text-slate-600">{waitlistState.count} waiting</p>
+                      ))}
+                  </div>
+                )}
+                {fillPercent !== null && (
+                  <div className="mb-4 mt-3 h-2 rounded-full bg-slate-100" aria-hidden>
+                    <div className="h-2 rounded-full bg-violet-500" style={{ width: `${fillPercent}%` }} />
+                  </div>
+                )}
                 <div className="mt-4">{renderPrimaryActions()}</div>
-              )}
-            </div>
+              </div>
+            )}
             {!isHost && eventDetails && isJoined && (
               <AddToCalendarMenu match={match} link={shareLink || buildMatchShareUrl(match.id)} />
             )}
@@ -4618,7 +4617,7 @@ const MatchDetailsModal = ({
             </div>
 
             {showFillSuggestions && players.length > 0 && (
-              <div>
+              <div id="match-fill" className="scroll-mt-20">
                 <div className="flex items-baseline justify-between">
                   <p className={sectionLabel}>Players you could invite</p>
                   {canManageInvites && (
@@ -4701,7 +4700,7 @@ const MatchDetailsModal = ({
                   <div className="flex flex-col gap-4 border-t border-slate-100 p-4">{renderFillSections()}</div>
                 </details>
               ) : (
-                <div className="flex flex-col gap-4">
+                <div id="match-fill-more" className="flex scroll-mt-20 flex-col gap-4">
                   <p className={`${sectionLabel} mb-0`}>More ways to fill it</p>
                   {renderFillSections()}
                 </div>
