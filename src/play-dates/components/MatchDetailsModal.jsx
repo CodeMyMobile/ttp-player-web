@@ -68,6 +68,7 @@ import { MessageAllSheet } from "../../features/matchDetails/MessageAllSheet";
 import {
   CONTACT_STATUS_LABELS,
   contactStatuses,
+  declinedSummary,
   phoneFromQuery,
   shortReasons,
   waitingSummary,
@@ -4394,6 +4395,7 @@ const MatchDetailsModal = ({
       joinedIds,
     );
     const waiting = waitingSummary(contacts);
+    const declined = declinedSummary(contacts);
     const contactedIds = new Set(contacts.map((contact) => String(contact.playerId)));
     const isInvited = (playerId) =>
       invitedPlayerIds.has(playerId) || alreadyInvitedIds.has(playerId) || contactedIds.has(String(playerId));
@@ -4591,14 +4593,19 @@ const MatchDetailsModal = ({
                 onClick={() => setContactsOpen((open) => !open)}
                 aria-expanded={contactsOpen}
               >
-                <span>
+                <span className="md-fill__status-text">
                   {waiting ? (
-                    <>
+                    <span>
                       <b>Texted, no reply yet:</b> {waiting}
-                    </>
+                    </span>
                   ) : (
                     <b>Everyone you contacted has replied</b>
                   )}
+                  {declined ? (
+                    <span className="md-fill__declined">
+                      <b>Declined:</b> {declined}
+                    </span>
+                  ) : null}
                 </span>
                 <ChevronRight className={`h-4 w-4 flex-none text-slate-400 transition ${contactsOpen ? "rotate-90" : ""}`} aria-hidden />
               </button>

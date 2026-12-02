@@ -97,3 +97,11 @@ export const waitingSummary = (contacts: Contact[], shown = 3): string | null =>
   const more = waiting.length - shown;
   return `${waiting.slice(0, shown).join(", ")}${more > 0 ? ` +${more}` : ""}`;
 };
+
+/** "Sebastian, Maria" for everyone who said no; null when nobody has. */
+export const declinedSummary = (contacts: Contact[], shown = 3): string | null => {
+  const declined = contacts.filter((contact) => contact.status === "declined").map((contact) => firstName(contact.name));
+  if (!declined.length) return null;
+  const more = declined.length - shown;
+  return `${declined.slice(0, shown).join(", ")}${more > 0 ? ` +${more}` : ""}`;
+};

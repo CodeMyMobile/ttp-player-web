@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CONTACT_STATUS_LABELS, contactStatuses, phoneFromQuery, shortReasons, waitingSummary } from "./fillModel";
+import { CONTACT_STATUS_LABELS, contactStatuses, declinedSummary, phoneFromQuery, shortReasons, waitingSummary } from "./fillModel";
 
 test("suggestion reasons, short: matches together, the court, level", () => {
   assert.equal(shortReasons(["Played together 10 times", "Plays at Penmar", "Level 4.5"]), "10 matches together · Penmar");
@@ -43,4 +43,6 @@ test("contacted players: once each, joined beats declined beats no reply, never 
   assert.equal(contacts.length, 8);
   assert.equal(waitingSummary(contacts), "Federico, Grant, Ivy +3");
   assert.equal(waitingSummary(contacts.filter((contact) => contact.status !== "waiting")), null);
+  assert.equal(declinedSummary(contacts), "Sebastian");
+  assert.equal(declinedSummary(contacts.filter((contact) => contact.status !== "declined")), null);
 });

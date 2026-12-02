@@ -870,3 +870,14 @@ p.md-status__waiting {
   background: #fef3f2;
   color: #b42318;
 }
+
+.md-fill__status-text {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.md-fill__declined b {
+  color: #b42318;
+}
