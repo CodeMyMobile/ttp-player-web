@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { CONTACT_STATUS_LABELS, contactStatuses, declinedSummary, phoneFromQuery, shortReasons, waitingSummary } from "./fillModel";
+import { inviteList, shortReasons, timeAgo, waitingLine } from "./fillModel";
 
 test("suggestion reasons, short: matches together, the court, level", () => {
   assert.equal(shortReasons(["Played together 10 times", "Plays at Penmar", "Level 4.5"]), "10 matches together · Penmar");
@@ -11,38 +11,57 @@ test("suggestion reasons, short: matches together, the court, level", () => {
   assert.equal(shortReasons(undefined), null);
 });
 
-test("a phone number in the search becomes an invite by text; names don't", () => {
-  assert.equal(phoneFromQuery("(310) 555-1234"), "+13105551234");
-  assert.equal(phoneFromQuery("+44 7700 900123"), "+447700900123");
-  assert.equal(phoneFromQuery("310 555"), null);
-  assert.equal(phoneFromQuery("Federico"), null);
+test("time ago", () => {
+  const now = new Date("2026-12-02T18:00:00Z");
+  assert.equal(timeAgo("2026-12-02T17:59:40Z", now), "just now");
+  assert.equal(timeAgo("2026-12-02T17:55:00Z", now), "5 min ago");
+  assert.equal(timeAgo("2026-12-02T15:00:00Z", now), "3h ago");
+  assert.equal(timeAgo("2026-12-01T12:00:00Z", now), "yesterday");
+  assert.equal(timeAgo("2026-11-28T12:00:00Z", now), "4 days ago");
+  assert.equal(timeAgo(null, now), null);
+  assert.equal(timeAgo("nope", now), null);
 });
 
-test("contacted players: once each, joined beats declined beats no reply, never a raw status", () => {
-  const contacts = contactStatuses(
+test("the Invites list: once each, the best news, friendly words only", () => {
+  const now = new Date("2026-12-02T18:00:00Z");
+  const rows = inviteList(
     [
-      { playerId: 1, name: "Federico Diaz" },
-      { playerId: 2, name: "Sebastian Wu" },
-      { playerId: 3, name: "Grant Lee" },
-      { playerId: 4, name: "Hana Ito" },
+      { playerId: 1, name: "Danny Eide", status: "pending", at: "2026-12-02T17:59:50Z" },
+      { playerId: 2, name: "Sebastian Burkhardt", status: "declined", at: "2026-12-02T16:00:00Z" },
+      { playerId: 3, name: "Adam Luftig", status: "pending", at: "2026-12-02T17:00:00Z" },
+      { playerId: 4, name: "Kai Ward", status: "accepted", at: "2026-12-01T10:00:00Z" },
+      { playerId: 6, name: "Mia Chen", status: "pending", at: "2026-12-02T12:00:00Z" },
+      { playerId: null, name: "Pending invite", status: "", at: null },
     ],
     [
-      { playerId: 2, name: "Sebastian Wu", inviteStatus: "declined" },
-      { playerId: 5, name: "Ivy Park", inviteStatus: "pending" },
-      { playerId: 6, name: "Jon Bell", inviteStatus: "sms_sent" },
-      { playerId: 7, name: "Kim Roe", inviteStatus: "pending" },
-      { playerId: 8, name: "Lu Chen", inviteStatus: "pending" },
+      { playerId: 1, name: "Danny Eide", status: "sms_sent", at: "2026-12-02T10:00:00Z" },
+      { playerId: 5, name: "Grant Hill", status: "sms_sent", at: "2026-12-02T15:00:00Z" },
+      { playerId: 7, name: "Ivan Cho", status: "sms_failed", at: "2026-12-02T15:00:00Z" },
+      { playerId: 8, name: "Jade Moss", status: "missing_phone", at: "2026-12-02T15:00:00Z" },
+      { playerId: 9, name: "Hugo Bell", status: "viewed", at: "2026-12-02T14:00:00Z" },
     ],
-    [4],
+    [],
+    [6],
+    now,
   );
-  const by = Object.fromEntries(contacts.map((contact) => [contact.name, CONTACT_STATUS_LABELS[contact.status]]));
-  assert.equal(by["Federico Diaz"], "Texted · no reply yet");
-  assert.equal(by["Sebastian Wu"], "Declined");
-  assert.equal(by["Hana Ito"], "Joined");
-  assert.equal(by["Jon Bell"], "Texted · no reply yet");
-  assert.equal(contacts.length, 8);
-  assert.equal(waitingSummary(contacts), "Federico, Grant, Ivy +3");
-  assert.equal(waitingSummary(contacts.filter((contact) => contact.status !== "waiting")), null);
-  assert.equal(declinedSummary(contacts), "Sebastian");
-  assert.equal(declinedSummary(contacts.filter((contact) => contact.status !== "declined")), null);
+  assert.deepEqual(
+    rows.map((row) => [row.name, row.label]),
+    [
+      ["Danny Eide", "Invited · just now"],
+      ["Adam Luftig", "Invited · 1h ago"],
+      ["Grant Hill", "Texted · no reply yet"],
+      ["Hugo Bell", "Texted · no reply yet"],
+      ["Pending invite", "Invited"],
+      ["Ivan Cho", "Text didn't send"],
+      ["Jade Moss", "No mobile number"],
+      ["Mia Chen", "Waitlisted"],
+      ["Kai Ward", "Joined"],
+      ["Sebastian Burkhardt", "Can't make it"],
+    ],
+  );
+  assert.ok(rows.every((row) => !/sms_|pending|declined|accepted|missing/.test(row.label)));
+  assert.equal(waitingLine(rows), "5 invited · waiting for a reply");
+  assert.equal(waitingLine([]), null);
+  // In the match beats anything the invite says.
+  assert.equal(inviteList([{ playerId: 2, name: "S", status: "declined" }], [], [2], [], now)[0].label, "Joined");
 });
