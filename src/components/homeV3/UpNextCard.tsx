@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { buildMatchShareUrl } from "../../utils/shareLinks";
-import type { UpNextCardModel } from "./upNextModel";
+import type { UpNextCardModel, UpNextPlayers } from "./upNextModel";
 import { WeatherIcon } from "./WeatherIcon";
 
 const Check = () => (
@@ -16,10 +16,39 @@ const Chevron = () => (
   </svg>
 );
 
+/** Overlapping faces (initials without a photo), "+N", an empty seat while spots are open, then the count. */
+function PlayersRow({ players }: { players: UpNextPlayers }) {
+  return (
+    <>
+      <span className="home-v3-upnext__faces" role="img" aria-label={players.ariaLabel}>
+        {players.avatars.map((avatar) =>
+          avatar.photoUrl ? (
+            <img key={avatar.key} className="home-v3-upnext__face" src={avatar.photoUrl} alt="" aria-hidden="true" />
+          ) : (
+            <span key={avatar.key} className="home-v3-upnext__face home-v3-upnext__face--initials" aria-hidden="true">
+              {avatar.initials}
+            </span>
+          ),
+        )}
+        {players.more ? (
+          <span className="home-v3-upnext__face home-v3-upnext__face--more" aria-hidden="true">+{players.more}</span>
+        ) : null}
+        {players.open > 0 ? <span className="home-v3-upnext__face home-v3-upnext__face--open" aria-hidden="true" /> : null}
+      </span>
+      <span className="home-v3-upnext__count" aria-hidden="true">
+        <strong>{players.countText}</strong>
+        {players.restText}
+      </span>
+    </>
+  );
+}
+
 /**
- * Home v3's "Up next": a light lavender card with what's next, "You're in", the time, one
- * detail line, "Share to fill" while a match has spots open (else Directions alone), and
- * "Then …" for the booking after it. Nothing booked this week: a short line and Find a game.
+ * Home v3's "Up next": a light lavender card with what's next, "You're in", the time, the
+ * venue and forecast, then for a match who's in (faces and "7 of 8 in · 1 spot left", which
+ * opens the match's player list). Share (Invite for the host) while a match has spots open,
+ * else Directions alone, full width. "Then …" for the booking after it. Nothing booked this
+ * week: a short line and Find a game.
  */
 export function UpNextCard({ card, loading }: { card: UpNextCardModel | null; loading: boolean }) {
   const [shareNote, setShareNote] = useState("");
@@ -39,19 +68,21 @@ export function UpNextCard({ card, loading }: { card: UpNextCardModel | null; lo
     );
   }
 
-  // The detail line, with the forecast (icon and coloured text) in its place.
-  const { before, weather, after } = card.detailParts;
+  // The detail line: the venue (cut short with an ellipsis), then the forecast in full.
+  const { before, weather } = card.detailParts;
   const detail = weather ? (
-    <span className="home-v3-upnext__detail">
-      {before ? `${before} · ` : ""}
+    <span className="home-v3-upnext__detail home-v3-upnext__detail--one">
+      {before ? <span className="home-v3-upnext__venue">{before}</span> : null}
+      {before ? <span className="home-v3-upnext__sep"> · </span> : null}
       <span className={`home-v3-wx${weather.warm ? " home-v3-wx--warm" : ""}`}>
         {weather.icon ? <WeatherIcon kind={weather.icon} /> : null}
         {weather.text}
       </span>
-      {after ? ` · ${after}` : ""}
     </span>
   ) : card.detail ? (
-    <span className="home-v3-upnext__detail">{card.detail}</span>
+    <span className="home-v3-upnext__detail home-v3-upnext__detail--one">
+      <span className="home-v3-upnext__venue">{card.detail}</span>
+    </span>
   ) : null;
 
   const share = async () => {
@@ -87,6 +118,17 @@ export function UpNextCard({ card, loading }: { card: UpNextCardModel | null; lo
           {detail}
         </div>
       )}
+      {card.players ? (
+        card.playersHref ? (
+          <Link className="home-v3-upnext__players" to={card.playersHref} state={{ focus: "players" }}>
+            <PlayersRow players={card.players} />
+          </Link>
+        ) : (
+          <div className="home-v3-upnext__players">
+            <PlayersRow players={card.players} />
+          </div>
+        )
+      ) : null}
       {card.shareMatchId || card.directionsUrl ? (
         <div className="home-v3-upnext__actions">
           {card.shareMatchId ? (

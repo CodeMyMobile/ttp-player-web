@@ -128,6 +128,17 @@ export const myMatchesToWeekItems = (rows: unknown, identities: Set<string>, day
     if (!isActiveInMatch(match, identities)) return [];
     const start = readStart(match.start_date_time, "instant");
     if (!start || !isInWeek(start.dayKey, days)) return [];
+    const active = asRows(match.participants).filter((participant) => ACTIVE_PARTICIPANT_STATUSES.has(String(participant.status)));
+    const roster = active
+      .map((participant) =>
+        isMe(identities, participant, "player_id")
+          ? personFrom(participant, "player_id") ?? { id: idOf(participant.player_id), name: "You", photoUrl: null }
+          : personFrom(participant, "player_id"),
+      )
+      .filter((person): person is WeekPerson => Boolean(person));
+    const iHost =
+      matchesViewer(identities, match.host_id) ||
+      active.some((participant) => String(participant.status) === "hosting" && isMe(identities, participant, "player_id"));
     return [
       {
         id: `match:${match.id}`,
@@ -148,6 +159,8 @@ export const myMatchesToWeekItems = (rows: unknown, identities: Set<string>, day
         actions: ["open"],
         href: `/matches/${match.id}`,
         raw: match,
+        roster,
+        iHost,
       },
     ];
   });

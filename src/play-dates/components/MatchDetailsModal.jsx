@@ -906,10 +906,14 @@ const MatchDetailsModal = ({
   initialStatus,
   onViewPlayerProfile,
   openSuggestTime = false,
+  // Opened from home's players row: start at the player list.
+  focusPlayers = false,
   // "page" renders the match as a full page (the /matches/:id route) instead of a modal.
   layout = "modal",
 }) => {
   const isPageLayout = layout === "page";
+  const playersSectionRef = useRef(null);
+  const focusedPlayersRef = useRef(false);
   const normalizedInitialStatus = initialStatus || "details";
   const [status, setStatus] = useState(normalizedInitialStatus);
   const [joining, setJoining] = useState(false);
@@ -2383,6 +2387,17 @@ const MatchDetailsModal = ({
       setInvitingPlayerId(null);
     }
   };
+
+  // From home's players row: scroll to the player list once, when the match has drawn.
+  useEffect(() => {
+    if (!focusPlayers || focusedPlayersRef.current || !isOpen || !match || status !== "details") return undefined;
+    const frame = requestAnimationFrame(() => {
+      if (!playersSectionRef.current) return;
+      focusedPlayersRef.current = true;
+      playersSectionRef.current.scrollIntoView({ block: "start" });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [focusPlayers, isOpen, match, status]);
 
   if (!isOpen || !match) return null;
 
@@ -4254,7 +4269,7 @@ const MatchDetailsModal = ({
             )}
           </section>
 
-          <section className="space-y-3">
+          <section ref={playersSectionRef} className="scroll-mt-20 space-y-3">
             <div className="flex items-center gap-2">
               <Users className="h-4 w-4 text-emerald-500" />
               <p className="text-sm font-black text-gray-900">

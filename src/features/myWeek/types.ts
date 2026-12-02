@@ -74,6 +74,13 @@ export interface WeekItem {
   refKey?: string;
   /** For a workout: ticked done today. */
   done?: boolean;
+  /**
+   * For a match: everyone in it (hosting or confirmed) in the API's order, this player
+   * included (named "You" when their row has no name), for the avatar row.
+   */
+  roster?: WeekPerson[];
+  /** For a match: this player is hosting it. */
+  iHost?: boolean;
 }
 
 export interface WeekDayItems {
