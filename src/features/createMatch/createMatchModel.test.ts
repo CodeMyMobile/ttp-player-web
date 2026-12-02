@@ -246,3 +246,30 @@ test("posted: the points card and summary", () => {
   const draft = { ...blankDraft(), format: "dingles" as const, times: [{ date: "2026-12-05", time: "15:00" }], places: [{ location_text: "Penmar Recreation Center", latitude: null, longitude: null }] };
   assert.deepEqual(postedSummary(draft, 4.5), ["Dingles · Sat, Dec 5 · 3:00–5:00 PM", "Penmar Recreation Center · open · around 4.5"]);
 });
+
+import { cardWhoLabel, combineIcs, copyForAnother, hasOptions, postButtonLabel, postCount, shiftWeeks } from "./createMatchModel";
+
+test("several matches and repeat weekly", () => {
+  const draft = {
+    ...blankDraft(),
+    format: "doubles" as const,
+    times: [{ date: "2026-12-29", time: "18:00" }, { date: "2026-12-30", time: "09:00" }],
+    places: [{ location_text: "Penmar", latitude: null, longitude: null }],
+  };
+  assert.deepEqual(shiftWeeks(draft, 1).times, [{ date: "2027-01-05", time: "18:00" }, { date: "2027-01-06", time: "09:00" }]);
+  assert.equal(hasOptions(draft), true);
+  const copy = copyForAnother({ ...draft, invites: [{ kind: "phone", phone: "+13105550142", firstName: "Sam" }] });
+  assert.equal(copy.invites.length, 1);
+  assert.equal(postCount([draft, draft], true), 8);
+  assert.equal(postButtonLabel([draft], false), "Post match");
+  assert.equal(postButtonLabel([draft], true), "Post 4 matches");
+  assert.equal(postButtonLabel([draft, draft], false), "Post 2 matches");
+  assert.equal(postButtonLabel([{ ...draft, type: "private", invites: copy.invites }], false), "Post and send 1 invite");
+  assert.equal(cardWhoLabel({ ...draft, type: "private" }, 4.5), "Private · invite after posting");
+  assert.equal(cardWhoLabel({ ...draft, type: "private", invites: copy.invites }, 4.5), "Private · 1 invited");
+  const ics = (uid: string) => ["BEGIN:VCALENDAR", "VERSION:2.0", "BEGIN:VEVENT", `UID:${uid}`, "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+  const both = combineIcs([ics("a"), ics("b")]);
+  assert.equal(both.match(/BEGIN:VEVENT/g)?.length, 2);
+  assert.ok(both.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"));
+  assert.ok(both.endsWith("END:VCALENDAR"));
+});

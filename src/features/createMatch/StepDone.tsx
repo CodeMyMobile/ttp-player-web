@@ -6,7 +6,7 @@ import { useHomeTips } from "../../components/homeV3/TipsRow";
 import { tipTeaser } from "../tips/tipsModel";
 import { isTipsEnabled } from "../../utils/featureFlags";
 import { googleCalendarUrl, icsContent, matchCalendarEvent } from "../matchDetails/matchDetailsModel";
-import { postedPointsCard, postedSummary, type MatchDraft } from "./createMatchModel";
+import { combineIcs, postedPointsCard, postedSummary, type FormatKey, type MatchDraft } from "./createMatchModel";
 import { Avatar } from "../../components/Avatar";
 import { inviteeKey, inviteeLabel, type Invitee } from "./inviteModel";
 import type { Tip } from "../../api/tips";
@@ -19,6 +19,8 @@ export interface PostedMatch {
   /** Private: who the invites went to, and any that didn't go. */
   sent: Invitee[];
   failed: Invitee[];
+  /** "Doubles · Sat, Dec 5 · 3:00–5:00 PM", for the list when several were posted. */
+  label: string;
 }
 
 const downloadIcs = (content: string, filename: string) => {
@@ -216,6 +218,139 @@ export function StepDone({
                 <span style={{ width: `${(points.used / points.cap) * 100}%` }} />
               </span>
             )}
+          </div>
+          <button type="button" className="nm-pts__link" onClick={onPointsHelp}>
+            How points work
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Several matches posted (or one repeated weekly): the list, each with View; one calendar file
+ * for all of them (Apple, Outlook; Google takes one event per link, so it's on each match's
+ * page); invites sent; anything that didn't post, to try again; and the points card.
+ */
+export function StepDoneAll({
+  all,
+  notPosted,
+  format,
+  context,
+  onView,
+  onPointsHelp,
+  onRetryInvites,
+  retryingInvites,
+  onRetryPosts,
+  retryingPosts,
+}: {
+  all: PostedMatch[];
+  /** Labels of the matches that didn't post. */
+  notPosted: string[];
+  /** For the points card's player rule: the first match's format. */
+  format: FormatKey | null;
+  context: MatchCreateContext | null;
+  onView: (id: number) => void;
+  onPointsHelp: () => void;
+  onRetryInvites: () => void;
+  retryingInvites: boolean;
+  onRetryPosts: () => void;
+  retryingPosts: boolean;
+}) {
+  const files = all
+    .map((posted) => matchCalendarEvent(posted.match, posted.shareUrl))
+    .filter((event): event is NonNullable<typeof event> => Boolean(event))
+    .map((event) => icsContent(event));
+  const calendar = files.length ? combineIcs(files) : null;
+  const sent = all.flatMap((posted) => posted.sent);
+  const failedInvites = all.flatMap((posted) => posted.failed);
+  const points = postedPointsCard(context?.points, format);
+
+  return (
+    <div className="nm-when nm-done">
+      <div className="nm-done__hero">
+        <span className="nm-done__tick" aria-hidden="true">
+          <Check size={28} strokeWidth={3} />
+        </span>
+      </div>
+
+      <ul className="nm-posted">
+        {all.map((posted) => (
+          <li key={posted.id} className="nm-posted__row">
+            <span className="nm-posted__label">{posted.label}</span>
+            <button type="button" className="nm-link" onClick={() => onView(posted.id)}>
+              View
+            </button>
+          </li>
+        ))}
+      </ul>
+
+      {notPosted.length ? (
+        <div className="nm-failed nm-failed--warn" role="alert">
+          <span className="nm-option__text">
+            <span className="nm-person__name">{notPosted.length === 1 ? "1 match didn't post" : `${notPosted.length} matches didn't post`}</span>
+            <span className="nm-option__sub">{notPosted.join("; ")}</span>
+          </span>
+          <button type="button" className="nm-chip-add" disabled={retryingPosts} onClick={onRetryPosts}>
+            {retryingPosts ? "Posting…" : "Try again"}
+          </button>
+        </div>
+      ) : null}
+
+      {calendar ? (
+        <div className="nm-group">
+          <p className="nm-group__label">Add {all.length === 1 ? "it" : `all ${all.length}`} to your calendar</p>
+          <div className="nm-row">
+            <button type="button" className="nm-soft-btn" onClick={() => downloadIcs(calendar, "matches.ics")}>
+              <Calendar size={16} aria-hidden="true" />
+              Apple
+            </button>
+            <button type="button" className="nm-soft-btn" onClick={() => downloadIcs(calendar, "matches.ics")}>
+              <Calendar size={16} aria-hidden="true" />
+              Outlook
+            </button>
+          </div>
+          <p className="nm-help">For Google Calendar, use Add to calendar on each match.</p>
+        </div>
+      ) : null}
+
+      {sent.length ? (
+        <p className="nm-sent">
+          {sent.length} invite{sent.length === 1 ? "" : "s"} sent
+        </p>
+      ) : null}
+      {failedInvites.length ? (
+        <div className="nm-failed nm-failed--warn" role="alert">
+          <span className="nm-option__text">
+            <span className="nm-person__name">
+              {failedInvites.length === 1 ? "1 invite didn't send" : `${failedInvites.length} invites didn't send`}
+            </span>
+            <span className="nm-option__sub">{Array.from(new Set(failedInvites.map(inviteeLabel))).join(", ")}</span>
+          </span>
+          <button type="button" className="nm-chip-add" disabled={retryingInvites} onClick={onRetryInvites}>
+            {retryingInvites ? "Sending…" : "Try again"}
+          </button>
+        </div>
+      ) : null}
+
+      {points ? (
+        <div className="nm-pts">
+          <div className="nm-pts__head">
+            <span className="nm-pts__icon" aria-hidden="true">
+              <Coins size={20} />
+            </span>
+            <span className="nm-pts__text">
+              <span className="nm-pts__title">{points.title.replace("for hosting", "for each one you host")}</span>
+              <span className="nm-pts__value">{points.value}</span>
+            </span>
+          </div>
+          <ul className="nm-pts__facts">
+            <li>{points.needs}</li>
+            <li>We'll text you when your points land</li>
+          </ul>
+          <div className="nm-pts__month">
+            <span>{points.month}</span>
           </div>
           <button type="button" className="nm-pts__link" onClick={onPointsHelp}>
             How points work
