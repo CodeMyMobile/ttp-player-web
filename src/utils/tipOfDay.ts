@@ -8,6 +8,8 @@ export interface TipVideo {
   channel: string | null;
   /** "4:12", once the durations call has landed. */
   duration?: string | null;
+  /** Where it opens, when not YouTube: our own tips open their page in the app ("/tips/<slug>"). */
+  href?: string;
 }
 
 const DAY_MS = 86_400_000;

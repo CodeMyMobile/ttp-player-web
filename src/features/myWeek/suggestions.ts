@@ -299,7 +299,7 @@ export const videoSuggestions = (days: WeekDay[], videos: TipVideo[]): WeekItem[
         people: [],
         reason: null,
         actions: ["watch", "skip"],
-        href: `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`,
+        href: video.href ?? `https://www.youtube.com/watch?v=${encodeURIComponent(video.videoId)}`,
         raw: video,
       },
     ];

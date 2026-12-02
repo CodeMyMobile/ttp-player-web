@@ -207,7 +207,9 @@ const MyWeekPage = () => {
             if (!item.href) return;
             if (item.type === "watch") {
               trackAction("watch", item);
-              window.open(item.href, "_blank", "noopener");
+              // Our own tips open in the app; YouTube's in a new tab.
+              if (item.href.startsWith("/")) navigate(item.href);
+              else window.open(item.href, "_blank", "noopener");
             } else navigate(item.href);
           }}
         >

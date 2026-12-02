@@ -17,6 +17,9 @@ import { fetchTipVideos, hasYouTubeKey } from "../../api/youtube";
 import { playerLevelOf } from "../../utils/groupLessonLevelFit";
 import { getStoredMatchProfile } from "../../utils/matchProfile";
 import { readCachedTips } from "../../utils/tipOfDay";
+import { listTips } from "../../api/tips";
+import { isTipsEnabled } from "../../utils/featureFlags";
+import { tipAsVideo } from "../tips/tipsModel";
 import { DEFAULT_RADIUS_MILES, getStoredLocation, getStoredLocationRadius } from "../../utils/userLocation";
 import { createMyWeekStore } from "./myWeekStore";
 import type { WeekDayItems, WeekItem } from "./types";
@@ -184,7 +187,14 @@ const suggestionsFetcher = async (): Promise<SuggestionsLoad> => {
               await fetchUpcomingGroupLessons({ token, perPage: 50, page: 1, position, filters: { dateStart, dateEnd } }),
             ).lessons
           : [],
-      videos: async () => (hasYouTubeKey() ? readCachedTips() ?? (await fetchTipVideos()) : []),
+      // Our own tips once any are published (VITE_TIPS), else YouTube's.
+      videos: async () => {
+        if (isTipsEnabled()) {
+          const tips = await listTips().catch(() => []);
+          if (tips.length) return tips.map(tipAsVideo);
+        }
+        return hasYouTubeKey() ? readCachedTips() ?? (await fetchTipVideos()) : [];
+      },
     },
     identities,
     slots,
