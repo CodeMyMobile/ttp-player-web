@@ -21,6 +21,7 @@ const FLAG_OVERRIDES = {
   shopbooking: "ttp_flag_shop_booking",
   homev3: "ttp_flag_home_v3",
   shoprackets: "ttp_flag_shop_rackets",
+  tips: "ttp_flag_tips",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -94,6 +95,11 @@ export const isHomePointsEnabled = () =>
 // booking at /<shop>/restring. Default OFF; ?shopbooking=1 turns it on for one browser.
 export const isShopBookingV2Enabled = () =>
   truthy(import.meta.env?.VITE_SHOP_BOOKING_V2) || isOverridden(FLAG_OVERRIDES.shopbooking);
+
+// VITE_TIPS gates our own tip videos (ttp-api /tips, uploaded in the admin) on home v3 (a
+// row of thumbnails) and in My Week (they replace YouTube's tip of the day once any are
+// published). The /tips pages work either way. Default OFF; ?tips=1 turns it on for one browser.
+export const isTipsEnabled = () => truthy(import.meta.env?.VITE_TIPS) || isOverridden(FLAG_OVERRIDES.tips);
 
 // VITE_SHOP_RACKETS gates rackets on the shop's page: a Rackets section after the top card
 // (with reviews, hours, address and about as short rows below it), a racket page at

@@ -37,6 +37,8 @@ import LoginPage from "./pages/LoginPage";
 import OAuthPhoneCapture, { shouldCaptureProfilePhone } from "./components/OAuthPhoneCapture";
 import LessonInvitePage from "./pages/LessonInvitePage";
 import CoachProfilePage from "./pages/CoachProfilePage";
+import TipsPage from "./pages/TipsPage";
+import TipPage from "./pages/TipPage";
 import PlayerProfilePage from "./pages/PlayerProfilePage";
 import PublicProfilePage from "./pages/PublicProfilePage";
 import HitRequestPage from "./pages/HitRequestPage";
@@ -751,6 +753,8 @@ const AppRoutes = () => (
       path="/coaches/:id"
       element={<CoachProfilePage />}
     />
+    <Route path="/tips" element={<TipsPage />} />
+    <Route path="/tips/:slug" element={<TipPage />} />
     <Route
       path="/coaches/:id/book"
       element={<CoachProfilePage bookMode />}

@@ -4,6 +4,7 @@ import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
 import { ComingUp, useComingUp } from "../components/homeV3/ComingUp";
+import { TipsRow, useHomeTips } from "../components/homeV3/TipsRow";
 import { LessonsAndCoaches } from "../components/homeV3/LessonsAndCoaches";
 import { homeCoachRows, homeLessonRows, tennisPlanCoachIds } from "../components/homeV3/lessonsModel";
 import { useHomeCoaches } from "../components/homeV3/useHomeCoaches";
@@ -29,7 +30,7 @@ import { bookedKeysFromWeekItems } from "../utils/homeBookingState";
 import { DEFAULT_HOME_RADIUS_MILES, findPlayersHref } from "../utils/homePlayerSuggestions";
 import { PointsChip } from "../features/points/PointsChip";
 import { useHomePoints } from "../features/points/useHomePoints";
-import { isHomeFindPlayersEnabled, isHomePointsEnabled } from "../utils/featureFlags";
+import { isHomeFindPlayersEnabled, isHomePointsEnabled, isTipsEnabled } from "../utils/featureFlags";
 import "./HomeV3Page.css";
 
 /**
@@ -112,6 +113,8 @@ export default function HomeV3Page() {
 
   // Coming up: leagues still taking sign-ups.
   const comingUp = useComingUp(Boolean(viewerId));
+  // Tips: our own tip videos (VITE_TIPS), once any are published.
+  const tips = useHomeTips(isTipsEnabled());
 
   return (
     <div className="player-home home-v3">
@@ -138,6 +141,7 @@ export default function HomeV3Page() {
           coachesLoading={coachData.loading}
           onOpenCoaches={() => setCoachesOpened(true)}
         />
+        <TipsRow tips={tips} />
         <ComingUp rows={comingUp} />
       </main>
 
