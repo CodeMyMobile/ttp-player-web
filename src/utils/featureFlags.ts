@@ -20,6 +20,7 @@ const FLAG_OVERRIDES = {
   homepoints: "ttp_flag_home_points",
   shopbooking: "ttp_flag_shop_booking",
   homev3: "ttp_flag_home_v3",
+  shoprackets: "ttp_flag_shop_rackets",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -93,6 +94,13 @@ export const isHomePointsEnabled = () =>
 // booking at /<shop>/restring. Default OFF; ?shopbooking=1 turns it on for one browser.
 export const isShopBookingV2Enabled = () =>
   truthy(import.meta.env?.VITE_SHOP_BOOKING_V2) || isOverridden(FLAG_OVERRIDES.shopbooking);
+
+// VITE_SHOP_RACKETS gates rackets on the shop's page: a Rackets section after the top card
+// (with reviews, hours, address and about as short rows below it), a racket page at
+// /<shop>/rackets/<model>, and buying one in the app. Needs VITE_SHOP_BOOKING_V2 (the page
+// layout it goes in). Default OFF; ?shoprackets=1 turns it on for one browser.
+export const isShopRacketsEnabled = () =>
+  truthy(import.meta.env?.VITE_SHOP_RACKETS) || isOverridden(FLAG_OVERRIDES.shoprackets);
 
 // VITE_VENDOR_PAGE gates the redesigned public vendor page at /:vendorSlug. Default OFF: when
 // unset/false the existing RestringingPlayerFlow renders for vendor links unchanged.

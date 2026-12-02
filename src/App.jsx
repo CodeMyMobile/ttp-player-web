@@ -81,6 +81,7 @@ import PlayerCoachListPage from "./pages/PlayerCoachListPage";
 import RestringingClaimPage from "./restringing/RestringingClaimPage";
 import RestringingPlayerFlow from "./restringing/RestringingPlayerFlow";
 import VendorPublicPage from "./restringing/VendorPublicPage";
+import RacketDetailPage from "./restringing/rackets/RacketDetailPage.jsx";
 import RestringBookingPage from "./restringing/booking/RestringBookingPage";
 import { resolveShareHostId } from "./play-dates/utils/multiMatchCreate";
 import { getScrollResetKey } from "./utils/routerScroll";
@@ -692,6 +693,9 @@ const AppRoutes = () => (
     {/* The restring booking screen (VITE_SHOP_BOOKING_V2; it sends the player back to the
         shop page when the flag is off). Before /:vendorSlug, which would otherwise not match. */}
     <Route path="/:vendorSlug/restring" element={<RestringBookingPage />} />
+    {/* A racket the shop sells (VITE_SHOP_RACKETS); it sends the player to the shop page when
+        the flag is off. */}
+    <Route path="/:vendorSlug/rackets/:modelKey" element={<RacketDetailPage />} />
     <Route
       path="/:vendorSlug"
       element={isVendorPageEnabled() ? <VendorPublicPage /> : <RestringingPlayerFlow />}

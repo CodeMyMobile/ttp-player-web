@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronLeft, Lightbulb, MessageCircle, Minus, Navigation, Phone, Plus, Share2, X } from "lucide-react";
+import { Check, ChevronDown, ChevronLeft, Lightbulb, MessageCircle, Minus, Navigation, Phone, Plus, Share2, X } from "lucide-react";
 import AppNav from "../components/AppNav.jsx";
 import { useAuth } from "../context/AuthContext.jsx";
 import { useAuthDrawer } from "../context/AuthDrawerContext.jsx";
@@ -30,7 +30,8 @@ import { findVendorBySlug, vendorBookingPath, vendorSlug } from "./vendorProfile
 import VendorWalletCard from "./VendorWalletCard.jsx";
 import StringQuizSheet from "./StringQuizSheet.jsx";
 import VendorPointsLine from "./VendorPointsLine.jsx";
-import { isShopBookingV2Enabled } from "../utils/featureFlags";
+import { isShopBookingV2Enabled, isShopRacketsEnabled } from "../utils/featureFlags";
+import ShopRacketsSection from "./rackets/ShopRacketsSection.jsx";
 import { pointsExplainerRows } from "./pointsExplainer.js";
 import "./VendorPublicPage.css";
 
@@ -133,14 +134,15 @@ function Stars({ rating }) {
 }
 
 // Google attribution: the author's name, a link back to Google, and the review text unaltered.
-function ReviewsSection({ vendor }) {
+// `bare`: inside the shop page's short rows, without its own heading (the row says it).
+function ReviewsSection({ vendor, bare = false }) {
   const reviews = googleReviewsForVendor(vendor).slice(0, 3);
   const mapsUri = clean(vendor.google?.google_maps_uri);
   if (!vendor.google || (!reviews.length && !hasGoogleSummary(vendor))) return null;
 
   return (
-    <section className="vp-card" id="reviews">
-      <div className="vp-reviews-top">
+    <section className="vp-card" id={bare ? undefined : "reviews"}>
+      {bare ? null : <div className="vp-reviews-top">
         <div>
           <h2>Reviews</h2>
           <span className="vp-muted vp-small">From Google</span>
@@ -154,7 +156,7 @@ function ReviewsSection({ vendor }) {
             </span>
           </div>
         ) : null}
-      </div>
+      </div>}
       {reviews.length ? (
         <div className="vp-reviews-grid">
           {reviews.map((review, index) => (
@@ -647,8 +649,89 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
     </>
   );
 
+  // With rackets on the page: reviews, hours, address, about and contact as short rows that
+  // open in place, so the rackets come first.
+  const infoRow = (key, label, value, body, id) => (body ? (
+    <details className="vp-info-row" key={key} id={id}>
+      <summary>
+        <span className="vp-info-row__label">{label}</span>
+        <span className="vp-info-row__value">{value}</span>
+        <ChevronDown size={18} className="vp-info-row__chev" aria-hidden="true" />
+      </summary>
+      <div className="vp-info-row__body">{body}</div>
+    </details>
+  ) : null);
+  const reviewsBody = <ReviewsSection vendor={vendor} bare />;
+  const infoRows = [
+    vendor.google && (hasGoogleSummary(vendor) || googleReviewsForVendor(vendor).length)
+      ? infoRow(
+        "reviews",
+        "Reviews",
+        hasGoogleSummary(vendor)
+          ? `★ ${Number(vendor.google.rating).toFixed(1)} · ${Number(vendor.google.user_ratings_total)} Google reviews`
+          : "From Google",
+        reviewsBody,
+        "reviews",
+      )
+      : null,
+    hours
+      ? infoRow(
+        "hours",
+        "Hours",
+        openStatus ? openStatus.label : "This week",
+        <div className="vp-hours">
+          {hours.map((day) => (
+            <div key={day.key} className={day.key === openStatus?.todayKey ? "is-today" : ""}>
+              <span>{day.label}{day.key === openStatus?.todayKey ? " · today" : ""}</span>
+              <span>{day.text}</span>
+            </div>
+          ))}
+        </div>,
+      )
+      : null,
+    address || collection
+      ? infoRow(
+        "address",
+        "Address",
+        address || "Drop-off & pickup",
+        <>
+          {directions ? <a className="vp-small" href={directions} target="_blank" rel="noreferrer">Get directions ↗</a> : null}
+          {collection ? (
+            <>
+              <div className="vp-step-h">Drop-off &amp; pickup</div>
+              <p className="vp-body">{collection}</p>
+            </>
+          ) : null}
+        </>,
+      )
+      : null,
+    aboutCard
+      ? infoRow("about", "About", description || "About the shop", (
+        <>
+          {description ? <p className="vp-lead">{description}</p> : null}
+          {website || googleBusinessHref ? (
+            <div className="vp-links">
+              {website ? <a href={website} target="_blank" rel="noreferrer">{webLabel(website)} ↗</a> : null}
+              {googleBusinessHref ? <a href={googleBusinessHref} target="_blank" rel="noreferrer">Google Business profile ↗</a> : null}
+            </div>
+          ) : null}
+        </>
+      ))
+      : null,
+    contactRows.length
+      ? infoRow("contact", "Contact", contactRows.map(([label]) => label).join(" · "), (
+        <div className="vp-rows">
+          {contactRows.map(([label, value]) => (
+            <div key={label}><span>{label}</span>{value}</div>
+          ))}
+        </div>
+      ))
+      : null,
+  ].filter(Boolean);
+
   if (shopBookingV2) {
     const bookPath = vendorBookingPath(vendor) || `/${slug}/restring`;
+    const shopRackets = isShopRacketsEnabled();
     return (
       <div className="dashboard-page vp-page vp-page--v2">
         {/* As on home: no truncated wordmark, and no "New match" on a shop page on phones.
@@ -702,10 +785,20 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
         </section>
 
         <main className="vp-wrap vp-stack">
-          <VendorPointsLine vendor={vendor} isAuthenticated={isAuthenticated} explainer={pointsExplainerCard} />
-          <ReviewsSection vendor={vendor} />
-          {aboutCard}
-          {placeCards}
+          {shopRackets ? (
+            <>
+              <ShopRacketsSection vendor={vendor} slug={slug} />
+              <VendorPointsLine vendor={vendor} isAuthenticated={isAuthenticated} explainer={pointsExplainerCard} />
+              {infoRows.length ? <section className="vp-card vp-info">{infoRows}</section> : null}
+            </>
+          ) : (
+            <>
+              <VendorPointsLine vendor={vendor} isAuthenticated={isAuthenticated} explainer={pointsExplainerCard} />
+              <ReviewsSection vendor={vendor} />
+              {aboutCard}
+              {placeCards}
+            </>
+          )}
         </main>
       </div>
     );

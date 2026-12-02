@@ -283,6 +283,9 @@ function StripePaymentForm({ clientSecret, totalLabel, onPaid, disabled }) {
 
 // checkoutHandoff: an order already chosen on the public vendor page — { vendor, tierId, item,
 // summary, onBack }. The flow opens straight on checkout and submits that item as-is.
+// A racket bought on the shop's page (VITE_SHOP_RACKETS) adds `items` (the racket, and its
+// string job when strung; submitted as-is) and `purchase` ({ title, racketCents, stringCents,
+// stringLabel, subtotalCents, taxCents, strung }) for the summary; tierId is null unstrung.
 export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "", checkoutHandoff = null }) {
   const location = useLocation();
   const navigate = useNavigate();
@@ -291,6 +294,8 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   const { isAuthenticated, loading: authLoading, logout } = useAuth();
   const authDrawer = useAuthDrawer();
   const [screen, setScreen] = useState(checkoutHandoff ? "checkout" : "home");
+  // A racket from the shop's page: priced and summed up as a racket, with no add-ons.
+  const racketPurchase = checkoutHandoff?.purchase || null;
   // A handed-off order with a chosen string starts checkout on that string and gauge, so the
   // price shown before the server's quote is that string's, not the service's first string.
   const handoffString = checkoutHandoff?.item?.string_selection === "specified" && checkoutHandoff.item.string_id
@@ -432,10 +437,14 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
     ? perRacketItems.map((item) => catalog.find((row) => String(row.id) === String(item.stringId)) || null)
     : Array.from({ length: quantity }, () => selectedString)
   ).map((string) => restringUnitPrice(tier, string, crossesString && string === selectedString ? crossesString : null));
-  const subtotalCents = racketPrices.reduce((sum, price) => sum + price.unitCents, 0);
-  const taxCents = Math.round(
-    racketPrices.reduce((sum, price) => sum + price.taxableCents, 0) * (Number(selectedVendor?.tax_rate) || 0),
-  );
+  const subtotalCents = racketPurchase
+    ? Number(racketPurchase.subtotalCents) || 0
+    : racketPrices.reduce((sum, price) => sum + price.unitCents, 0);
+  const taxCents = racketPurchase
+    ? Number(racketPurchase.taxCents) || 0
+    : Math.round(
+      racketPrices.reduce((sum, price) => sum + price.taxableCents, 0) * (Number(selectedVendor?.tax_rate) || 0),
+    );
   // The API's price once quoted (add-ons, discount and tax included); before that, the
   // restring alone, worked out here the way the API does.
   const pricing = quote?.pricing || null;
@@ -1162,7 +1171,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
     setStringPick(setup.stringPick);
   };
 
-  const buildItems = () => checkoutHandoff ? [checkoutHandoff.item] : multiRacket ? racketSetupsItems(racketSetups, orderNotes) : buildCheckoutItems({
+  const buildItems = () => checkoutHandoff ? (Array.isArray(checkoutHandoff.items) ? checkoutHandoff.items : [checkoutHandoff.item]) : multiRacket ? racketSetupsItems(racketSetups, orderNotes) : buildCheckoutItems({
     ...setupInput(),
     racketMakeModel,
     orderNotes,
@@ -1177,8 +1186,10 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
   });
 
   // The string jobs plus any add-ons chosen at checkout.
-  const orderItems = () => [...buildItems(), ...addOnCheckoutItems(addOnQty)];
-  const checkoutItemsKey = screen === "checkout" && tier ? JSON.stringify(orderItems()) : "";
+  // The string jobs plus any add-ons chosen at checkout (none with a racket: the API sells a
+  // racket with its string job only).
+  const orderItems = () => [...buildItems(), ...(racketPurchase ? [] : addOnCheckoutItems(addOnQty))];
+  const checkoutItemsKey = screen === "checkout" && (tier || racketPurchase) ? JSON.stringify(orderItems()) : "";
 
   const applyDiscountCode = async () => {
     const code = codeInput.trim();
@@ -1273,7 +1284,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
       });
       return;
     }
-    if (!selectedVendor || !tier || busy) return;
+    if (!selectedVendor || !(tier || racketPurchase) || busy) return;
     setBusy(true);
     setError("");
     try {
@@ -2074,7 +2085,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
           </section>
         ) : null}
 
-        {screen === "checkout" && tier ? (
+        {screen === "checkout" && (tier || racketPurchase) ? (
           <>
             <section className="rsg-card">
               <div className="rsg-checkout-head">
@@ -2093,7 +2104,12 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
                 ) : null}
               </div>
               <div className="rsg-summary">
-                {multiRacket ? (
+                {racketPurchase ? (
+                  <>
+                    <b>{racketPurchase.title}</b>
+                    <span>{checkoutHandoff.summary}</span>
+                  </>
+                ) : multiRacket ? (
                   <>
                     <b>{quantity} rackets</b>
                     {racketSetups.map((setup, index) => (
@@ -2110,10 +2126,24 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
                 {orderNotes ? <span>{orderNotes}</span> : null}
                 {/* Line items: stringing labor, the string, add-ons, any discount, then sales tax. */}
                 <div className="rsg-lines">
-                  <span><span>Stringing{costSplit.rackets > 1 ? ` × ${costSplit.rackets}` : ""}</span><span>{formatMoneyCents(costSplit.laborCents)}</span></span>
-                  {costSplit.stringCents > 0 ? (
-                    <span><span>{stringLineLabel}{costSplit.rackets > 1 ? ` × ${costSplit.rackets}` : ""}</span><span>{formatMoneyCents(costSplit.stringCents)}</span></span>
-                  ) : null}
+                  {racketPurchase ? (
+                    <>
+                      <span><span>{racketPurchase.title}</span><span>{formatMoneyCents(racketPurchase.racketCents)}</span></span>
+                      {racketPurchase.strung ? (
+                        <>
+                          <span><span>Stringing</span><span>Free with racket</span></span>
+                          <span><span>{racketPurchase.stringLabel || "String"}</span><span>{formatMoneyCents(racketPurchase.stringCents)}</span></span>
+                        </>
+                      ) : null}
+                    </>
+                  ) : (
+                    <>
+                      <span><span>Stringing{costSplit.rackets > 1 ? ` × ${costSplit.rackets}` : ""}</span><span>{formatMoneyCents(costSplit.laborCents)}</span></span>
+                      {costSplit.stringCents > 0 ? (
+                        <span><span>{stringLineLabel}{costSplit.rackets > 1 ? ` × ${costSplit.rackets}` : ""}</span><span>{formatMoneyCents(costSplit.stringCents)}</span></span>
+                      ) : null}
+                    </>
+                  )}
                   {pricing ? (quote.items || []).filter((item) => item.add_on_offer_id).map((item) => (
                     <span key={item.add_on_offer_id}><span>{item.label} × {item.item_qty}</span><span>{formatMoneyCents(item.unit_price_cents * item.item_qty)}</span></span>
                   )) : null}
@@ -2133,7 +2163,7 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
                 <strong className="rsg-total"><span>Total</span><span>{totalLabel}</span></strong>
               </div>
             </section>
-            {isAuthenticated && !checkoutResult && quote?.add_on_offers?.length ? (
+            {isAuthenticated && !checkoutResult && !racketPurchase && quote?.add_on_offers?.length ? (
               <section className="rsg-card">
                 <h2>Add to your order</h2>
                 <div className="rsg-addons">
@@ -2312,7 +2342,11 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
                 ) : (
                   <p className="rsg-error">Stripe is not configured. Set VITE_STRIPE_PUBLISHABLE_KEY.</p>
                 )}
-                <p className="rsg-fine">Free cancellation until your racket is dropped off.</p>
+                <p className="rsg-fine">
+                  {racketPurchase
+                    ? `Collect it at ${selectedVendor?.name || "the shop"}. We text you when it's ready.`
+                    : "Free cancellation until your racket is dropped off."}
+                </p>
               </section>
             )}
           </>
@@ -2331,11 +2365,19 @@ export default function RestringingPlayerFlow({ vendorSlug: directVendorSlug = "
             </section>
             <section className="rsg-card">
               <h2>What happens next</h2>
-              <div className="rsg-steps">
-                <p><b>1</b> Drop off at {selectedVendor?.address}.{vendorHoursSummary(selectedVendor?.hours) ? ` Hours: ${vendorHoursSummary(selectedVendor.hours)}.` : ""}</p>
-                <p><b>2</b> {selectedVendor?.name} strings it {adviceRequested ? "with specs agreed at drop-off" : "with your selected specs"}.</p>
-                <p><b>3</b> We text you when it is ready.</p>
-              </div>
+              {racketPurchase ? (
+                <div className="rsg-steps">
+                  <p><b>1</b> {selectedVendor?.name} gets your {racketPurchase.title} ready{racketPurchase.strung ? `, strung with ${racketPurchase.stringLabel}` : ""}.</p>
+                  <p><b>2</b> We text you when it is ready.</p>
+                  <p><b>3</b> Collect it at {selectedVendor?.address}.{vendorHoursSummary(selectedVendor?.hours) ? ` Hours: ${vendorHoursSummary(selectedVendor.hours)}.` : ""}</p>
+                </div>
+              ) : (
+                <div className="rsg-steps">
+                  <p><b>1</b> Drop off at {selectedVendor?.address}.{vendorHoursSummary(selectedVendor?.hours) ? ` Hours: ${vendorHoursSummary(selectedVendor.hours)}.` : ""}</p>
+                  <p><b>2</b> {selectedVendor?.name} strings it {adviceRequested ? "with specs agreed at drop-off" : "with your selected specs"}.</p>
+                  <p><b>3</b> We text you when it is ready.</p>
+                </div>
+              )}
             </section>
             <button type="button" className="rsg-secondary" onClick={() => { void refreshOrders(); go("orders"); }}>View my orders</button>
           </>

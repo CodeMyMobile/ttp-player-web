@@ -235,6 +235,11 @@ const CHECKOUT_ERRORS = {
   discount_code_attempts_exceeded: "Too many tries. Try again in an hour, or ask the shop.",
   add_on_offer_not_found: "That item is no longer offered. It's been taken off your order.",
   too_many_rackets: `One order can hold up to ${MAX_RACKETS} rackets.`,
+  racket_grip_size_unavailable: "That grip has just sold out. Go back and choose another.",
+  racket_grip_size_not_offered: "That grip isn't sold for this racket. Go back and choose another.",
+  racket_not_found: "That racket isn't for sale here any more.",
+  one_string_job_per_racket: "A new racket can be strung once on the order.",
+  racket_order_items_invalid: "A racket is bought on its own order, with its strings.",
 };
 
 /** What to tell the player when pricing or checkout fails with one of the API's codes. */
