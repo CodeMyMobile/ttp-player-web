@@ -136,14 +136,17 @@ export function buildMatchPayloadFromCard(card, ctx = {}) {
       longitude: card.longitude,
       totalPlayers: card.count,
       format: card.format,
-      notes: "",
+      // The host's note for players (courts, parking), when the card has one.
+      notes: typeof card.notes === "string" ? card.notes.trim() : "",
       timeOptions: card.timeOptions,
       locationOptions: card.locationOptions,
       skillLevel: skill.min,
       skillLevelMin: skill.min,
       skillLevelMax: skill.max,
       gender: "Any",
-      balls: "Host provides",
+      // Only what the host chose: this flow doesn't ask, so it sends nothing (it used to send
+      // "Host provides" for every match, which the match page then showed as fact).
+      balls: card.balls || undefined,
       verifiedOnly: false,
       listingVisibility:
         type === "open" && shareChoice !== "broadcast" ? "link_only" : "listed",

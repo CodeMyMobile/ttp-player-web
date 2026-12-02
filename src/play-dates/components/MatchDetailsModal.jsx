@@ -79,6 +79,7 @@ import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu
 import {
   ballsLabel,
   fillLabel,
+  matchBallsValue,
   matchFormatTitle,
   matchVenueName,
   matchWhenParts,
@@ -406,16 +407,8 @@ const getMatchGenderDisplay = (match) => {
   return typeof value === "string" ? value.trim() : value ? String(value) : "";
 };
 
-const getMatchBallsDisplay = (match) => {
-  const value =
-    match?.balls ??
-    match?.ball_policy ??
-    match?.ballPolicy ??
-    match?.balls_policy ??
-    match?.ballsPolicy ??
-    "";
-  return typeof value === "string" ? value.trim() : value ? String(value) : "";
-};
+// Who brings balls, only as the host said it (older automatic "Host provides" values hidden).
+const getMatchBallsDisplay = (match) => matchBallsValue(match);
 
 // The status card's "N waiting" link scrolls the host down to the waitlist.
 const MATCH_WAITLIST_ID = "match-waitlist";

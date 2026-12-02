@@ -204,13 +204,23 @@ test("card → open/broadcast payload is identical to legacy single-match output
     skill_level_max: "4.0",
     gender: "Any",
     category: "Any",
-    balls: "Host provides",
+    // The one deliberate difference from the legacy flow: no automatic "Host provides".
+    balls: undefined,
     verifiedOnly: false,
     verified_only: false,
     hidden: false,
     is_hidden: false,
     listing_visibility: "listed",
   });
+});
+
+test("a card's own balls choice and note are sent; nothing is assumed", () => {
+  const payload = buildMatchPayloadFromCard(
+    { ...baseFlowCard(), balls: "BYO", notes: "  Courts 3 and 4  " },
+    { type: "open", playerRating: null, shareChoice: "broadcast" },
+  );
+  assert.equal(payload.balls, "BYO");
+  assert.equal(payload.notes, "Courts 3 and 4");
 });
 
 test("card → private payload is identical to legacy single-match output", () => {
