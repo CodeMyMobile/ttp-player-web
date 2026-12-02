@@ -1,5 +1,7 @@
 import { useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import { rememberTipOpener, tipOverlayState } from "../../features/tips/tipOverlay";
+import type { TipTeaser } from "../../features/tips/tipsModel";
 import { buildMatchShareUrl } from "../../utils/shareLinks";
 import type { UpNextCardModel, UpNextPlayers } from "./upNextModel";
 import { WeatherIcon } from "./WeatherIcon";
@@ -45,7 +47,36 @@ function PlayersRow({ players }: { players: UpNextPlayers }) {
  * else Directions alone, full width. "Then …" for the booking after it. Nothing booked this
  * week: a short line and Find a game.
  */
-export function UpNextCard({ card, loading }: { card: UpNextCardModel | null; loading: boolean }) {
+/**
+ * A tip to watch before the match: its thumbnail, "Before Saturday · 0:35 tip", the title and
+ * a play icon; one button that opens the full-screen player at that tip.
+ */
+function TipTeaserRow({ teaser }: { teaser: TipTeaser }) {
+  const navigate = useNavigate();
+  const location = useLocation();
+  return (
+    <button
+      type="button"
+      className="home-v3-upnext__tip"
+      onClick={(event) => {
+        rememberTipOpener(event.currentTarget);
+        navigate(`/tips/${teaser.tip.slug}`, { state: tipOverlayState(location) });
+      }}
+    >
+      <img className="home-v3-upnext__tip-thumb" src={teaser.tip.thumb_url} alt="" width={30} height={53} />
+      <span className="home-v3-upnext__tip-text">
+        <span className="home-v3-upnext__tip-line">{teaser.line}</span>
+        <span className="home-v3-upnext__tip-title">{teaser.tip.title}</span>
+      </span>
+      <svg className="home-v3-upnext__tip-play" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="11" fill="currentColor" />
+        <path d="M10 8l6 4-6 4z" fill="#fff" />
+      </svg>
+    </button>
+  );
+}
+
+export function UpNextCard({ card, loading, teaser = null }: { card: UpNextCardModel | null; loading: boolean; teaser?: TipTeaser | null }) {
   const [shareNote, setShareNote] = useState("");
 
   if (loading && !card) {
@@ -124,6 +155,7 @@ export function UpNextCard({ card, loading }: { card: UpNextCardModel | null; lo
           </div>
         )
       ) : null}
+      {teaser ? <TipTeaserRow teaser={teaser} /> : null}
       {card.shareMatchId || card.directionsUrl ? (
         <div className="home-v3-upnext__actions">
           {card.shareMatchId ? (

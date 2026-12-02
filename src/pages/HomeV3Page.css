@@ -205,6 +205,64 @@
   flex: none;
 }
 
+/* The tip to watch before the match: a small white row, one button, under the players. */
+.home-v3-upnext__tip {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  padding: 8px;
+  border: 0;
+  border-radius: 12px;
+  background: #fff;
+  color: inherit;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+}
+
+.home-v3-upnext__tip:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
+
+.home-v3-upnext__tip-thumb {
+  flex: none;
+  width: 30px;
+  height: 53px;
+  border-radius: 6px;
+  object-fit: cover;
+  background: #ede9fe;
+}
+
+.home-v3-upnext__tip-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.home-v3-upnext__tip-line {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.home-v3-upnext__tip-title {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: 600;
+  color: #111827;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.home-v3-upnext__tip-play {
+  flex: none;
+  color: #7c3aed;
+}
+
 /* Line 2: who's in. 28px faces, a 2px white ring, 8px overlap. */
 .home-v3-upnext__players {
   display: flex;
