@@ -133,8 +133,6 @@ export interface PlayAgainMatch {
   notes: string | null;
 }
 
-const levelText = (value: number) => (Number.isInteger(value * 2) ? value.toFixed(1) : String(value));
-
 /** A recent hosted match as a draft, on the next same weekday at the same time. */
 export const draftFromPlayAgain = (match: PlayAgainMatch, now = new Date()): MatchDraft => {
   const clock = zoneClock(match.start_date_time, match.timezone) ?? { weekday: now.getDay(), time: "18:00" };
@@ -339,4 +337,129 @@ export const samePlace = (a: PlaceChoice, b: PlaceChoice) => {
 export const togglePlace = (places: PlaceChoice[], place: PlaceChoice): PlaceChoice[] => {
   if (places.some((existing) => samePlace(existing, place))) return places.filter((existing) => !samePlace(existing, place));
   return places.length >= MAX_PLACE_OPTIONS ? places : [...places, place];
+};
+
+// ---- Who ----
+
+/** "Around 4.5": 0.5 below to 0.25 above, kept to 1.0–7.0. */
+export const aroundRange = (level: number) => ({
+  min: Math.max(1, Math.round((level - 0.5) * 100) / 100),
+  max: Math.min(7, Math.round((level + 0.25) * 100) / 100),
+});
+
+/** The host's level on the half-point scale ("Around 4.5"), from their rating. */
+export const roundedLevel = (level: number | null | undefined) =>
+  level === null || level === undefined || !Number.isFinite(Number(level)) || Number(level) <= 0 ? null : Math.round(Number(level) * 2) / 2;
+
+/** "4.5", "4.0", "4.75". */
+export const levelText = (value: number) => (Number.isInteger(value * 2) ? value.toFixed(1) : String(Math.round(value * 100) / 100));
+
+/** The levels a custom range picks from: 1.5 to 7.0 in quarters. */
+export const LEVEL_STEPS: number[] = Array.from({ length: 23 }, (_, index) => 1.5 + index * 0.25);
+
+/** The range a level choice saves (null for any level). */
+export const levelRangeOf = (level: LevelChoice, hostLevel: number | null) => {
+  if (level.mode === "custom") return { min: Math.min(level.min, level.max), max: Math.max(level.min, level.max) };
+  if (level.mode === "around" && hostLevel !== null) return aroundRange(hostLevel);
+  return null;
+};
+
+/** "around 4.5", "any level", "4.0–4.75". */
+export const levelLabel = (level: LevelChoice, hostLevel: number | null) => {
+  if (level.mode === "around" && hostLevel !== null) return `around ${levelText(hostLevel)}`;
+  const range = levelRangeOf(level, hostLevel);
+  if (!range) return "any level";
+  return range.min === range.max ? levelText(range.min) : `${levelText(range.min)}–${levelText(range.max)}`;
+};
+
+/** The helper under the level choice. */
+export const levelHelp = (level: LevelChoice, hostLevel: number | null) => {
+  if (level.mode === "around" && hostLevel !== null) {
+    const range = aroundRange(hostLevel);
+    return `Around ${levelText(hostLevel)} means players rated ${levelText(range.min)} to ${levelText(range.max)}.`;
+  }
+  if (level.mode === "custom") return "Only players rated in this range can join.";
+  return "Anyone can join, whatever their level.";
+};
+
+// ---- Review ----
+
+const dayShort = (date: string) => parseDateKey(date).toLocaleDateString("en-US", { weekday: "short" });
+
+/** "Dingles · 8 players" (the count only where the host chose it). */
+export const whatLabel = (draft: MatchDraft) => {
+  const format = formatOption(draft.format);
+  if (!format) return "—";
+  return hasPlayerChoice(draft.format) ? `${format.label} · ${draft.playerLimit} players` : format.label;
+};
+
+/** "Sat, Dec 5 · 3:00–5:00 PM", or "Sat 3 PM or Sun 10 AM · 2h" with options. */
+export const whenReviewLabel = (draft: MatchDraft) => {
+  if (!draft.times.length) return "—";
+  if (draft.times.length === 1) return whenLine(draft.times[0], draft.durationMinutes);
+  return `${draft.times.map((choice) => `${dayShort(choice.date)} ${shortClock(choice.time)}`).join(" or ")} · ${shortLength(draft.durationMinutes)}`;
+};
+
+/** "Penmar Recreation Center", or "Penmar or Mar Vista" with options. */
+export const whereReviewLabel = (draft: MatchDraft) => {
+  if (!draft.places.length) return "—";
+  if (draft.places.length === 1) return courtTitle(draft.places[0].location_text);
+  return draft.places.map((place) => courtTitle(place.location_text).replace(/\s+(Recreation Center|Rec Center|Park|Tennis Center|Tennis Courts)$/i, "")).join(" or ");
+};
+
+/** "Open · around 4.5", "Private · invite after posting". */
+export const whoLabel = (draft: MatchDraft, hostLevel: number | null) =>
+  draft.type === "private" ? "Private · invite after posting" : `Open · ${levelLabel(draft.level, hostLevel)}`;
+
+// ---- Post ----
+
+/** A day and time on the host's clock as an instant. */
+export const choiceInstant = (choice: TimeChoice) => {
+  const day = parseDateKey(choice.date);
+  const [hour, minute] = choice.time.split(":").map(Number);
+  day.setHours(hour || 0, minute || 0, 0, 0);
+  return day;
+};
+
+const browserZone = () => {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || undefined;
+  } catch {
+    return undefined;
+  }
+};
+
+/**
+ * What POST /matches takes for a draft: the first time and place are the match's own, the rest
+ * go in time_options / location_options for players to pick from. Levels only for open matches
+ * ("any level" sends none); balls only when the host said they'd bring them.
+ */
+export const buildCreatePayload = (draft: MatchDraft, hostLevel: number | null, timeZone = browserZone()) => {
+  const format = formatOption(draft.format);
+  const [first, ...moreTimes] = draft.times;
+  const [place, ...morePlaces] = draft.places;
+  if (!format || !first || !place) throw new Error("The match needs a format, a time and a place.");
+  const start = choiceInstant(first);
+  const range = draft.type === "open" ? levelRangeOf(draft.level, hostLevel) : null;
+  const notes = draft.notes.trim();
+  return {
+    status: "upcoming",
+    match_type: draft.type,
+    start_date_time: start.toISOString(),
+    ...(timeZone ? { timezone: timeZone } : {}),
+    utc_offset_minutes: -start.getTimezoneOffset(),
+    duration_minutes: draft.durationMinutes,
+    location_text: place.location_text,
+    latitude: place.latitude ?? undefined,
+    longitude: place.longitude ?? undefined,
+    player_limit: draft.playerLimit,
+    match_format: format.apiFormat,
+    notes: notes || undefined,
+    ...(range ? { skill_level_min: range.min, skill_level_max: range.max } : {}),
+    balls: draft.balls ? "Host provides" : undefined,
+    ...(moreTimes.length ? { time_options: moreTimes.map((choice) => choiceInstant(choice).toISOString()) } : {}),
+    ...(morePlaces.length ? { location_options: morePlaces } : {}),
+    is_hidden: false,
+    listing_visibility: "listed",
+  };
 };

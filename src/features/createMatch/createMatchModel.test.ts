@@ -147,3 +147,81 @@ test("where: court names, details and picking up to 3 places", () => {
   const three = togglePlace(togglePlace([penmar], stoner), { location_text: "Mar Vista", latitude: 34.0, longitude: -118.43 });
   assert.equal(togglePlace(three, four).length, 3);
 });
+
+import {
+  aroundRange,
+  buildCreatePayload,
+  choiceInstant,
+  levelHelp,
+  levelLabel,
+  roundedLevel,
+  whatLabel,
+  whenReviewLabel,
+  whereReviewLabel,
+  whoLabel,
+} from "./createMatchModel";
+
+test("who: around a level is 0.5 below to 0.25 above; any and custom", () => {
+  assert.deepEqual(aroundRange(4.5), { min: 4, max: 4.75 });
+  assert.deepEqual(aroundRange(1.0), { min: 1, max: 1.25 });
+  assert.equal(roundedLevel(3.67), 3.5);
+  assert.equal(roundedLevel(0), null);
+  assert.equal(levelLabel({ mode: "around" }, 4.5), "around 4.5");
+  assert.equal(levelLabel({ mode: "any" }, 4.5), "any level");
+  assert.equal(levelLabel({ mode: "custom", min: 4.75, max: 4 }, 4.5), "4.0–4.75");
+  assert.equal(levelHelp({ mode: "around" }, 4.5), "Around 4.5 means players rated 4.0 to 4.75.");
+});
+
+test("review labels", () => {
+  const draft = {
+    ...blankDraft(),
+    format: "dingles" as const,
+    playerLimit: 8,
+    times: [{ date: "2026-12-05", time: "15:00" }],
+    places: [{ location_text: "Penmar Recreation Center, 1341 Lake St", latitude: 34, longitude: -118 }],
+  };
+  assert.equal(whatLabel(draft), "Dingles · 8 players");
+  assert.equal(whatLabel({ ...draft, format: "singles", playerLimit: 2 }), "Singles");
+  assert.equal(whenReviewLabel(draft), "Sat, Dec 5 · 3:00–5:00 PM");
+  assert.equal(whenReviewLabel({ ...draft, times: [...draft.times, { date: "2026-12-06", time: "10:00" }] }), "Sat 3 PM or Sun 10 AM · 2h");
+  assert.equal(whereReviewLabel(draft), "Penmar Recreation Center");
+  assert.equal(whereReviewLabel({ ...draft, places: [...draft.places, { location_text: "Mar Vista Recreation Center", latitude: null, longitude: null }] }), "Penmar or Mar Vista");
+  assert.equal(whoLabel(draft, 4.5), "Open · around 4.5");
+  assert.equal(whoLabel({ ...draft, type: "private" }, 4.5), "Private · invite after posting");
+});
+
+test("the post payload: first time and place are the match's, the rest are options; levels open only; balls only if on", () => {
+  const draft = {
+    ...blankDraft(),
+    format: "round_robin" as const,
+    playerLimit: 10,
+    times: [{ date: "2026-12-05", time: "15:00" }, { date: "2026-12-06", time: "10:00" }],
+    durationMinutes: 90,
+    places: [
+      { location_text: "Penmar Recreation Center", latitude: 34, longitude: -118 },
+      { location_text: "Stoner Recreation Center", latitude: 34.03, longitude: -118.45 },
+    ],
+    notes: "  Courts 3 and 4 ",
+  };
+  const payload = buildCreatePayload(draft, 4.5, "America/Los_Angeles");
+  assert.equal(payload.match_type, "open");
+  assert.equal(payload.start_date_time, choiceInstant(draft.times[0]).toISOString());
+  assert.equal(payload.timezone, "America/Los_Angeles");
+  assert.equal(payload.duration_minutes, 90);
+  assert.equal(payload.player_limit, 10);
+  assert.equal(payload.match_format, "Round Robin");
+  assert.equal(payload.location_text, "Penmar Recreation Center");
+  assert.deepEqual(payload.time_options, [choiceInstant(draft.times[1]).toISOString()]);
+  assert.deepEqual(payload.location_options, [draft.places[1]]);
+  assert.equal(payload.skill_level_min, 4);
+  assert.equal(payload.skill_level_max, 4.75);
+  assert.equal(payload.notes, "Courts 3 and 4");
+  assert.equal(payload.balls, undefined);
+  assert.equal(buildCreatePayload({ ...draft, balls: true }, 4.5).balls, "Host provides");
+  const anyLevel = buildCreatePayload({ ...draft, level: { mode: "any" } }, 4.5);
+  assert.equal("skill_level_min" in anyLevel, false);
+  const privateMatch = buildCreatePayload({ ...draft, type: "private", times: [draft.times[0]], places: [draft.places[0]] }, 4.5);
+  assert.equal("skill_level_min" in privateMatch, false);
+  assert.equal("time_options" in privateMatch, false);
+  assert.throws(() => buildCreatePayload(blankDraft(), 4.5));
+});

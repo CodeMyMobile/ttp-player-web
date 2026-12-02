@@ -1,12 +1,18 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, X } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 
 import { EMPTY_CREATE_CONTEXT, getMatchCreateContext, type MatchCreateContext } from "../../api/matchCreate";
+import { getPlayerPersonalDetails } from "../../api/playerProfile";
+import { createMatch } from "../../play-dates/services/matches";
+import { getStoredAuthToken } from "../../services/authToken";
+import { playerLevelOf } from "../../utils/groupLessonLevelFit";
 import { getStoredLocation } from "../../utils/userLocation";
 import { ConfirmSheet } from "../matchDetails/ConfirmSheet";
 import {
   FORMATS,
   blankDraft,
+  buildCreatePayload,
   defaultPlayers,
   defaultTime,
   draftFromPlayAgain,
@@ -14,6 +20,7 @@ import {
   formatOption,
   playAgainLabels,
   playersLabel,
+  roundedLevel,
   shortClock,
   stepsFor,
   togglePlace,
@@ -25,6 +32,8 @@ import {
 import { NEW_MATCH_SHEET_EVENT } from "./openNewMatchSheet";
 import { StepWhen, WhenSummary, whenProblem } from "./StepWhen";
 import { StepWhere } from "./StepWhere";
+import { StepWho } from "./StepWho";
+import { StepReview } from "./StepReview";
 import "./NewMatchSheet.css";
 
 const TITLES: Record<StepKey, string> = {
@@ -66,6 +75,21 @@ function useCreateContext() {
     return () => controller.abort();
   }, []);
   return context;
+}
+
+/** The host's level on the half-point scale ("Around 4.5"), or null when they have none. */
+function useHostLevel() {
+  const [level, setLevel] = useState<number | null>(null);
+  useEffect(() => {
+    const token = getStoredAuthToken();
+    if (!token) return undefined;
+    const controller = new AbortController();
+    getPlayerPersonalDetails({ token, signal: controller.signal })
+      .then((details) => setLevel(roundedLevel(playerLevelOf(details))))
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, []);
+  return level;
 }
 
 /** Step 1: Play again (the last 1–2 hosted matches) or a format. Tapping moves on. */
@@ -162,6 +186,12 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const dragStart = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const context = useCreateContext();
+  const hostLevel = useHostLevel();
+  const navigate = useNavigate();
+  // Editing a step from Review: its Next comes back to Review.
+  const [fromReview, setFromReview] = useState(false);
+  const [posting, setPosting] = useState(false);
+  const [postError, setPostError] = useState<string | null>(null);
   const keyboard = useKeyboardInset();
 
   const steps = stepsFor(draft);
@@ -178,6 +208,39 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   };
   const goBack = () => {
     if (index > 0) goTo(steps[index - 1]);
+  };
+  /** The step after this one, or straight back to Review when editing from it. */
+  const goNext = () => {
+    if (fromReview) {
+      setDirection("forward");
+      setStep("review");
+      return;
+    }
+    goTo(steps[index + 1]);
+  };
+  const editFromReview = (key: StepKey) => {
+    setFromReview(true);
+    setDirection("back");
+    setStep(key);
+  };
+  const post = async () => {
+    if (posting) return;
+    setPosting(true);
+    setPostError(null);
+    try {
+      const response = await createMatch(buildCreatePayload(draft, hostLevel));
+      const id = response?.match?.id ?? response?.match?.match_id;
+      onClose();
+      if (id) navigate(`/matches/${id}`);
+    } catch (error) {
+      const code = (error as { data?: { error?: string } })?.data?.error;
+      setPostError(
+        code === "too_many_slot_options"
+          ? "Up to 3 times and 3 places. Remove one and try again."
+          : "Couldn't post the match. Check your connection and try again.",
+      );
+      setPosting(false);
+    }
   };
 
   // Lock the page behind; Esc closes; focus starts in the sheet.
@@ -220,7 +283,10 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
       times: current.times.length ? current.times : [defaultTime(context?.usual_start ?? null)],
     }));
     setEditingTime(0);
-    goTo("when");
+    if (fromReview) {
+      setDirection("forward");
+      setStep("review");
+    } else goTo("when");
   };
   const playAgain = (position: number) => {
     const match = context?.play_again[position];
@@ -228,6 +294,7 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
     const copied = draftFromPlayAgain(match);
     setDraft(copied);
     setPickingPlaces(copied.places.length > 1);
+    setFromReview(true);
     setDirection("forward");
     setStep("review");
   };
@@ -250,8 +317,8 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
     footer = (
       <>
         {problem && draft.times.length ? <p className="nm-footer__line nm-footer__line--warn">{problem}</p> : <WhenSummary draft={draft} />}
-        <button type="button" className="nm-btn nm-btn--primary" disabled={Boolean(problem)} onClick={() => goTo(steps[index + 1])}>
-          {draft.times.length > 1 ? `Next · ${draft.times.length} time options` : "Next"}
+        <button type="button" className="nm-btn nm-btn--primary" disabled={Boolean(problem)} onClick={goNext}>
+          {fromReview ? "Done" : draft.times.length > 1 ? `Next · ${draft.times.length} time options` : "Next"}
         </button>
       </>
     );
@@ -263,22 +330,59 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         return;
       }
       setDraft((current) => ({ ...current, places: [place] }));
-      goTo(steps[index + 1]);
+      goNext();
     };
     body = <StepWhere context={context} places={draft.places} picking={picking} onPicking={setPickingPlaces} onPick={pick} />;
     footer =
       picking || draft.places.length ? (
-        <button type="button" className="nm-btn nm-btn--primary" disabled={!draft.places.length} onClick={() => goTo(steps[index + 1])}>
-          {draft.places.length > 1 ? `Next · ${draft.places.length} place options` : "Next"}
+        <button type="button" className="nm-btn nm-btn--primary" disabled={!draft.places.length} onClick={goNext}>
+          {fromReview ? "Done" : draft.places.length > 1 ? `Next · ${draft.places.length} place options` : "Next"}
         </button>
       ) : (
         <p className="nm-footer__hint">Tap a court to continue</p>
       );
+  } else if (step === "who") {
+    body = <StepWho draft={draft} hostLevel={hostLevel} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />;
+    footer = (
+      <button
+        type="button"
+        className="nm-btn nm-btn--primary"
+        onClick={() => {
+          // Going private from Review still asks who to invite.
+          if (fromReview && draft.type === "private") goTo("invite");
+          else goNext();
+        }}
+      >
+        {fromReview && draft.type === "open" ? "Done" : "Next"}
+      </button>
+    );
+  } else if (step === "review") {
+    body = (
+      <StepReview
+        draft={draft}
+        hostLevel={hostLevel}
+        context={context}
+        onEdit={editFromReview}
+        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+      />
+    );
+    footer = (
+      <>
+        {postError ? (
+          <p className="nm-footer__line nm-footer__line--warn" role="alert">
+            {postError}
+          </p>
+        ) : null}
+        <button type="button" className="nm-btn nm-btn--primary" disabled={posting} onClick={post}>
+          {posting ? "Posting…" : "Post match"}
+        </button>
+      </>
+    );
   } else {
     body = <StepComing step={step} draft={draft} />;
     footer =
       index < steps.length - 1 ? (
-        <button type="button" className="nm-btn nm-btn--primary" onClick={() => goTo(steps[index + 1])}>
+        <button type="button" className="nm-btn nm-btn--primary" onClick={goNext}>
           Next
         </button>
       ) : null;
