@@ -67,6 +67,7 @@ import { isPlaySectionsEnabled } from "../utils/playSections";
 import { badgeLabel, useMyWeekBadge } from "../features/myWeek/useMyWeek";
 import { usePlayCircleDot } from "../features/play/usePlayCircleDot";
 import "./AppNav.css";
+import { openNewMatchSheet } from "../features/createMatch/openNewMatchSheet";
 
 // The desktop links, from the same list as the mobile tabs (utils/navTabs). Leagues isn't one:
 // on desktop it lives in the user menu, and under Play once My Week is on.
@@ -316,6 +317,8 @@ const AppNav = ({
   };
 
   const handleNewMatch = () => {
+    // The New match sheet, when it's on (VITE_CREATE_V2).
+    if (openNewMatchSheet()) return;
     if (typeof onNewMatch === "function") {
       onNewMatch();
       return;

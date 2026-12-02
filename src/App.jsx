@@ -7,7 +7,7 @@ import DashboardPage from "./pages/DashboardPage";
 import LandingPage from "./pages/LandingPage";
 import HomePage from "./pages/HomePage";
 import HomeV3Page from "./pages/HomeV3Page";
-import { isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isVendorPageEnabled } from "./utils/featureFlags";
+import { isCreateV2Enabled, isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isVendorPageEnabled } from "./utils/featureFlags";
 import { MY_WEEK_PATH, PLAY_PATH, SCHEDULE_PATH } from "./utils/navTabs";
 import { readDirectPage } from "./utils/directPage";
 import PlayDatesMatchesApp from "./play-dates/TennisMatchApp";
@@ -95,6 +95,7 @@ import {
   shouldPromptForLocationAfterLogin,
 } from "./utils/userLocation";
 import "./App.css";
+import NewMatchSheetRoot from "./features/createMatch/NewMatchSheet";
 
 const playDatesQueryClient = createPlayDatesQueryClient();
 
@@ -1028,6 +1029,8 @@ function App() {
     <AuthProvider>
       <HashRouter>
         <ScrollToTop />
+        {/* The New match sheet (VITE_CREATE_V2), opened from the + button and AppNav. */}
+        {isCreateV2Enabled() ? <NewMatchSheetRoot /> : null}
         <AuthDrawerProvider>
           <LocationPermissionGate />
           <ProfileReferralReporter />

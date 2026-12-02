@@ -53,6 +53,7 @@ import { readViewerId, useLadderStanding } from "../hooks/useHomeStatus";
 
 import { usePlayCircleDot } from "../features/play/usePlayCircleDot";
 import "./MobileHomeBottomNav.css";
+import { openNewMatchSheet } from "../features/createMatch/openNewMatchSheet";
 
 // Global mobile bottom navigation — 5 slots with a center FAB:
 //   [ Home ] [ Coaches ] [ + ] [ Leagues ] [ Schedule ]
@@ -397,6 +398,8 @@ const MobileHomeBottomNav = () => {
     (option: NewMatchOption) => {
       setSheetOpen(false);
       track(ANALYTICS_EVENTS.newMatchType, { type: option.type });
+      // Friendly opens the New match sheet when it's on (VITE_CREATE_V2); else the full page.
+      if (option.type === "friendly" && openNewMatchSheet()) return;
       navigate(option.path);
     },
     [navigate],

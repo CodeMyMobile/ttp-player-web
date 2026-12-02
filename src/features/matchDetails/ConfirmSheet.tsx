@@ -12,6 +12,7 @@ export function ConfirmSheet({
   confirmLabel,
   busyLabel,
   busy = false,
+  keepLabel = "Keep match",
   onConfirm,
   onClose,
 }: {
@@ -20,6 +21,7 @@ export function ConfirmSheet({
   confirmLabel: string;
   busyLabel?: string;
   busy?: boolean;
+  keepLabel?: string;
   onConfirm: () => void;
   onClose: () => void;
 }) {
@@ -54,7 +56,7 @@ export function ConfirmSheet({
             {busy ? busyLabel ?? confirmLabel : confirmLabel}
           </button>
           <button ref={keepRef} type="button" className="md-confirm__keep" onClick={onClose} disabled={busy}>
-            Keep match
+            {keepLabel}
           </button>
         </div>
       </div>

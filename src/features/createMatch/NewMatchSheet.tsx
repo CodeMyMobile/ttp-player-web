@@ -1,0 +1,311 @@
+import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
+import { ChevronLeft, ChevronRight, RotateCcw, X } from "lucide-react";
+
+import { EMPTY_CREATE_CONTEXT, getMatchCreateContext, type MatchCreateContext } from "../../api/matchCreate";
+import { getStoredLocation } from "../../utils/userLocation";
+import { ConfirmSheet } from "../matchDetails/ConfirmSheet";
+import {
+  FORMATS,
+  blankDraft,
+  draftFromPlayAgain,
+  draftTouched,
+  formatOption,
+  playAgainLabels,
+  shortClock,
+  stepsFor,
+  type FormatKey,
+  type MatchDraft,
+  type StepKey,
+} from "./createMatchModel";
+import { NEW_MATCH_SHEET_EVENT } from "./openNewMatchSheet";
+import "./NewMatchSheet.css";
+
+const TITLES: Record<StepKey, string> = {
+  what: "What are you playing?",
+  when: "When?",
+  where: "Where?",
+  who: "Who can join?",
+  invite: "Who are you inviting?",
+  review: "Ready to post?",
+};
+
+const DISMISS_DRAG_PX = 110;
+
+/** The keyboard's height on phones (visualViewport), so the footer stays above it. */
+function useKeyboardInset() {
+  const [inset, setInset] = useState(0);
+  useEffect(() => {
+    const viewport = typeof window !== "undefined" ? window.visualViewport : null;
+    if (!viewport) return undefined;
+    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+    update();
+    viewport.addEventListener("resize", update);
+    viewport.addEventListener("scroll", update);
+    return () => {
+      viewport.removeEventListener("resize", update);
+      viewport.removeEventListener("scroll", update);
+    };
+  }, []);
+  return inset;
+}
+
+function useCreateContext() {
+  const [context, setContext] = useState<MatchCreateContext | null>(null);
+  useEffect(() => {
+    const controller = new AbortController();
+    getMatchCreateContext(getStoredLocation(), controller.signal).then(setContext, () => {
+      if (!controller.signal.aborted) setContext(EMPTY_CREATE_CONTEXT);
+    });
+    return () => controller.abort();
+  }, []);
+  return context;
+}
+
+/** Step 1: Play again (the last 1–2 hosted matches) or a format. Tapping moves on. */
+function StepWhat({
+  context,
+  onPlayAgain,
+  onFormat,
+}: {
+  context: MatchCreateContext | null;
+  onPlayAgain: (index: number) => void;
+  onFormat: (key: FormatKey) => void;
+}) {
+  const recent = (context?.play_again ?? []).slice(0, 2);
+  return (
+    <div className="nm-stack">
+      {recent.length ? (
+        <div className="nm-group">
+          <p className="nm-group__label">Play again</p>
+          {recent.map((match, index) => {
+            const labels = playAgainLabels(match);
+            return (
+              <button key={match.id} type="button" className="nm-option" onClick={() => onPlayAgain(index)}>
+                <span className="nm-option__badge nm-option__badge--again" aria-hidden="true">
+                  <RotateCcw size={20} />
+                </span>
+                <span className="nm-option__text">
+                  <span className="nm-option__title">{labels.title}</span>
+                  <span className="nm-option__sub">{labels.detail}</span>
+                </span>
+                <ChevronRight className="nm-option__chevron" size={18} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
+      <div className="nm-group">
+        {recent.length ? <p className="nm-group__label">Or start new</p> : null}
+        {FORMATS.map((format) => (
+          <button key={format.key} type="button" className="nm-option" onClick={() => onFormat(format.key)}>
+            <span className="nm-option__badge" aria-hidden="true">
+              {format.badge}
+            </span>
+            <span className="nm-option__text">
+              <span className="nm-option__title">{format.label}</span>
+              <span className="nm-option__sub">{format.sub}</span>
+            </span>
+            <ChevronRight className="nm-option__chevron" size={18} aria-hidden="true" />
+          </button>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** Steps still to come in later PRs (behind the flag): what's set so far and Next. */
+function StepComing({ step, draft }: { step: StepKey; draft: MatchDraft }) {
+  const format = formatOption(draft.format);
+  const time = draft.times[0];
+  const lines = [
+    format ? `${format.label} · ${draft.playerLimit} players` : null,
+    time ? `${time.date} · ${shortClock(time.time)}` : null,
+    draft.places[0]?.location_text ?? null,
+    draft.type === "private" ? "Private" : "Open",
+  ].filter(Boolean);
+  return (
+    <div className="nm-coming">
+      <p className="nm-coming__note">This step arrives in the next update ({step}).</p>
+      {lines.length ? (
+        <ul className="nm-coming__list">
+          {lines.map((line) => (
+            <li key={line}>{line}</li>
+          ))}
+        </ul>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * The New match bottom sheet (VITE_CREATE_V2): one question per step over the current page.
+ * Grabber, back (from step 2), progress dots and close (asks first once something's entered);
+ * steps slide sideways; swipe down dismisses; the footer stays above the keyboard.
+ */
+export function NewMatchSheet({ onClose }: { onClose: () => void }) {
+  const [draft, setDraft] = useState<MatchDraft>(blankDraft);
+  const [step, setStep] = useState<StepKey>("what");
+  const [direction, setDirection] = useState<"forward" | "back">("forward");
+  const [confirmClose, setConfirmClose] = useState(false);
+  const [drag, setDrag] = useState(0);
+  const dragStart = useRef<number | null>(null);
+  const panelRef = useRef<HTMLElement>(null);
+  const context = useCreateContext();
+  const keyboard = useKeyboardInset();
+
+  const steps = stepsFor(draft);
+  const index = Math.max(0, steps.indexOf(step));
+
+  const requestClose = useCallback(() => {
+    if (draftTouched(draft)) setConfirmClose(true);
+    else onClose();
+  }, [draft, onClose]);
+
+  const goTo = (next: StepKey) => {
+    setDirection(steps.indexOf(next) < index ? "back" : "forward");
+    setStep(next);
+  };
+  const goBack = () => {
+    if (index > 0) goTo(steps[index - 1]);
+  };
+
+  // Lock the page behind; Esc closes; focus starts in the sheet.
+  useEffect(() => {
+    const { overflow } = document.body.style;
+    document.body.style.overflow = "hidden";
+    panelRef.current?.focus();
+    return () => {
+      document.body.style.overflow = overflow;
+    };
+  }, []);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !confirmClose) requestClose();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmClose, requestClose]);
+
+  const onTouchStart = (event: TouchEvent) => {
+    dragStart.current = event.touches[0]?.clientY ?? null;
+  };
+  const onTouchMove = (event: TouchEvent) => {
+    if (dragStart.current === null) return;
+    setDrag(Math.max(0, (event.touches[0]?.clientY ?? 0) - dragStart.current));
+  };
+  const onTouchEnd = () => {
+    const dismiss = drag > DISMISS_DRAG_PX;
+    dragStart.current = null;
+    setDrag(0);
+    if (dismiss) requestClose();
+  };
+
+  const chooseFormat = (key: FormatKey) => {
+    const format = formatOption(key);
+    setDraft((current) => ({ ...current, format: key, playerLimit: format?.players ?? current.playerLimit }));
+    goTo("when");
+  };
+  const playAgain = (position: number) => {
+    const match = context?.play_again[position];
+    if (!match) return;
+    setDraft(draftFromPlayAgain(match));
+    setDirection("forward");
+    setStep("review");
+  };
+
+  let body: ReactNode;
+  let footer: ReactNode = null;
+  if (step === "what") {
+    body = <StepWhat context={context} onPlayAgain={playAgain} onFormat={chooseFormat} />;
+    footer = <p className="nm-footer__hint">Tap one to continue</p>;
+  } else {
+    body = <StepComing step={step} draft={draft} />;
+    footer =
+      index < steps.length - 1 ? (
+        <button type="button" className="nm-btn nm-btn--primary" onClick={() => goTo(steps[index + 1])}>
+          Next
+        </button>
+      ) : null;
+  }
+
+  return (
+    <div className="nm-root" role="presentation">
+      <div className="nm-backdrop" aria-hidden="true" onClick={requestClose} />
+      <section
+        ref={panelRef}
+        className="nm-sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-label={`New match, step ${index + 1} of ${steps.length}`}
+        tabIndex={-1}
+        style={{
+          transform: drag ? `translateY(${drag}px)` : undefined,
+          bottom: keyboard || undefined,
+          maxHeight: keyboard ? `calc(92dvh - ${keyboard}px)` : undefined,
+        }}
+      >
+        <div className="nm-drag" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
+          <div className="nm-grabber" aria-hidden="true" />
+          <div className="nm-head">
+            {index > 0 ? (
+              <button type="button" className="nm-icon-btn nm-icon-btn--plain" onClick={goBack} aria-label="Back">
+                <ChevronLeft size={22} aria-hidden="true" />
+              </button>
+            ) : (
+              <span className="nm-head__spacer" />
+            )}
+            <span className="nm-dots" aria-hidden="true">
+              {steps.map((key, position) => (
+                <span key={key} className={`nm-dot${position === index ? " nm-dot--on" : position < index ? " nm-dot--done" : ""}`} />
+              ))}
+            </span>
+            <button type="button" className="nm-icon-btn" onClick={requestClose} aria-label="Close">
+              <X size={20} aria-hidden="true" />
+            </button>
+          </div>
+        </div>
+        <h1 className="nm-title">{TITLES[step]}</h1>
+        <div key={step} className={`nm-body nm-body--${direction}`}>
+          {body}
+        </div>
+        {footer ? <div className="nm-footer">{footer}</div> : null}
+      </section>
+      {confirmClose ? (
+        <ConfirmSheet
+          title="Discard this match?"
+          body="What you've entered so far won't be saved."
+          confirmLabel="Discard"
+          keepLabel="Keep editing"
+          onConfirm={onClose}
+          onClose={() => setConfirmClose(false)}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+/** Mounted once in App: opens the sheet on openNewMatchSheet(), and gives focus back on close. */
+export function NewMatchSheetRoot() {
+  const [open, setOpen] = useState(false);
+  const opener = useRef<Element | null>(null);
+  useEffect(() => {
+    const show = () => {
+      opener.current = document.activeElement;
+      setOpen(true);
+    };
+    window.addEventListener(NEW_MATCH_SHEET_EVENT, show);
+    return () => window.removeEventListener(NEW_MATCH_SHEET_EVENT, show);
+  }, []);
+  if (!open) return null;
+  return (
+    <NewMatchSheet
+      onClose={() => {
+        setOpen(false);
+        const element = opener.current;
+        if (element instanceof HTMLElement && element.isConnected) setTimeout(() => element.focus(), 0);
+      }}
+    />
+  );
+}
+
+export default NewMatchSheetRoot;
