@@ -1,0 +1,184 @@
+import { useMemo, useState } from "react";
+import { Calendar, Check, Coins } from "lucide-react";
+
+import type { MatchCreateContext } from "../../api/matchCreate";
+import { useHomeTips } from "../../components/homeV3/TipsRow";
+import { tipTeaser } from "../tips/tipsModel";
+import { isTipsEnabled } from "../../utils/featureFlags";
+import { googleCalendarUrl, icsContent, matchCalendarEvent } from "../matchDetails/matchDetailsModel";
+import { postedPointsCard, postedSummary, type MatchDraft } from "./createMatchModel";
+import type { Tip } from "../../api/tips";
+
+export interface PostedMatch {
+  id: number;
+  /** The row POST /matches answered with. */
+  match: Record<string, unknown>;
+  shareUrl: string | null;
+}
+
+const downloadIcs = (content: string, filename: string) => {
+  const blob = new Blob([content], { type: "text/calendar;charset=utf-8" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+/**
+ * "Match posted" (docs/SheetDone.dc.html): the tick and summary, Add to calendar, Invite
+ * players / Share link, a tip before the match (the Up next teaser's rule), and the points
+ * card with this month's progress.
+ */
+export function StepDone({
+  posted,
+  draft,
+  hostLevel,
+  context,
+  onInvite,
+  onTip,
+  onPointsHelp,
+}: {
+  posted: PostedMatch;
+  draft: MatchDraft;
+  hostLevel: number | null;
+  context: MatchCreateContext | null;
+  onInvite: () => void;
+  onTip: (tip: Tip, opener: HTMLElement) => void;
+  onPointsHelp: () => void;
+}) {
+  const [shareNote, setShareNote] = useState<string | null>(null);
+  const [summaryLine, placeLine] = postedSummary(draft, hostLevel);
+  const event = matchCalendarEvent(posted.match, posted.shareUrl);
+  const points = postedPointsCard(context?.points, draft.format);
+  const tips = useHomeTips(isTipsEnabled());
+  const teaser = useMemo(() => {
+    const startsAt = Date.parse(String(posted.match.start_date_time ?? ""));
+    return tipTeaser(
+      { source: "match", startsAt: Number.isFinite(startsAt) ? startsAt : null, matchFormat: posted.match.match_format },
+      tips,
+    );
+  }, [posted.match, tips]);
+
+  const share = async () => {
+    const url = posted.shareUrl;
+    if (!url) return;
+    try {
+      if (typeof navigator.share === "function") {
+        await navigator.share({ title: "Join my match", text: summaryLine, url });
+        return;
+      }
+      await navigator.clipboard.writeText(url);
+      setShareNote("Link copied");
+    } catch (error) {
+      if ((error as { name?: string })?.name !== "AbortError") setShareNote("Couldn't share. Copy the link from the match page.");
+    }
+  };
+
+  return (
+    <div className="nm-when nm-done">
+      <div className="nm-done__hero">
+        <span className="nm-done__tick" aria-hidden="true">
+          <Check size={28} strokeWidth={3} />
+        </span>
+        <p className="nm-done__summary">
+          {summaryLine}
+          <br />
+          {placeLine}
+        </p>
+      </div>
+
+      {event ? (
+        <div className="nm-group">
+          <p className="nm-group__label">Add to your calendar</p>
+          <div className="nm-row">
+            <button type="button" className="nm-soft-btn" onClick={() => downloadIcs(icsContent(event), `match-${posted.id}.ics`)}>
+              <Calendar size={16} aria-hidden="true" />
+              Apple
+            </button>
+            <a className="nm-soft-btn" href={googleCalendarUrl(event)} target="_blank" rel="noreferrer">
+              <Calendar size={16} aria-hidden="true" />
+              Google
+            </a>
+            <button type="button" className="nm-soft-btn" onClick={() => downloadIcs(icsContent(event), `match-${posted.id}.ics`)}>
+              <Calendar size={16} aria-hidden="true" />
+              Outlook
+            </button>
+          </div>
+        </div>
+      ) : null}
+
+      <div className="nm-group">
+        <p className="nm-group__label">Fill it faster</p>
+        <div className="nm-row">
+          <button type="button" className="nm-soft-btn nm-soft-btn--solid" onClick={onInvite}>
+            Invite players
+          </button>
+          {posted.shareUrl ? (
+            <button type="button" className="nm-soft-btn" onClick={() => void share()}>
+              Share link
+            </button>
+          ) : null}
+        </div>
+        {shareNote ? (
+          <p className="nm-help" role="status">
+            {shareNote}
+          </p>
+        ) : null}
+      </div>
+
+      {teaser ? (
+        <button type="button" className="nm-tip" onClick={(clickEvent) => onTip(teaser.tip, clickEvent.currentTarget)}>
+          <img className="nm-tip__thumb" src={teaser.tip.thumb_url} alt="" width={30} height={53} />
+          <span className="nm-tip__text">
+            <span className="nm-tip__line">{teaser.line}</span>
+            <span className="nm-tip__title">{teaser.tip.title}</span>
+          </span>
+          <svg className="nm-tip__play" width="22" height="22" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="11" fill="currentColor" />
+            <path d="M10 8l6 4-6 4z" fill="#fff" />
+          </svg>
+        </button>
+      ) : null}
+
+      {points ? (
+        <div className="nm-pts">
+          <div className="nm-pts__head">
+            <span className="nm-pts__icon" aria-hidden="true">
+              <Coins size={20} />
+            </span>
+            <span className="nm-pts__text">
+              <span className="nm-pts__title">{points.title}</span>
+              <span className="nm-pts__value">{points.value}</span>
+            </span>
+          </div>
+          <ul className="nm-pts__facts">
+            <li>{points.needs}</li>
+            <li>We'll text you when your points land</li>
+          </ul>
+          <div className="nm-pts__month">
+            <span>{points.month}</span>
+            {points.capped ? null : (
+              <span
+                className="nm-pts__bar"
+                role="progressbar"
+                aria-label="Hosted matches that earned points this month"
+                aria-valuemin={0}
+                aria-valuemax={points.cap}
+                aria-valuenow={points.used}
+              >
+                <span style={{ width: `${(points.used / points.cap) * 100}%` }} />
+              </span>
+            )}
+          </div>
+          <button type="button" className="nm-pts__link" onClick={onPointsHelp}>
+            How points work
+          </button>
+        </div>
+      ) : null}
+    </div>
+  );
+}

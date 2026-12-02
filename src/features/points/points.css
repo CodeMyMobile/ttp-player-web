@@ -313,3 +313,28 @@
 .home-v2 .points-page__history-change.is-negative {
   color: var(--home-ink-2);
 }
+
+/* "How match points work" under How to earn. */
+.points-page__rules {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #eef0f4;
+}
+
+.points-page__rules-title {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.points-page__rules-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #475467;
+}

@@ -225,3 +225,23 @@ test("the post payload: first time and place are the match's, the rest are optio
   assert.equal("time_options" in privateMatch, false);
   assert.throws(() => buildCreatePayload(blankDraft(), 4.5));
 });
+
+import { postedPointsCard, postedSummary } from "./createMatchModel";
+
+test("posted: the points card and summary", () => {
+  const points = { enabled: true, vendor: { name: "The Tennis Garage" }, host_points: 25, player_points: 5, monthly_cap: 8, point_value_cents: 5, organised_this_month: 2 };
+  assert.deepEqual(postedPointsCard(points, "dingles"), {
+    title: "Earn 25 points for hosting",
+    value: "About $1.25 off at The Tennis Garage. Each player gets 5.",
+    needs: "Counts once it's played with at least 3 other players",
+    month: "This month: 2 of 8 hosted matches have earned points",
+    used: 2,
+    cap: 8,
+    capped: false,
+  });
+  assert.equal(postedPointsCard(points, "singles")?.needs, "Counts once it's played with at least 1 other player");
+  assert.equal(postedPointsCard({ ...points, organised_this_month: 8 }, "doubles")?.capped, true);
+  assert.equal(postedPointsCard({ enabled: false }, "doubles"), null);
+  const draft = { ...blankDraft(), format: "dingles" as const, times: [{ date: "2026-12-05", time: "15:00" }], places: [{ location_text: "Penmar Recreation Center", latitude: null, longitude: null }] };
+  assert.deepEqual(postedSummary(draft, 4.5), ["Dingles · Sat, Dec 5 · 3:00–5:00 PM", "Penmar Recreation Center · open · around 4.5"]);
+});

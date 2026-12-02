@@ -11,6 +11,7 @@ import {
   formatDollars,
   howToEarn,
   isZeroBalance,
+  matchPointsRules,
   plural,
   pointsToCents,
   rewardProgress,
@@ -150,6 +151,16 @@ export default function PointsPage() {
                 </li>
               ))}
             </ul>
+            {matchPointsRules(summary).length ? (
+              <div className="points-page__rules">
+                <h3 className="points-page__rules-title">How match points work</h3>
+                <ul className="points-page__rules-list">
+                  {matchPointsRules(summary).map((rule) => (
+                    <li key={rule}>{rule}</li>
+                  ))}
+                </ul>
+              </div>
+            ) : null}
           </div>
         </section>
 

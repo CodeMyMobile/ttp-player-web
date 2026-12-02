@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type ReactNode, type TouchEvent } from "react";
 import { ChevronLeft, ChevronRight, RotateCcw, X } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { useLocation, useNavigate } from "react-router-dom";
 
 import { EMPTY_CREATE_CONTEXT, getMatchCreateContext, type MatchCreateContext } from "../../api/matchCreate";
 import { getPlayerPersonalDetails } from "../../api/playerProfile";
@@ -34,6 +34,8 @@ import { StepWhen, WhenSummary, whenProblem } from "./StepWhen";
 import { StepWhere } from "./StepWhere";
 import { StepWho } from "./StepWho";
 import { StepReview } from "./StepReview";
+import { StepDone, type PostedMatch } from "./StepDone";
+import { tipOverlayState } from "../tips/tipOverlay";
 import "./NewMatchSheet.css";
 
 const TITLES: Record<StepKey, string> = {
@@ -192,15 +194,19 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const [fromReview, setFromReview] = useState(false);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
+  // Set once the match is posted: the sheet shows "Match posted".
+  const [posted, setPosted] = useState<PostedMatch | null>(null);
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const location = useLocation();
   const keyboard = useKeyboardInset();
 
   const steps = stepsFor(draft);
   const index = Math.max(0, steps.indexOf(step));
 
   const requestClose = useCallback(() => {
-    if (draftTouched(draft)) setConfirmClose(true);
+    if (!posted && draftTouched(draft)) setConfirmClose(true);
     else onClose();
-  }, [draft, onClose]);
+  }, [draft, onClose, posted]);
 
   const goTo = (next: StepKey) => {
     setDirection(steps.indexOf(next) < index ? "back" : "forward");
@@ -228,10 +234,15 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
     setPosting(true);
     setPostError(null);
     try {
-      const response = await createMatch(buildCreatePayload(draft, hostLevel));
-      const id = response?.match?.id ?? response?.match?.match_id;
-      onClose();
-      if (id) navigate(`/matches/${id}`);
+      const payload = buildCreatePayload(draft, hostLevel);
+      const response = await createMatch(payload);
+      // The API answers with the saved row; what was sent fills anything it leaves out.
+      const match: Record<string, unknown> = { ...payload, ...((response?.match ?? {}) as Record<string, unknown>) };
+      const id = Number(match.id ?? match.match_id);
+      if (!Number.isFinite(id)) throw new Error("Match created but no id came back");
+      setPosted({ id, match, shareUrl: response?.shareUrl ?? null });
+      setDirection("forward");
+      setPosting(false);
     } catch (error) {
       const code = (error as { data?: { error?: string } })?.data?.error;
       setPostError(
@@ -241,6 +252,26 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
       );
       setPosting(false);
     }
+  };
+
+  // "Match posted": focus its heading, which the dialog's live region announces.
+  useEffect(() => {
+    if (posted) titleRef.current?.focus();
+  }, [posted]);
+
+  /** Leaves the sheet for a page, then scrolls to a section on it once it's there. */
+  const leaveTo = (path: string, options?: { state?: unknown; scrollTo?: string }) => {
+    onClose();
+    navigate(path, options?.state ? { state: options.state } : undefined);
+    const target = options?.scrollTo;
+    if (!target) return;
+    let tries = 0;
+    const look = () => {
+      const element = document.getElementById(target);
+      if (element) element.scrollIntoView({ behavior: "smooth", block: "start" });
+      else if ((tries += 1) < 30) setTimeout(look, 150);
+    };
+    setTimeout(look, 150);
   };
 
   // Lock the page behind; Esc closes; focus starts in the sheet.
@@ -301,7 +332,29 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
 
   let body: ReactNode;
   let footer: ReactNode = null;
-  if (step === "what") {
+  if (posted) {
+    body = (
+      <StepDone
+        posted={posted}
+        draft={draft}
+        hostLevel={hostLevel}
+        context={context}
+        onInvite={() => leaveTo(`/matches/${posted.id}`, { scrollTo: "match-fill" })}
+        onTip={(tip) => leaveTo(`/tips/${tip.slug}`, { state: tipOverlayState(location) })}
+        onPointsHelp={() => leaveTo("/points#how-to-earn")}
+      />
+    );
+    footer = (
+      <div className="nm-footer__pair">
+        <button type="button" className="nm-btn nm-btn--quiet" onClick={onClose}>
+          Done
+        </button>
+        <button type="button" className="nm-btn nm-btn--dark" onClick={() => leaveTo(`/matches/${posted.id}`)}>
+          View match
+        </button>
+      </div>
+    );
+  } else if (step === "what") {
     body = <StepWhat context={context} onPlayAgain={playAgain} onFormat={chooseFormat} />;
     footer = <p className="nm-footer__hint">Tap one to continue</p>;
   } else if (step === "when") {
@@ -396,7 +449,7 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         className="nm-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={`New match, step ${index + 1} of ${steps.length}`}
+        aria-label={posted ? "Match posted" : `New match, step ${index + 1} of ${steps.length}`}
         tabIndex={-1}
         style={{
           transform: drag ? `translateY(${drag}px)` : undefined,
@@ -407,7 +460,7 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         <div className="nm-drag" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
           <div className="nm-grabber" aria-hidden="true" />
           <div className="nm-head">
-            {index > 0 ? (
+            {index > 0 && !posted ? (
               <button type="button" className="nm-icon-btn nm-icon-btn--plain" onClick={goBack} aria-label="Back">
                 <ChevronLeft size={22} aria-hidden="true" />
               </button>
@@ -415,17 +468,25 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
               <span className="nm-head__spacer" />
             )}
             <span className="nm-dots" aria-hidden="true">
-              {steps.map((key, position) => (
-                <span key={key} className={`nm-dot${position === index ? " nm-dot--on" : position < index ? " nm-dot--done" : ""}`} />
-              ))}
+              {posted
+                ? [...steps, "done"].map((key, position) => (
+                    <span key={key} className={`nm-dot${position === steps.length ? " nm-dot--on" : " nm-dot--on-done"}`} />
+                  ))
+                : steps.map((key, position) => (
+                    <span key={key} className={`nm-dot${position === index ? " nm-dot--on" : position < index ? " nm-dot--done" : ""}`} />
+                  ))}
             </span>
             <button type="button" className="nm-icon-btn" onClick={requestClose} aria-label="Close">
               <X size={20} aria-hidden="true" />
             </button>
           </div>
         </div>
-        <h1 className="nm-title">{TITLES[step]}</h1>
-        <div key={step} className={`nm-body nm-body--${direction}`}>
+        <div aria-live="polite">
+          <h1 ref={titleRef} tabIndex={-1} className={`nm-title${posted ? " nm-title--center" : ""}`}>
+            {posted ? "Match posted" : TITLES[step]}
+          </h1>
+        </div>
+        <div key={posted ? "done" : step} className={`nm-body nm-body--${direction}`}>
           {body}
         </div>
         {footer ? <div className="nm-footer">{footer}</div> : null}

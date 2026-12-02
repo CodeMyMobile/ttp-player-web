@@ -463,3 +463,60 @@ export const buildCreatePayload = (draft: MatchDraft, hostLevel: number | null, 
     listing_visibility: "listed",
   };
 };
+
+// ---- Posted ----
+
+export interface PostedPointsCard {
+  /** "Earn 25 points for hosting". */
+  title: string;
+  /** "About $1.25 off at The Tennis Garage. Each player gets 5." */
+  value: string;
+  /** "Counts once it's played with at least 3 other players". */
+  needs: string;
+  /** "This month: 2 of 8 hosted matches have earned points", or the cap message. */
+  month: string;
+  used: number;
+  cap: number;
+  capped: boolean;
+}
+
+/** The confirmation's points card, from the create context's points (null when they're off). */
+export const postedPointsCard = (
+  points: {
+    enabled: boolean;
+    vendor?: { name: string };
+    host_points?: number;
+    player_points?: number;
+    monthly_cap?: number;
+    point_value_cents?: number;
+    organised_this_month?: number;
+  } | null | undefined,
+  format: FormatKey | null,
+): PostedPointsCard | null => {
+  if (!points?.enabled) return null;
+  const host = Number(points.host_points) || 25;
+  const player = Number(points.player_points) || 5;
+  const cap = Number(points.monthly_cap) || 8;
+  const used = Math.min(cap, Number(points.organised_this_month) || 0);
+  const cents = host * (Number(points.point_value_cents) || 5);
+  const shop = points.vendor?.name || "the shop";
+  const others = format === "singles" ? "at least 1 other player" : "at least 3 other players";
+  const capped = used >= cap;
+  return {
+    title: `Earn ${host} points for hosting`,
+    value: `About ${"$"}${(cents / 100).toFixed(2)} off at ${shop}. Each player gets ${player}.`,
+    needs: `Counts once it's played with ${others}`,
+    month: capped
+      ? `You've earned hosting points for ${cap} matches this month, the most there is. Matches played next month earn them again.`
+      : `This month: ${used} of ${cap} hosted matches have earned points`,
+    used,
+    cap,
+    capped,
+  };
+};
+
+/** "Dingles · Sat, Dec 5 · 3:00–5:00 PM" and "Penmar Recreation Center · open · around 4.5". */
+export const postedSummary = (draft: MatchDraft, hostLevel: number | null): [string, string] => [
+  `${formatOption(draft.format)?.label ?? "Match"} · ${whenReviewLabel(draft)}`,
+  `${whereReviewLabel(draft)} · ${draft.type === "private" ? "private" : `open · ${levelLabel(draft.level, hostLevel)}`}`,
+];

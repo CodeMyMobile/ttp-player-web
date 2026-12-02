@@ -125,3 +125,13 @@ test("the intro banner: until dismissed or until points are earned by playing or
   assert.equal(showIntroBanner({ dismissed: false, wallet: { points: 48, entries: [entry("order_earned", 48)] } }), false);
   assert.equal(showIntroBanner({ dismissed: true, wallet: { points: 0, entries: [] } }), false);
 });
+
+import { matchPointsRules } from "./pointsMath";
+
+test("match points rules: only while a shop funds them, with the server's cap", () => {
+  assert.deepEqual(matchPointsRules({ enabled: false }), []);
+  const rules = matchPointsRules({ enabled: true, monthly_cap: 8 });
+  assert.equal(rules.length, 7);
+  assert.equal(rules[1], "Singles needs at least 1 other player; doubles and group matches need at least 3.");
+  assert.equal(rules[5], "Up to 8 matches a month earn points for hosting, and up to 8 for playing.");
+});
