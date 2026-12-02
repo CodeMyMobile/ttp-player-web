@@ -97,10 +97,12 @@ export const isHomePointsEnabled = () =>
 export const isShopBookingV2Enabled = () =>
   truthy(import.meta.env?.VITE_SHOP_BOOKING_V2) || isOverridden(FLAG_OVERRIDES.shopbooking);
 
-// VITE_CREATE_V2 gates the New match bottom sheet (features/createMatch): one question per step
-// over the current page, opened by the + button and AppNav's New match. Off: the full-page
-// flow (/create). Default OFF; ?createv2=1 turns it on for one browser.
-export const isCreateV2Enabled = () => truthy(import.meta.env?.VITE_CREATE_V2) || isOverridden(FLAG_OVERRIDES.createv2);
+// VITE_CREATE_V2: the New match bottom sheet (features/createMatch), one question per step over
+// the current page. Every way to make a match opens it. Default ON (W7); VITE_CREATE_V2=false
+// (a rebuild) brings back the old full-page flow at /create, kept for one release as the
+// rollback.
+const falsy = (value: unknown) => value === false || value === "0" || value === "false" || value === "off" || value === "no";
+export const isCreateV2Enabled = () => !falsy(import.meta.env?.VITE_CREATE_V2);
 
 // VITE_TIPS gates our own tip videos (ttp-api /tips, uploaded in the admin) on home v3 (a
 // row of thumbnails) and in My Week (they replace YouTube's tip of the day once any are

@@ -387,6 +387,8 @@ const MobileHomeBottomNav = () => {
         navigate(workoutDestination(readPlanProgress(), todayYmd()));
         return;
       }
+      // New match / Create a match: the sheet, over this page.
+      if ((key === "newMatch" || key === "createMatch") && openNewMatchSheet()) return;
       const path = PLUS_ACTION_PATHS[key];
       if (path) navigate(path);
     },
