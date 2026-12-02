@@ -7,10 +7,13 @@ import { ConfirmSheet } from "../matchDetails/ConfirmSheet";
 import {
   FORMATS,
   blankDraft,
+  defaultPlayers,
+  defaultTime,
   draftFromPlayAgain,
   draftTouched,
   formatOption,
   playAgainLabels,
+  playersLabel,
   shortClock,
   stepsFor,
   type FormatKey,
@@ -18,6 +21,7 @@ import {
   type StepKey,
 } from "./createMatchModel";
 import { NEW_MATCH_SHEET_EVENT } from "./openNewMatchSheet";
+import { StepWhen, WhenSummary, whenProblem } from "./StepWhen";
 import "./NewMatchSheet.css";
 
 const TITLES: Record<StepKey, string> = {
@@ -118,7 +122,7 @@ function StepComing({ step, draft }: { step: StepKey; draft: MatchDraft }) {
   const format = formatOption(draft.format);
   const time = draft.times[0];
   const lines = [
-    format ? `${format.label} · ${draft.playerLimit} players` : null,
+    format ? `${format.label} · ${playersLabel(draft.playerLimit)}` : null,
     time ? `${time.date} · ${shortClock(time.time)}` : null,
     draft.places[0]?.location_text ?? null,
     draft.type === "private" ? "Private" : "Open",
@@ -148,6 +152,8 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [confirmClose, setConfirmClose] = useState(false);
   const [drag, setDrag] = useState(0);
+  // Which time option the When step is editing.
+  const [editingTime, setEditingTime] = useState(0);
   const dragStart = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const context = useCreateContext();
@@ -201,8 +207,14 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   };
 
   const chooseFormat = (key: FormatKey) => {
-    const format = formatOption(key);
-    setDraft((current) => ({ ...current, format: key, playerLimit: format?.players ?? current.playerLimit }));
+    // Dingles and round robins start from the host's last one of that format, else 8.
+    setDraft((current) => ({
+      ...current,
+      format: key,
+      playerLimit: defaultPlayers(key, context?.player_limits),
+      times: current.times.length ? current.times : [defaultTime(context?.usual_start ?? null)],
+    }));
+    setEditingTime(0);
     goTo("when");
   };
   const playAgain = (position: number) => {
@@ -218,6 +230,24 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   if (step === "what") {
     body = <StepWhat context={context} onPlayAgain={playAgain} onFormat={chooseFormat} />;
     footer = <p className="nm-footer__hint">Tap one to continue</p>;
+  } else if (step === "when") {
+    const problem = whenProblem(draft.times);
+    body = (
+      <StepWhen
+        draft={draft}
+        editing={Math.min(editingTime, Math.max(0, draft.times.length - 1))}
+        onEditing={setEditingTime}
+        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+      />
+    );
+    footer = (
+      <>
+        {problem && draft.times.length ? <p className="nm-footer__line nm-footer__line--warn">{problem}</p> : <WhenSummary draft={draft} />}
+        <button type="button" className="nm-btn nm-btn--primary" disabled={Boolean(problem)} onClick={() => goTo(steps[index + 1])}>
+          {draft.times.length > 1 ? `Next · ${draft.times.length} time options` : "Next"}
+        </button>
+      </>
+    );
   } else {
     body = <StepComing step={step} draft={draft} />;
     footer =

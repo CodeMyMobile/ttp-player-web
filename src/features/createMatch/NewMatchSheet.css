@@ -137,6 +137,44 @@
   padding: 12px 20px max(16px, env(safe-area-inset-bottom));
   border-top: 1px solid #f0f1f4;
   background: #fff;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nm-footer__line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 0 4px;
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
+  text-align: center;
+  white-space: pre-wrap;
+}
+
+.nm-footer__line--warn {
+  color: #b42318;
+  font-weight: 600;
+}
+
+.nm-forecast {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.nm-forecast--warm {
+  color: #92400e;
+}
+
+.nm-forecast .home-v3-wx__icon {
+  width: 16px;
+  height: 16px;
 }
 
 .nm-footer__hint {
@@ -276,6 +314,291 @@
   padding-left: 18px;
   font-size: 14px;
   line-height: 1.6;
+}
+
+/* ---- When ---- */
+.nm-when {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.nm-days {
+  display: flex;
+  gap: 6px;
+  margin-right: -20px;
+  padding-right: 20px;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.nm-days::-webkit-scrollbar {
+  display: none;
+}
+
+.nm-day {
+  display: flex;
+  flex: 0 0 52px;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  height: 60px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  color: #111827;
+  cursor: pointer;
+}
+
+.nm-when--multi .nm-day {
+  height: 56px;
+}
+
+.nm-day__label {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.nm-day__num {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.nm-day--other {
+  border: 2px solid #c4b5fd;
+}
+
+.nm-day--on {
+  border: 2px solid #6d28d9;
+  background: #6d28d9;
+  color: #fff;
+}
+
+.nm-day--on .nm-day__label {
+  color: #ede9fe;
+}
+
+.nm-later {
+  position: relative;
+  align-self: flex-start;
+  margin-top: -6px;
+  padding: 4px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #6d28d9;
+  cursor: pointer;
+}
+
+.nm-later--on {
+  font-weight: 700;
+}
+
+/* Over the link, invisible, so a tap opens the phone's own date picker. */
+.nm-later__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.nm-wheel {
+  position: relative;
+  height: 196px;
+  border: 1px solid #e5e7eb;
+  border-radius: 16px;
+  overflow: hidden;
+}
+
+.nm-when--multi .nm-wheel {
+  height: 168px;
+}
+
+.nm-wheel__band {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: calc(50% - 21px);
+  height: 42px;
+  border-radius: 10px;
+  background: #f5f3ff;
+  pointer-events: none;
+}
+
+.nm-wheel__scroll {
+  position: relative;
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  scrollbar-width: none;
+  outline: none;
+}
+
+.nm-wheel__scroll::before,
+.nm-wheel__scroll::after {
+  content: "";
+  display: block;
+  height: 78px;
+}
+
+.nm-when--multi .nm-wheel__scroll::before,
+.nm-when--multi .nm-wheel__scroll::after {
+  height: 64px;
+}
+
+.nm-wheel__scroll::-webkit-scrollbar {
+  display: none;
+}
+
+.nm-wheel__scroll:focus-visible {
+  box-shadow: inset 0 0 0 2px #8b5cf6;
+  border-radius: 16px;
+}
+
+.nm-wheel__slot {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  height: 40px;
+  font-size: 16px;
+  color: #6b7280;
+  scroll-snap-align: center;
+  cursor: pointer;
+}
+
+.nm-wheel__slot--far {
+  color: #9ca3af;
+}
+
+.nm-wheel__slot--on {
+  font-size: 20px;
+  font-weight: 700;
+  color: #3c1d8f;
+}
+
+.nm-seg {
+  display: flex;
+  gap: 8px;
+}
+
+.nm-seg__btn {
+  flex: 1;
+  height: 44px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  color: #374151;
+  cursor: pointer;
+}
+
+.nm-seg__btn--on {
+  border: 2px solid #6d28d9;
+  background: #f5f3ff;
+  color: #3c1d8f;
+  font-weight: 600;
+}
+
+.nm-options {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: #f4f5f8;
+}
+
+.nm-options__note {
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.nm-options__note strong {
+  font-weight: 600;
+  color: #111827;
+}
+
+.nm-options__chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.nm-chip {
+  display: inline-flex;
+  align-items: center;
+  height: 38px;
+  padding: 0 4px 0 0;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #fff;
+  color: #111827;
+}
+
+.nm-chip--on {
+  border: 2px solid #6d28d9;
+  background: #f5f3ff;
+  color: #3c1d8f;
+}
+
+.nm-chip__main {
+  height: 100%;
+  padding: 0 6px 0 12px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: inherit;
+  cursor: pointer;
+}
+
+.nm-chip__remove {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: inherit;
+  cursor: pointer;
+}
+
+.nm-chip-add {
+  height: 38px;
+  padding: 0 12px;
+  border: 1px dashed #a78bfa;
+  border-radius: 999px;
+  background: #fff;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5b21b6;
+  cursor: pointer;
+}
+
+.nm-when__add {
+  align-self: flex-start;
+  min-height: 44px;
+}
+
+.nm-when__editing {
+  margin-bottom: -6px;
+}
+
+.nm-day:focus-visible,
+.nm-seg__btn:focus-visible,
+.nm-chip button:focus-visible,
+.nm-chip-add:focus-visible,
+.nm-later:focus-within {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
 }
 
 @keyframes nm-fade {
