@@ -125,3 +125,25 @@ test("when: labels, ranges and duplicate options", () => {
   assert.equal(hasDuplicateTimes([{ date: "2026-12-05", time: "15:00" }, { date: "2026-12-05", time: "15:00" }]), true);
   assert.equal(hasDuplicateTimes([{ date: "2026-12-05", time: "15:00" }, { date: "2026-12-06", time: "15:00" }]), false);
 });
+
+import { courtTitle, milesLabel, nearbyDetail, samePlace, togglePlace, yourCourtDetail } from "./createMatchModel";
+
+test("where: court names, details and picking up to 3 places", () => {
+  assert.equal(courtTitle("Penmar Recreation Center, 1341 Lake St, Venice, CA 90291, USA"), "Penmar Recreation Center");
+  assert.equal(milesLabel(0.42), "0.4 mi");
+  assert.equal(milesLabel(12.6), "13 mi");
+  assert.equal(milesLabel(null), null);
+  assert.equal(yourCourtDetail({ matches_played: 12, distance_miles: 0.4 }), "Played here 12 times · 0.4 mi");
+  assert.equal(yourCourtDetail({ matches_played: 1, distance_miles: null }), "Played here once");
+  assert.equal(nearbyDetail({ area: "West LA", distance_miles: 2.1 }), "West LA · 2.1 mi");
+  const penmar = { location_text: "Penmar Recreation Center, 1341 Lake St", latitude: 33.9969, longitude: -118.4559 };
+  const penmarShort = { location_text: "Penmar Recreation Center", latitude: null, longitude: null };
+  const stoner = { location_text: "Stoner Recreation Center", latitude: 34.036, longitude: -118.452 };
+  assert.equal(samePlace(penmar, penmarShort), true);
+  assert.equal(samePlace(penmar, stoner), false);
+  assert.deepEqual(togglePlace([penmar], penmarShort), []);
+  assert.equal(togglePlace([penmar], stoner).length, 2);
+  const four = { location_text: "Westwood", latitude: 34.06, longitude: -118.44 };
+  const three = togglePlace(togglePlace([penmar], stoner), { location_text: "Mar Vista", latitude: 34.0, longitude: -118.43 });
+  assert.equal(togglePlace(three, four).length, 3);
+});

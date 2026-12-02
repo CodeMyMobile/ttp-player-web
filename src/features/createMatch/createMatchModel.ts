@@ -306,3 +306,37 @@ export const hasDuplicateTimes = (times: TimeChoice[]) =>
 
 /** "1h", "1.5h", "2h", "3h". */
 export const durationLabel = (minutes: number) => shortLength(minutes);
+
+// ---- Where ----
+
+export const MAX_PLACE_OPTIONS = 3;
+
+/** A court's name from its stored text: "Penmar Recreation Center, 1341 Lake St, …" -> "Penmar Recreation Center". */
+export const courtTitle = (locationText: string) => locationText.split(",")[0].trim() || locationText.trim();
+
+/** "0.4 mi", "12 mi". */
+export const milesLabel = (miles: number | null | undefined) =>
+  miles === null || miles === undefined || !Number.isFinite(Number(miles)) ? null : `${Number(miles) < 10 ? Number(miles).toFixed(1) : Math.round(Number(miles))} mi`;
+
+/** "Played here 12 times · 0.4 mi". */
+export const yourCourtDetail = (court: { matches_played: number; distance_miles: number | null }) =>
+  [court.matches_played === 1 ? "Played here once" : `Played here ${court.matches_played} times`, milesLabel(court.distance_miles)]
+    .filter(Boolean)
+    .join(" · ");
+
+/** "West LA · 2.1 mi". */
+export const nearbyDetail = (court: { area: string | null; distance_miles: number }) =>
+  [court.area, milesLabel(court.distance_miles)].filter(Boolean).join(" · ");
+
+/** Whether two places are the same court: same name, or within about 100 m. */
+export const samePlace = (a: PlaceChoice, b: PlaceChoice) => {
+  if (courtTitle(a.location_text).toLowerCase() === courtTitle(b.location_text).toLowerCase()) return true;
+  if (a.latitude === null || a.longitude === null || b.latitude === null || b.longitude === null) return false;
+  return Math.abs(a.latitude - b.latitude) < 0.001 && Math.abs(a.longitude - b.longitude) < 0.0012;
+};
+
+/** Adds a place, or takes it out if it's already there; never more than 3. */
+export const togglePlace = (places: PlaceChoice[], place: PlaceChoice): PlaceChoice[] => {
+  if (places.some((existing) => samePlace(existing, place))) return places.filter((existing) => !samePlace(existing, place));
+  return places.length >= MAX_PLACE_OPTIONS ? places : [...places, place];
+};
