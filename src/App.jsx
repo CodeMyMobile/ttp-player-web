@@ -459,7 +459,8 @@ const AppPageRoutes = ({ location }) => (
       path="/matches/create"
       element={(
         <ProtectedRoute>
-          <CreateMatchPage />
+          {/* The New match sheet with that player invited; the old page only with VITE_CREATE_V2=false. */}
+          {isCreateV2Enabled() ? <CreateMatchRedirect /> : <CreateMatchPage />}
         </ProtectedRoute>
       )}
     />

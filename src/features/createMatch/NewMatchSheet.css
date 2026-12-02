@@ -116,6 +116,14 @@
   color: #111827;
 }
 
+/* "Singles with Sam R." under the title, for a challenge. */
+.nm-subtitle {
+  margin: -10px 0 0;
+  padding: 0 20px 14px;
+  font-size: 15px;
+  color: #475467;
+}
+
 .nm-body {
   flex: 1;
   min-height: 0;
