@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useEffect, useMemo, useState } from "react";
 import { Check, Search, UserPlus, X } from "lucide-react";
 import PlayerAvatar from "./PlayerAvatar";
 import { addMatchParticipant, listMatchConnections } from "../services/matches";
@@ -25,8 +25,10 @@ const SEARCH_THRESHOLD = 6;
 
 // Host-only: seat someone they already play with, no invite needed. The list
 // loads on first open so the match screen doesn't pay for it up front.
-const AddConnectionsSection = ({ matchId, onAdded, onToast, onInviteOthers }) => {
-  const [open, setOpen] = useState(false);
+// `embedded`: inside the match page's "Fill your match" (behind "Add without asking"): no card
+// or header, the list loads as soon as it shows.
+const AddConnectionsSection = ({ matchId, onAdded, onToast, onInviteOthers, embedded = false }) => {
+  const [open, setOpen] = useState(embedded);
   const [connections, setConnections] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [addingId, setAddingId] = useState(null);
@@ -47,6 +49,12 @@ const AddConnectionsSection = ({ matchId, onAdded, onToast, onInviteOthers }) =>
       setLoadError(true);
     }
   };
+
+  useEffect(() => {
+    if (embedded && connections === null) load();
+    // Loads once, when an embedded list first shows.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [embedded]);
 
   const toggle = () => {
     const next = !open;
@@ -71,7 +79,12 @@ const AddConnectionsSection = ({ matchId, onAdded, onToast, onInviteOthers }) =>
   };
 
   return (
-    <section className="space-y-3 rounded-2xl border border-violet-100 bg-violet-50 p-4">
+    <section className={embedded ? "space-y-2" : "space-y-3 rounded-2xl border border-violet-100 bg-violet-50 p-4"}>
+      {embedded ? (
+        <p className="text-xs font-semibold text-slate-600">
+          They&apos;re in right away and get a text. Only players you&apos;ve played or hit with.
+        </p>
+      ) : (
       <div className="flex items-center justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-sm font-black text-violet-900">
@@ -91,6 +104,7 @@ const AddConnectionsSection = ({ matchId, onAdded, onToast, onInviteOthers }) =>
           {open ? "Done" : "Add player"}
         </button>
       </div>
+      )}
 
       {open && (
         <div className="rounded-xl border border-violet-100 bg-white">

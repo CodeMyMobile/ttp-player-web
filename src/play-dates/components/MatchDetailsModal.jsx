@@ -65,6 +65,14 @@ import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
 import { MatchStatusCard } from "../../features/matchDetails/MatchStatusCard";
 import { MatchWhere } from "../../features/matchDetails/MatchWhere";
 import { MessageAllSheet } from "../../features/matchDetails/MessageAllSheet";
+import {
+  CONTACT_STATUS_LABELS,
+  contactStatuses,
+  declinedSummary,
+  phoneFromQuery,
+  shortReasons,
+  waitingSummary,
+} from "../../features/matchDetails/fillModel";
 import { Avatar } from "../../components/Avatar";
 import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
@@ -1829,6 +1837,34 @@ const MatchDetailsModal = ({
 
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
   const [messageAllOpen, setMessageAllOpen] = useState(false);
+  // "Fill your match" (the page, host): which way, the invite search, and the open panels.
+  const [fillTab, setFillTab] = useState("invite");
+  const [inviteQuery, setInviteQuery] = useState("");
+  const [inviteResults, setInviteResults] = useState([]);
+  const [addWithoutAskingOpen, setAddWithoutAskingOpen] = useState(false);
+  const [contactsOpen, setContactsOpen] = useState(false);
+  const [phoneInviting, setPhoneInviting] = useState(false);
+  useEffect(() => {
+    const query = inviteQuery.trim();
+    if (query.length < 2 || phoneFromQuery(query)) {
+      setInviteResults([]);
+      return undefined;
+    }
+    let cancelled = false;
+    const timeout = setTimeout(async () => {
+      try {
+        const data = await searchPlayers({ search: query, perPage: 8 });
+        const list = Array.isArray(data?.players) ? data.players : Array.isArray(data) ? data : [];
+        if (!cancelled) setInviteResults(list);
+      } catch {
+        if (!cancelled) setInviteResults([]);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timeout);
+    };
+  }, [inviteQuery]);
   const handleCancelMatch = async ({ confirmed = false } = {}) => {
     if (!match?.id || !isHost || isArchived || isCancelled) {
       return;
@@ -4336,6 +4372,263 @@ const MatchDetailsModal = ({
     );
   };
 
+  // "Fill your match" (the page, host, while spots are open): Invite players (search by name or
+  // phone, Suggested with short reasons, and "Add without asking" for players they've played
+  // with) or Text a group (the heads-up texts). Under both, who's been contacted, with friendly
+  // statuses.
+  const renderFillYourMatch = (suggested) => {
+    const joinedIds = committedParticipants.map((participant) => getParticipantPlayerId(participant)).filter(Boolean);
+    const contacts = contactStatuses(
+      matchNotifications.map((notification) => ({
+        playerId: notification.player_id ?? null,
+        name: notification.profile?.full_name || "",
+        photo: notification.profile?.profile_picture || null,
+      })),
+      normalizedInvitees
+        .map((invite) => ({
+          playerId: invite?.invitee_id ?? invite?.inviteeId ?? invite?.player_id ?? null,
+          name: getInviteDisplayName(invite, null) || "",
+          photo: getInviteAvatar(invite),
+          inviteStatus: getInviteStatus(invite),
+        }))
+        .filter((invite) => invite.name && !isPlaceholderInviteName(invite.name)),
+      joinedIds,
+    );
+    const waiting = waitingSummary(contacts);
+    const declined = declinedSummary(contacts);
+    const contactedIds = new Set(contacts.map((contact) => String(contact.playerId)));
+    const isInvited = (playerId) =>
+      invitedPlayerIds.has(playerId) || alreadyInvitedIds.has(playerId) || contactedIds.has(String(playerId));
+    const inMatch = (playerId) => joinedIds.some((id) => idsMatch(id, playerId));
+    const phone = phoneFromQuery(inviteQuery);
+    const results = inviteResults.filter((player) => !inMatch(Number(player.user_id ?? player.id)));
+    const invite = async (player) => {
+      await handleInviteSuggested(player);
+      await reloadMatchQuietly();
+    };
+    const invitePhone = async () => {
+      if (!phone || phoneInviting) return;
+      setPhoneInviting(true);
+      try {
+        await sendInvites(matchId, { playerIds: [], phoneNumbers: [phone] });
+        onToast?.("Invite texted.");
+        setInviteQuery("");
+        await reloadMatchQuietly();
+      } catch (error) {
+        onToast?.(error?.message || "Couldn't text the invite. Please try again.", "error");
+      } finally {
+        setPhoneInviting(false);
+      }
+    };
+    const playerRow = (player, reason) => {
+      const playerId = Number(player.user_id ?? player.id);
+      const name = player.full_name || getPlayerSearchName(player);
+      const invited = isInvited(playerId);
+      return (
+        <li key={playerId} className="md-player">
+          <Avatar name={name} src={player.profile_picture} id={playerId} size={36} decorative />
+          <span className="md-player__text">
+            <span className="md-player__name">{name}</span>
+            {reason ? <span className="md-player__sub">{reason}</span> : null}
+          </span>
+          <button
+            type="button"
+            className="md-invite-btn"
+            onClick={() => void invite(player)}
+            disabled={invited || invitingPlayerId === playerId}
+          >
+            {invited ? "Invited" : invitingPlayerId === playerId ? "Sending…" : "Invite"}
+          </button>
+        </li>
+      );
+    };
+    // Heads-up texts are for open matches only (the API's rule); a private match just invites.
+    const textGroupAvailable = isOpenMatch;
+    const tab = textGroupAvailable ? fillTab : "invite";
+
+    return (
+      <section id="match-fill" className="md-fill" aria-labelledby="md-fill-title">
+        <h2 id="md-fill-title" className="md-fill__title">
+          Fill your match
+        </h2>
+        {textGroupAvailable ? (
+          <div role="tablist" aria-label="How to fill" className="md-tabs">
+            <button type="button" role="tab" aria-selected={tab === "invite"} className="md-tabs__tab" onClick={() => setFillTab("invite")}>
+              Invite players
+            </button>
+            <button type="button" role="tab" aria-selected={tab === "text"} className="md-tabs__tab" onClick={() => setFillTab("text")}>
+              Text a group
+            </button>
+          </div>
+        ) : null}
+        <div className="md-fill__card">
+          {tab === "invite" ? (
+            <>
+              <div className="md-fill__search">
+                <input
+                  type="search"
+                  value={inviteQuery}
+                  onChange={(event) => setInviteQuery(event.target.value)}
+                  placeholder="Search name or phone number"
+                  aria-label="Search name or phone number"
+                />
+              </div>
+              {phone ? (
+                <ul className="md-fill__list">
+                  <li className="md-player">
+                    <span className="md-player__text">
+                      <span className="md-player__name">{formatPhoneDisplay(phone) || phone}</span>
+                      <span className="md-player__sub">Text them an invite with the match link</span>
+                    </span>
+                    <button type="button" className="md-invite-btn" onClick={() => void invitePhone()} disabled={phoneInviting}>
+                      {phoneInviting ? "Sending…" : "Invite"}
+                    </button>
+                  </li>
+                </ul>
+              ) : inviteQuery.trim().length >= 2 ? (
+                results.length ? (
+                  <ul className="md-fill__list">{results.map((player) => playerRow(player, null))}</ul>
+                ) : (
+                  <p className="md-fill__empty">No players found. Try a phone number to text an invite.</p>
+                )
+              ) : suggested.length ? (
+                <>
+                  <p className="md-fill__label">Suggested</p>
+                  <ul className="md-fill__list">
+                    {suggested.slice(0, 5).map((player) => playerRow(player, shortReasons(player.reasons)))}
+                  </ul>
+                </>
+              ) : null}
+              <div className="md-fill__more">
+                <button
+                  type="button"
+                  className="md-link"
+                  onClick={() => setAddWithoutAskingOpen((open) => !open)}
+                  aria-expanded={addWithoutAskingOpen}
+                >
+                  {addWithoutAskingOpen ? "Hide add without asking" : "Add someone without asking"}
+                </button>
+                {canManageInvites ? (
+                  <button type="button" className="md-link" onClick={handleManageInvites}>
+                    Groups and contacts
+                  </button>
+                ) : null}
+              </div>
+              {addWithoutAskingOpen && match?.id ? (
+                <div className="md-fill__add">
+                  <AddConnectionsSection matchId={match.id} onAdded={reloadMatchQuietly} onToast={onToast} embedded />
+                </div>
+              ) : null}
+            </>
+          ) : (
+            <div className="md-fill__text">
+              <p className="md-fill__hint">A heads-up text with the match link. It doesn&apos;t hold a spot: first to join gets it.</p>
+              <div className="md-fill__search md-fill__search--flush">
+                <input
+                  type="search"
+                  value={notifySearch}
+                  onChange={(event) => setNotifySearch(event.target.value)}
+                  placeholder="Search players to text"
+                  aria-label="Search players to text"
+                />
+              </div>
+              {notifyResults.length > 0 ? (
+                <ul className="md-fill__list">
+                  {notifyResults.map((player) => {
+                    const id = Number(player.user_id ?? player.id);
+                    const name = getPlayerSearchName(player);
+                    return (
+                      <li key={id || name} className="md-player">
+                        <Avatar name={name} src={player.profile_picture} id={id} size={36} decorative />
+                        <span className="md-player__text">
+                          <span className="md-player__name">{name}</span>
+                        </span>
+                        <button type="button" className="md-invite-btn" onClick={() => handleAddNotifyPlayer(player)}>
+                          Add
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              ) : null}
+              {notifySelected.length > 0 ? (
+                <div className="md-fill__chips">
+                  {notifySelected.map((player) => {
+                    const id = Number(player.user_id ?? player.id);
+                    const name = getPlayerSearchName(player);
+                    return (
+                      <span key={id || name} className="md-fill__chip">
+                        {name}
+                        <button
+                          type="button"
+                          aria-label={`Don't text ${name}`}
+                          onClick={() => setNotifySelected((prev) => prev.filter((item) => normalizePlayerId(item) !== id))}
+                        >
+                          <X className="h-3 w-3" aria-hidden />
+                        </button>
+                      </span>
+                    );
+                  })}
+                </div>
+              ) : null}
+              <button
+                type="button"
+                className="md-btn md-btn--primary"
+                onClick={handleSendNotifications}
+                disabled={notifySelected.length === 0 || notifySending}
+              >
+                {notifySending
+                  ? "Sending…"
+                  : notifySelected.length
+                    ? `Text ${notifySelected.length} player${notifySelected.length === 1 ? "" : "s"}`
+                    : "Pick players to text"}
+              </button>
+            </div>
+          )}
+          {contacts.length > 0 ? (
+            <div className="md-fill__status">
+              <button
+                type="button"
+                className="md-fill__status-line"
+                onClick={() => setContactsOpen((open) => !open)}
+                aria-expanded={contactsOpen}
+              >
+                <span className="md-fill__status-text">
+                  {waiting ? (
+                    <span>
+                      <b>Texted, no reply yet:</b> {waiting}
+                    </span>
+                  ) : (
+                    <b>Everyone you contacted has replied</b>
+                  )}
+                  {declined ? (
+                    <span className="md-fill__declined">
+                      <b>Declined:</b> {declined}
+                    </span>
+                  ) : null}
+                </span>
+                <ChevronRight className={`h-4 w-4 flex-none text-slate-400 transition ${contactsOpen ? "rotate-90" : ""}`} aria-hidden />
+              </button>
+              {contactsOpen ? (
+                <ul className="md-fill__list md-fill__list--contacts">
+                  {contacts.map((contact) => (
+                    <li key={contact.key} className="md-player">
+                      <Avatar name={contact.name} src={contact.photo} id={contact.playerId} size={32} decorative />
+                      <span className="md-player__text">
+                        <span className="md-player__name">{contact.name}</span>
+                      </span>
+                      <span className={`md-status-pill md-status-pill--${contact.status}`}>{CONTACT_STATUS_LABELS[contact.status]}</span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </section>
+    );
+  };
+
   // The /matches/:id page: the group lesson page's layout, details on the left and the
   // player's or host's main action on the right (first, on a phone).
   const renderPageView = () => {
@@ -4389,9 +4682,6 @@ const MatchDetailsModal = ({
         : null;
     const sectionLabel = "mb-2.5 text-sm font-semibold text-slate-700";
     const listCard = "divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white";
-    const rowClass = "flex items-center gap-3 px-4 py-3";
-    const smallButton =
-      "inline-flex min-h-[40px] flex-none items-center justify-center rounded-xl border px-3.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-60";
     const initials = (name) => getAvatarInitials(name || "");
 
     return (
@@ -4579,8 +4869,9 @@ const MatchDetailsModal = ({
                 ) : null}
               </div>
               {renderPlayers()}
-              {/* Who the host has invited and hasn't heard back from. Only the host sees them. */}
-              {isHost && invitedRows.length > 0 && (
+              {/* Who the host has invited and hasn't heard back from, once the match is full (while
+                  spots are open, Fill your match's status line says it). Only the host sees them. */}
+              {isHost && invitedRows.length > 0 && openSpotCount === 0 && (
                 <ul className={`mt-2 ${listCard}`} aria-label="Invited">
                   {invitedRows.map((invite) => (
                     <li key={invite.key} className="flex items-center gap-3 px-3 py-2.5">
@@ -4602,69 +4893,7 @@ const MatchDetailsModal = ({
               {waitlistEntries.length > 0 && <div className="mt-3">{renderWaitlist()}</div>}
             </section>
 
-            {showFillSuggestions && players.length > 0 && (
-              <div id="match-fill" className="scroll-mt-20">
-                <div className="flex items-baseline justify-between">
-                  <p className={sectionLabel}>Players you could invite</p>
-                  {canManageInvites && (
-                    <button type="button" onClick={handleManageInvites} className="text-sm font-semibold text-violet-700">
-                      See all
-                    </button>
-                  )}
-                </div>
-                <ul className={listCard}>
-                  {players.slice(0, 5).map((player) => {
-                    const playerId = Number(player.user_id ?? player.id);
-                    const invited = invitedPlayerIds.has(playerId) || alreadyInvitedIds.has(playerId);
-                    return (
-                      <li key={playerId} className={rowClass}>
-                        <PlayerAvatar
-                          name={player.full_name}
-                          imageUrl={player.profile_picture}
-                          fallback={initials(player.full_name)}
-                          size="sm"
-                          showBadge={false}
-                        />
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[15px] font-semibold text-slate-900">{player.full_name}</p>
-                          {Array.isArray(player.reasons) && player.reasons.length > 0 && (
-                            <p className="text-sm text-slate-600">{player.reasons.join(" · ")}</p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => handleInviteSuggested(player)}
-                          disabled={invited || invitingPlayerId === playerId}
-                          className={`${smallButton} ${invited ? "border-slate-200 text-slate-500" : "border-violet-300 text-violet-700 hover:bg-violet-50"}`}
-                        >
-                          {invited ? "Invited" : invitingPlayerId === playerId ? "Sending..." : "Invite"}
-                        </button>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </div>
-            )}
-
-
-
-            {isHost && !isArchived && !isCancelled &&
-              (remainingSpots === 0 ? (
-                // Full: filling it is no longer the job, so it waits behind a tap rather than
-                // taking a screen and a half below the players.
-                <details className="group rounded-2xl border border-slate-200 bg-white">
-                  <summary className="flex cursor-pointer list-none items-center justify-between px-4 py-3 text-sm font-semibold text-slate-700 [&::-webkit-details-marker]:hidden">
-                    <span>More ways to fill it</span>
-                    <span aria-hidden className="text-slate-400 transition group-open:rotate-90">›</span>
-                  </summary>
-                  <div className="flex flex-col gap-4 border-t border-slate-100 p-4">{renderFillSections()}</div>
-                </details>
-              ) : (
-                <div id="match-fill-more" className="flex scroll-mt-20 flex-col gap-4">
-                  <p className={`${sectionLabel} mb-0`}>More ways to fill it</p>
-                  {renderFillSections()}
-                </div>
-              ))}
+            {isHost && !isArchived && !isCancelled && openSpotCount > 0 && renderFillYourMatch(players)}
             {!isHost && renderFillSections()}
             {!isHost && renderShareSection()}
           </section>
