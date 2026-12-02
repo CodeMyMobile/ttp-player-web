@@ -273,3 +273,37 @@ test("several matches and repeat weekly", () => {
   assert.ok(both.startsWith("BEGIN:VCALENDAR\r\nVERSION:2.0\r\n"));
   assert.ok(both.endsWith("END:VCALENDAR"));
 });
+
+import { draftForOpponent, locatePlace, prefillFromRouteState } from "./createMatchModel";
+
+test("a challenge opens as private singles with that player invited", () => {
+  const state = {
+    connectIntent: { invitee: { id: "42", name: "Sam Rivera", level: "TPR 4.250" }, preferredCourt: "Penmar Recreation Center", source: "league-ladder" },
+  };
+  const prefill = prefillFromRouteState(state);
+  assert.deepEqual(prefill, { invitee: { id: 42, name: "Sam Rivera", avatarUrl: null }, court: "Penmar Recreation Center" });
+  assert.equal(prefillFromRouteState(null), null);
+  assert.equal(prefillFromRouteState({ connectIntent: { invitee: { id: "abc", name: "X" } } }), null);
+  assert.equal(prefillFromRouteState({ connectIntent: { invitee: { id: 7, name: "Lee" }, preferredCourt: "  " } })?.court, null);
+
+  const draft = draftForOpponent(prefill!, "18:00", new Date(2026, 11, 2, 9, 0));
+  assert.equal(draft.format, "singles");
+  assert.equal(draft.playerLimit, 2);
+  assert.equal(draft.type, "private");
+  assert.deepEqual(draft.times, [{ date: "2026-12-02", time: "18:00" }]);
+  assert.deepEqual(draft.invites, [{ kind: "player", id: 42, name: "Sam Rivera", avatarUrl: null, ntrp: null }]);
+  assert.deepEqual(stepsFor(draft), ["what", "when", "where", "who", "invite", "review"]);
+  assert.equal(draftForOpponent({ ...prefill!, court: null }).places.length, 0);
+
+  const courts = {
+    your_courts: [],
+    nearby: [{ name: "Penmar Recreation Center", latitude: 34.0, longitude: -118.45 }],
+  };
+  assert.deepEqual(locatePlace(draft.places[0], courts), { location_text: "Penmar Recreation Center", latitude: 34.0, longitude: -118.45 });
+  const unknown = { location_text: "Somewhere else", latitude: null, longitude: null };
+  assert.equal(locatePlace(unknown, courts), unknown);
+
+  const payload = buildCreatePayload(draft, 4.5, "America/Los_Angeles") as Record<string, unknown>;
+  assert.equal(payload.player_limit, 2);
+  assert.equal(payload.match_format, "Singles");
+});

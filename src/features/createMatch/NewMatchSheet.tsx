@@ -20,8 +20,10 @@ import {
   whenReviewLabel,
   defaultPlayers,
   defaultTime,
+  draftForOpponent,
   draftFromPlayAgain,
   draftTouched,
+  locatePlace,
   formatOption,
   playAgainLabels,
   roundedLevel,
@@ -29,6 +31,7 @@ import {
   togglePlace,
   type FormatKey,
   type MatchDraft,
+  type MatchPrefill,
   type PlaceChoice,
   type StepKey,
 } from "./createMatchModel";
@@ -40,7 +43,7 @@ import { StepReview, StepReviewAll } from "./StepReview";
 import { StepDone, StepDoneAll, type PostedMatch } from "./StepDone";
 import { tipOverlayState } from "../tips/tipOverlay";
 import { GroupPicker, StepInvite, useInviteGroups, type InviteGroup } from "./StepInvite";
-import { addInvitees, inviteeKey, rememberFailedText, forgetFailedText, type Invitee } from "./inviteModel";
+import { addInvitees, inviteeKey, inviteeLabel, rememberFailedText, forgetFailedText, type Invitee } from "./inviteModel";
 import { sendInvites } from "../../play-dates/services/matches";
 import { useAuth } from "../../context/AuthContext";
 import { readViewerId } from "../../hooks/useHomeStatus";
@@ -186,10 +189,11 @@ function StepWhat({
  * Grabber, back (from step 2), progress dots and close (asks first once something's entered);
  * steps slide sideways; swipe down dismisses; the footer stays above the keyboard.
  */
-export function NewMatchSheet({ onClose }: { onClose: () => void }) {
+export function NewMatchSheet({ onClose, prefill = null }: { onClose: () => void; prefill?: MatchPrefill | null }) {
   // Every match being made ("+ Add another match"); the steps edit the active one.
-  const [drafts, setDrafts] = useState<MatchDraft[]>(() => [blankDraft()]);
+  const [drafts, setDrafts] = useState<MatchDraft[]>(() => [prefill ? draftForOpponent(prefill) : blankDraft()]);
   const [active, setActive] = useState(0);
+  const untouched = useRef(drafts[0]);
   const draft = drafts[Math.min(active, drafts.length - 1)];
   const setDraft = useCallback(
     (update: MatchDraft | ((current: MatchDraft) => MatchDraft)) =>
@@ -199,7 +203,8 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const [repeat, setRepeat] = useState(false);
   // With several matches, Review shows them all as cards, or one (after its Edit).
   const [reviewOne, setReviewOne] = useState(false);
-  const [step, setStep] = useState<StepKey>("what");
+  // A challenge already knows what (singles) and who, so it starts on When.
+  const [step, setStep] = useState<StepKey>(prefill ? "when" : "what");
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [confirmClose, setConfirmClose] = useState(false);
   const [drag, setDrag] = useState(0);
@@ -239,8 +244,34 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const steps = stepsFor(draft);
   const index = Math.max(0, steps.indexOf(step));
 
+  // A challenge: once the host's usual start time and courts are in, use them, unless they've
+  // already changed the time or place.
+  const prefillTime = useRef(drafts[0].times[0]);
+  const prefillPlace = useRef(drafts[0].places[0]);
+  useEffect(() => {
+    if (!prefill || !context) return;
+    setDrafts((list) =>
+      list.map((item, at) => {
+        if (at !== 0) return item;
+        const times = item.times.length === 1 && item.times[0] === prefillTime.current ? draftForOpponent(prefill, context.usual_start).times : item.times;
+        const places = item.places.length === 1 && item.places[0] === prefillPlace.current ? [locatePlace(item.places[0], context)] : item.places;
+        const next = { ...item, times, places };
+        // By content, as StrictMode runs this twice.
+        if (JSON.stringify(item) === JSON.stringify(untouched.current)) untouched.current = next;
+        return next;
+      }),
+    );
+  }, [context, prefill]);
+  // "Singles with Sam R." under the title while it's still that player.
+  const challengeLine =
+    prefill && draft.type === "private" && draft.invites.length === 1 && draft.invites[0].kind === "player" && draft.invites[0].id === prefill.invitee.id
+      ? `${formatOption(draft.format)?.label ?? "Match"} with ${inviteeLabel(draft.invites[0])}`
+      : null;
+
   const requestClose = useCallback(() => {
-    if (!posted && drafts.some(draftTouched)) setConfirmClose(true);
+    // A challenge nobody has changed closes without asking.
+    const asIs = JSON.stringify(untouched.current);
+    if (!posted && drafts.some((item) => draftTouched(item) && JSON.stringify(item) !== asIs)) setConfirmClose(true);
     else onClose();
   }, [drafts, onClose, posted]);
 
@@ -771,6 +802,7 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
                     ? `Match ${active + 1} of ${drafts.length}`
                     : TITLES[step]}
           </h1>
+          {challengeLine && !posted && step !== "review" && step !== "invite" ? <p className="nm-subtitle">{challengeLine}</p> : null}
         </div>
         <div
           key={posted ? "done" : openGroup && step === "invite" ? "group" : step === "review" ? `review-${drafts.length > 1 && !reviewOne ? "all" : active}` : step}
@@ -817,10 +849,12 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
 /** Mounted once in App: opens the sheet on openNewMatchSheet(), and gives focus back on close. */
 export function NewMatchSheetRoot() {
   const [open, setOpen] = useState(false);
+  const [prefill, setPrefill] = useState<MatchPrefill | null>(null);
   const opener = useRef<Element | null>(null);
   useEffect(() => {
-    const show = () => {
+    const show = (event: Event) => {
       opener.current = document.activeElement;
+      setPrefill((event as CustomEvent<MatchPrefill | null>).detail ?? null);
       setOpen(true);
     };
     window.addEventListener(NEW_MATCH_SHEET_EVENT, show);
@@ -829,6 +863,7 @@ export function NewMatchSheetRoot() {
   if (!open) return null;
   return (
     <NewMatchSheet
+      prefill={prefill}
       onClose={() => {
         setOpen(false);
         const element = opener.current;

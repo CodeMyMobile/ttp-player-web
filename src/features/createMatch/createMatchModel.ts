@@ -579,3 +579,49 @@ export const combineIcs = (files: string[]) => {
   const head = files[0].slice(0, files[0].indexOf("BEGIN:VEVENT"));
   return `${head}${events.join("\r\n")}\r\nEND:VCALENDAR`;
 };
+
+/**
+ * Challenge, Propose a match, Play with this player (/matches/create): the player to invite,
+ * and the court they named, if any.
+ */
+export interface MatchPrefill {
+  invitee: { id: number; name: string; avatarUrl: string | null };
+  court: string | null;
+}
+
+/** The route state those pages send ({ connectIntent }) as a prefill; null without a player id. */
+export const prefillFromRouteState = (state: unknown): MatchPrefill | null => {
+  const intent = (state as { connectIntent?: unknown } | null)?.connectIntent as
+    | { invitee?: { id?: unknown; name?: unknown; avatarUrl?: unknown }; preferredCourt?: unknown }
+    | undefined;
+  const id = Number(intent?.invitee?.id);
+  if (!intent?.invitee || !Number.isInteger(id) || id <= 0) return null;
+  const name = typeof intent.invitee.name === "string" && intent.invitee.name.trim() ? intent.invitee.name.trim() : "Player";
+  const avatarUrl = typeof intent.invitee.avatarUrl === "string" && intent.invitee.avatarUrl ? intent.invitee.avatarUrl : null;
+  const court = typeof intent.preferredCourt === "string" && intent.preferredCourt.trim() ? intent.preferredCourt.trim() : null;
+  return { invitee: { id, name, avatarUrl }, court };
+};
+
+/** Private singles with that player invited, at their court if they named one; starts on When. */
+export const draftForOpponent = (prefill: MatchPrefill, usualStart: string | null = null, now = new Date()): MatchDraft => ({
+  ...blankDraft(),
+  format: "singles",
+  playerLimit: 2,
+  times: [defaultTime(usualStart, now)],
+  places: prefill.court ? [{ location_text: prefill.court, latitude: null, longitude: null }] : [],
+  type: "private",
+  invites: [{ kind: "player", id: prefill.invitee.id, name: prefill.invitee.name, avatarUrl: prefill.invitee.avatarUrl, ntrp: null }],
+});
+
+/** A court known only by name takes its coordinates from the same court in Your courts or Nearby. */
+export const locatePlace = (
+  place: PlaceChoice,
+  courts: { your_courts: { location_text: string; latitude: number | null; longitude: number | null }[]; nearby: { name: string; latitude: number; longitude: number }[] },
+): PlaceChoice => {
+  if (place.latitude !== null && place.longitude !== null) return place;
+  const known = [
+    ...courts.your_courts.map((court) => ({ location_text: court.location_text, latitude: court.latitude, longitude: court.longitude })),
+    ...courts.nearby.map((court) => ({ location_text: court.name, latitude: court.latitude, longitude: court.longitude })),
+  ].find((court) => court.latitude !== null && court.longitude !== null && samePlace(court, place));
+  return known ?? place;
+};
