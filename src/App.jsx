@@ -96,6 +96,7 @@ import {
 } from "./utils/userLocation";
 import "./App.css";
 import NewMatchSheetRoot from "./features/createMatch/NewMatchSheet";
+import CreateMatchRedirect from "./features/createMatch/CreateMatchRedirect";
 
 const playDatesQueryClient = createPlayDatesQueryClient();
 
@@ -556,7 +557,8 @@ const AppPageRoutes = ({ location }) => (
       path="/create"
       element={(
         <PlayDatesProtectedPageRoute pageClassName="dashboard-page--playdates-create">
-          <PlayDatesCreateMatchPage />
+          {/* The New match sheet over home; the old page only with VITE_CREATE_V2=false. */}
+          {isCreateV2Enabled() ? <CreateMatchRedirect /> : <PlayDatesCreateMatchPage />}
         </PlayDatesProtectedPageRoute>
       )}
     />

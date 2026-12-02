@@ -133,6 +133,7 @@ import {
 import { buildSlotOptionPayloadFields } from "./utils/matchSlotOptions";
 import { readMatchWaitlist } from "./utils/matchWaitlist";
 import { matchBallsValue } from "../features/matchDetails/matchDetailsModel";
+import { openNewMatchSheet } from "../features/createMatch/openNewMatchSheet";
 
 const DEFAULT_SKILL_LEVEL = "2.5 - Beginner";
 
@@ -1260,6 +1261,8 @@ const TennisMatchApp = ({
         setShowSignInModal(true);
         return;
       }
+      // The New match sheet (VITE_CREATE_V2, on by default) instead of the old screen.
+      if (openNewMatchSheet()) return;
       setShowPreview(false);
       setCurrentScreen("create");
     };
@@ -1272,7 +1275,7 @@ const TennisMatchApp = ({
     if (!openCreateOnReady || !currentUser) return;
     setShowSignInModal(false);
     setShowPreview(false);
-    setCurrentScreen("create");
+    if (!openNewMatchSheet()) setCurrentScreen("create");
     if (typeof onCreateReadyHandled === "function") {
       onCreateReadyHandled();
     }
