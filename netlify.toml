@@ -69,6 +69,10 @@
   # Latest, your racket, your circle, lessons and coaches, coming up; tabs Home, Play, +,
   # Garage, My Week on phones. Roll back: delete this line and redeploy (home v2 returns).
   VITE_HOME_V3 = "true"
+  # Rackets on the shop's page: a Rackets section (only rackets the shop lists for players),
+  # the racket page at /<shop>/rackets/<model>, and buying one in the app. Reviews, hours,
+  # address and about become short rows. Roll back: delete this line and redeploy.
+  VITE_SHOP_RACKETS = "true"
   # Not a flag: the coach accounts whose classes home v3 tags "Tennis Plan class" (Paul's).
   VITE_TENNIS_PLAN_COACH_IDS = "26"
 
