@@ -64,6 +64,8 @@ import { MatchWeatherChip } from "../../features/matchDetails/MatchWeatherRow";
 import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
 import { MatchStatusCard } from "../../features/matchDetails/MatchStatusCard";
 import { MatchWhere } from "../../features/matchDetails/MatchWhere";
+import { MessageAllSheet } from "../../features/matchDetails/MessageAllSheet";
+import { Avatar } from "../../components/Avatar";
 import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
 import {
@@ -1826,6 +1828,7 @@ const MatchDetailsModal = ({
   };
 
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [messageAllOpen, setMessageAllOpen] = useState(false);
   const handleCancelMatch = async ({ confirmed = false } = {}) => {
     if (!match?.id || !isHost || isArchived || isCancelled) {
       return;
@@ -2926,8 +2929,13 @@ const MatchDetailsModal = ({
       // actions on the right — so a full doubles roster fits on a phone screen. The modal
       // keeps its stacked cards.
       if (isPageLayout) {
+        // One row each: face, name, "Host · 4.5" or their rating, and a text icon when the
+        // viewer may see their number (the API only sends numbers they're allowed). Remove
+        // shows only in Edit mode (the "•••" menu).
+        const subtitle = [player.isHost ? "Host" : null, player.rating || null].filter(Boolean).join(" · ");
+        const canText = Boolean(textNumber) && (isJoined || isHost) && !idsMatch(player.playerId, currentUser?.id) && !isArchived && !isCancelled;
         return (
-          <li key={player.id} className="flex items-center gap-3 px-3 py-2.5">
+          <li key={player.id} className="md-player">
             <button
               type="button"
               onClick={() => handlePlayerProfileClick(player)}
@@ -2936,88 +2944,46 @@ const MatchDetailsModal = ({
               aria-hidden
               className={`flex-none bg-transparent p-0 ${canViewProfile ? "cursor-pointer" : "cursor-default"}`}
             >
-              <PlayerAvatar
-                name={player.name}
-                imageUrl={player.avatar}
-                fallback={getAvatarInitials(player.name)}
-                variant={player.isHost ? "emerald" : "indigo"}
-                size="sm"
-              />
+              <Avatar name={player.name} src={player.avatar} id={player.playerId} size={36} decorative />
             </button>
-            <div className="min-w-0 flex-1">
-              <p className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-[15px] font-semibold leading-tight text-slate-900">
-                <button
-                  type="button"
-                  onClick={() => handlePlayerProfileClick(player)}
-                  disabled={!canViewProfile}
-                  className={`min-w-0 truncate bg-transparent p-0 text-left focus:outline-none ${
-                    canViewProfile ? "cursor-pointer focus-visible:ring-2 focus-visible:ring-indigo-500" : "cursor-default"
-                  }`}
-                  title={canViewProfile ? `View ${player.name}'s profile` : undefined}
-                >
-                  {player.name}
-                </button>
-                {player.isHost && (
-                  <span className="rounded-full bg-emerald-100 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                    Host
-                  </span>
-                )}
-                {player.stillOn === "yes" && !isArchived && !isCancelled && (
-                  <span className="rounded-full bg-emerald-50 px-1.5 py-0.5 text-[11px] font-bold text-emerald-700">
-                    ✓ Confirmed
-                  </span>
-                )}
-                {player.stillOn === "waiting" && !isArchived && !isCancelled && (
-                  <span
-                    className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[11px] font-bold text-amber-700"
-                    title="We texted them to check they're still on, and they haven't replied yet"
-                  >
-                    Hasn't replied
-                  </span>
-                )}
-              </p>
-              {(player.rating || (player.phoneDisplay && player.phoneHref)) && (
-                <p className="mt-0.5 text-xs text-slate-500">
-                  {player.rating && `Rating ${player.rating}`}
-                  {player.rating && player.phoneDisplay && player.phoneHref && " · "}
-                  {player.phoneDisplay && player.phoneHref && (
-                    <a
-                      href={player.phoneHref}
-                      aria-label={`Call ${player.name}`}
-                      className="whitespace-nowrap font-semibold text-emerald-600 hover:text-emerald-700"
-                    >
-                      {player.phoneDisplay}
-                    </a>
-                  )}
-                </p>
-              )}
-              {showLevelPrompt && (
-                <div className="mt-1">
-                  <MatchLevelPrompt matchId={match.id} variant="link" onSaved={reloadMatchQuietly} />
-                </div>
-              )}
-            </div>
-            {canDm && (
+            <span className="md-player__text">
               <button
                 type="button"
-                onClick={() => openSmsComposer([textNumber], onToast)}
-                className="flex h-8 w-8 flex-none items-center justify-center rounded-full text-violet-500 transition-colors hover:bg-violet-50"
-                aria-label={`Text ${player.name}`}
+                onClick={() => handlePlayerProfileClick(player)}
+                disabled={!canViewProfile}
+                className={`md-player__name bg-transparent p-0 text-left ${canViewProfile ? "cursor-pointer" : "cursor-default"}`}
+                title={canViewProfile ? `View ${player.name}'s profile` : undefined}
               >
-                <MessageCircle className="h-4 w-4" />
+                {player.name}
               </button>
-            )}
-            {canRemove && (
+              {subtitle || player.stillOn ? (
+                <span className="md-player__sub">
+                  {subtitle}
+                  {player.stillOn === "yes" && !isArchived && !isCancelled ? `${subtitle ? " · " : ""}Confirmed for the day` : null}
+                  {player.stillOn === "waiting" && !isArchived && !isCancelled ? `${subtitle ? " · " : ""}Hasn't replied to Still on?` : null}
+                </span>
+              ) : null}
+              {showLevelPrompt && (
+                <span className="mt-1">
+                  <MatchLevelPrompt matchId={match.id} variant="link" onSaved={reloadMatchQuietly} />
+                </span>
+              )}
+            </span>
+            {canRemove && isEditing ? (
               <button
                 type="button"
                 onClick={() => handleRemoveParticipant(player.playerId, player.name)}
                 disabled={removingParticipantId === player.playerId}
-                className="flex h-8 w-8 flex-none items-center justify-center rounded-full text-slate-400 transition-colors hover:text-red-500 disabled:opacity-60"
+                className="md-player__icon md-player__icon--remove"
                 aria-label={`Remove ${player.name}`}
               >
-                <X className="h-4 w-4" />
+                <X className="h-4 w-4" aria-hidden />
               </button>
-            )}
+            ) : canText ? (
+              <a className="md-player__icon" href={`sms:${textNumber}`} aria-label={`Message ${player.name}`}>
+                <MessageCircle className="h-5 w-5" aria-hidden />
+              </a>
+            ) : null}
           </li>
         );
       }
@@ -3111,7 +3077,15 @@ const MatchDetailsModal = ({
     return (
       <div className={isPageLayout ? "space-y-2" : "space-y-3"}>
         {isPageLayout ? (
-          <ul className="divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white">{rows}</ul>
+          <ul className="md-players">
+            {rows}
+            {Array.from({ length: openSpotCount }).map((_, index) => (
+              <li key={`open-spot-${index}`} className="md-player">
+                <span className="md-player__open" aria-hidden />
+                <span className="md-player__open-label">Open spot</span>
+              </li>
+            ))}
+          </ul>
         ) : (
           rows
         )}
@@ -4378,6 +4352,15 @@ const MatchDetailsModal = ({
       if (address) window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "_blank", "noopener");
     };
     const hostLine = isHost ? "Hosted by you" : `Hosted by ${hostName}`;
+    // "Message all": everyone in the match whose number the viewer may see, but themselves.
+    const messageRecipients =
+      (isHost || isJoined) && !isArchived && !isCancelled
+        ? playersList
+            .filter((player) => !idsMatch(player.playerId, currentUser?.id))
+            .map((player) => ({ player, number: normalizePhoneValue(getParticipantPhone(player.participant)) }))
+            .filter(({ number }) => Boolean(number))
+            .map(({ player, number }) => ({ key: String(player.id), name: player.name, number, photo: player.avatar || null, id: player.playerId ?? null }))
+        : [];
     // The status card's faces: the host first, then everyone in, in the order they joined.
     const statusPlayers = [...playersList]
       .sort((a, b) => Number(b.isHost) - Number(a.isHost))
@@ -4413,6 +4396,9 @@ const MatchDetailsModal = ({
 
     return (
       <div className="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
+        {messageAllOpen && messageRecipients.length > 0 ? (
+          <MessageAllSheet recipients={messageRecipients} onClose={() => setMessageAllOpen(false)} />
+        ) : null}
         {/* Desktop: back on the left, the host's "•••" on the right (phones have both in the bar). */}
         <div className="mb-5 hidden items-center justify-between sm:flex">
           <button
@@ -4483,11 +4469,11 @@ const MatchDetailsModal = ({
                 primary={
                   openSpotCount > 0 && canManageInvites
                     ? { label: fillLabel(openSpotCount), onClick: goToFill }
-                    : canMessageParticipants
+                    : messageRecipients.length > 0
                       ? {
                           label: "Message players",
                           icon: <MessageCircle className="h-4 w-4" aria-hidden />,
-                          onClick: () => openSmsComposer(participantPhoneRecipients, onToast),
+                          onClick: () => setMessageAllOpen(true),
                         }
                       : null
                 }
@@ -4500,18 +4486,6 @@ const MatchDetailsModal = ({
                   isOpenMatch
                     ? { label: shareCopied ? "Link copied" : "Copy link", onClick: handleCopyShareLink, disabled: !shareLinkReady }
                     : null
-                }
-                footer={
-                  // Until Who's playing gets "Message all" (PR 4), texting the group stays here.
-                  openSpotCount > 0 && canMessageParticipants ? (
-                    <button
-                      type="button"
-                      onClick={() => openSmsComposer(participantPhoneRecipients, onToast)}
-                      className="self-start text-sm font-semibold text-violet-700 hover:text-violet-800"
-                    >
-                      Message players
-                    </button>
-                  ) : null
                 }
               />
             ) : (
@@ -4592,11 +4566,18 @@ const MatchDetailsModal = ({
               noteLabel={isHost ? undefined : `Note from ${hostName.split(" ")[0]}`}
             />
 
-            <div>
-              <p className={sectionLabel}>
-                Who's playing
-                {Number.isFinite(capacityLimit) && ` · ${committedCount} of ${capacityLimit}`}
-              </p>
+            <section aria-labelledby="md-whos-playing">
+              <div className="md-section-head">
+                <h2 id="md-whos-playing">
+                  Who&apos;s playing
+                  {Number.isFinite(capacityLimit) && ` · ${committedCount} of ${capacityLimit}`}
+                </h2>
+                {messageRecipients.length > 0 ? (
+                  <button type="button" className="md-link" onClick={() => setMessageAllOpen(true)}>
+                    Message all
+                  </button>
+                ) : null}
+              </div>
               {renderPlayers()}
               {/* Who the host has invited and hasn't heard back from. Only the host sees them. */}
               {isHost && invitedRows.length > 0 && (
@@ -4619,7 +4600,7 @@ const MatchDetailsModal = ({
                 </ul>
               )}
               {waitlistEntries.length > 0 && <div className="mt-3">{renderWaitlist()}</div>}
-            </div>
+            </section>
 
             {showFillSuggestions && players.length > 0 && (
               <div id="match-fill" className="scroll-mt-20">
