@@ -115,3 +115,12 @@ test("where: the street address without the venue or country, and directions to 
   assert.match(byAddress?.waze ?? "", /^https:\/\/waze\.com\/ul\?q=Penmar/);
   assert.equal(directionLinks(match({ latitude: null, longitude: null, location_text: null })), null);
 });
+
+test("balls: an automatic 'Host provides' from before the fix is not set; real choices stay", async () => {
+  const { matchBallsValue } = await import("./matchDetailsModel");
+  assert.equal(matchBallsValue({ balls: "Host provides", created_at: "2026-11-20T10:00:00Z" }), "");
+  assert.equal(matchBallsValue({ balls: "Host provides" }), "");
+  assert.equal(matchBallsValue({ balls: "Host provides", created_at: "2026-12-10T10:00:00Z" }), "Host provides");
+  assert.equal(matchBallsValue({ balls: "BYO", created_at: "2026-11-20T10:00:00Z" }), "BYO");
+  assert.equal(matchBallsValue({ balls: null }), "");
+});

@@ -132,6 +132,7 @@ import {
 } from "./utils/recentLocations";
 import { buildSlotOptionPayloadFields } from "./utils/matchSlotOptions";
 import { readMatchWaitlist } from "./utils/matchWaitlist";
+import { matchBallsValue } from "../features/matchDetails/matchDetailsModel";
 
 const DEFAULT_SKILL_LEVEL = "2.5 - Beginner";
 
@@ -282,17 +283,8 @@ const pickMatchGender = (match = {}) =>
     .toString()
     .trim() || "Any";
 
-const pickMatchBalls = (match = {}) =>
-  (
-    match.balls ??
-    match.ball_policy ??
-    match.ballPolicy ??
-    match.balls_policy ??
-    match.ballsPolicy ??
-    ""
-  )
-    .toString()
-    .trim();
+// Who brings balls, only as the host said it (older automatic "Host provides" values hidden).
+const pickMatchBalls = (match = {}) => matchBallsValue(match);
 
 const matchRequiresVerifiedRating = (match = {}) =>
   Boolean(

@@ -310,3 +310,21 @@ export const directionLinks = (match: Row): { apple: string; google: string; waz
       : `https://waze.com/ul?q=${encodeURIComponent(destination)}&navigate=yes`,
   };
 };
+
+/**
+ * Until Dec 2026 the New match flow sent balls "Host provides" for every open match without
+ * asking. Those values aren't the host's word, so a "Host provides" saved before this cutoff is
+ * treated as not set. Anything else (BYO, Rotate) was a real choice and stays.
+ */
+export const BALLS_DEFAULT_CUTOFF = "2026-12-03T08:00:00Z";
+
+/** Who brings balls as the host said it, or "" when they didn't (see BALLS_DEFAULT_CUTOFF). */
+export const matchBallsValue = (match: Row | null | undefined): string => {
+  if (!match) return "";
+  const raw = match.balls ?? match.ball_policy ?? match.ballPolicy ?? match.balls_policy ?? match.ballsPolicy ?? "";
+  const value = typeof raw === "string" ? raw.trim() : raw ? String(raw) : "";
+  if (!value) return "";
+  const created = Date.parse(String(match.created_at ?? match.createdAt ?? ""));
+  const automatic = value.toLowerCase() === "host provides" && (!Number.isFinite(created) || created < Date.parse(BALLS_DEFAULT_CUTOFF));
+  return automatic ? "" : value;
+};
