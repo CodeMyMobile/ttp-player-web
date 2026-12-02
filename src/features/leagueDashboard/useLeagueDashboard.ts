@@ -45,6 +45,7 @@ import { byNewestPlayed, playedAtMs } from "./resultRows"
 import { computeNextMove } from "./nextMove";
 import { deriveSeasonEnrichment, seasonEndLabel, weeksRemaining } from "../../utils/leagueSeason";
 import { fixtureAgainst, proposalRows } from "../../utils/leagueArrange";
+import { playedOpponentIdsOf } from "./playedOpponents";
 import type {
   LeagueData,
   LeagueStatus,
@@ -549,19 +550,12 @@ const buildDashboard = (
         }
       : null;
 
-  // Opponents the viewer has already faced (completed + pending), for unplayed set.
-  const playedOpponentIds = new Set<string>();
-  resolved.forEach((r) => {
-    if (matchesViewer(viewer, r.winnerId) || (viewerId && r.winnerId === viewerId)) playedOpponentIds.add(r.loserId);
-    if (matchesViewer(viewer, r.loserId) || (viewerId && r.loserId === viewerId)) playedOpponentIds.add(r.winnerId);
-  });
-  completed.forEach((fixture) => {
-    if (matchesViewer(viewer, fixture.player1_id, fixture.player1_name)) playedOpponentIds.add(String(fixture.player2_id));
-    if (matchesViewer(viewer, fixture.player2_id, fixture.player2_name)) playedOpponentIds.add(String(fixture.player1_id));
-  });
-  pending.forEach((fixture) => {
-    if (matchesViewer(viewer, fixture.player1_id, fixture.player1_name)) playedOpponentIds.add(String(fixture.player2_id));
-    if (matchesViewer(viewer, fixture.player2_id, fixture.player2_name)) playedOpponentIds.add(String(fixture.player1_id));
+  // Opponents the viewer has already played: results and completed fixtures only. Scheduled
+  // fixtures are who's still to play (see playedOpponents.ts).
+  const playedOpponentIds = playedOpponentIdsOf({
+    results: resolved,
+    completed,
+    isViewer: (id, name) => matchesViewer(viewer, id as string | number | null | undefined, name) || (Boolean(viewerId) && String(id) === viewerId),
   });
 
   const unplayedOpponents = players
