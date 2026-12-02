@@ -9,11 +9,15 @@ import {
   addMatchParticipant,
   getMatch,
   listMatchConnections,
+  listMatchNotifications,
   listRecommendedPlayers,
+  notifyMatchPlayers,
   searchPlayers,
   sendInvites,
   updateMatch,
 } from "../../play-dates/services/matches";
+import { getMatchGroup } from "../../play-dates/services/matchGroups";
+import { describeGroupNotifyResult } from "../../play-dates/utils/groupNotify";
 import { ConfirmSheet } from "../matchDetails/ConfirmSheet";
 import { shortReasons } from "../matchDetails/fillModel";
 import { levelText } from "../createMatch/createMatchModel";
@@ -41,6 +45,11 @@ import {
   spotsLeftLabel,
   spotsLeftOf,
   type MatchBundle,
+  NOTIFY_LIMIT,
+  groupOptionLine,
+  groupRecipients,
+  notifyPreview,
+  textLabel,
 } from "./inviteSheetModel";
 import { INVITE_SHEET_EVENT, announceInviteSheetDone } from "./openInviteSheet";
 import "../createMatch/NewMatchSheet.css";
@@ -151,6 +160,13 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [confirmClose, setConfirmClose] = useState(false);
+  // "Text a group" (open matches only: the API's heads-up is for open matches).
+  const [tab, setTab] = useState<"invite" | "text">("invite");
+  const [memberIds, setMemberIds] = useState<Record<number, number[] | "error">>({});
+  const [texted, setTexted] = useState<Set<number> | null>(null);
+  const [textGroup, setTextGroup] = useState<number | null>(null);
+  const [texting, setTexting] = useState(false);
+  const [textError, setTextError] = useState<string | null>(null);
   const [drag, setDrag] = useState(0);
   const dragStart = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
@@ -200,6 +216,46 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
     return ids;
   }, [added, bundle, viewerId]);
   const spots = bundle ? (spotsLeftOf(bundle) ?? 0) - added.size : 0;
+  const canText = Boolean(bundle) && String(bundle?.match.match_type ?? "").toLowerCase() === "open";
+
+  // Text a group: who's already been texted, and each group's members, once the tab opens.
+  useEffect(() => {
+    if (tab !== "text" || texted) return undefined;
+    let cancelled = false;
+    listMatchNotifications(matchId)
+      .then((data: { notifications?: Row[] }) => {
+        if (!cancelled) setTexted(new Set((data?.notifications ?? []).map((row) => Number(row.player_id)).filter((id) => id > 0)));
+      })
+      .catch(() => {
+        if (!cancelled) setTexted(new Set());
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [matchId, tab, texted]);
+  useEffect(() => {
+    if (tab !== "text" || !groups) return undefined;
+    let cancelled = false;
+    for (const group of groups) {
+      if (memberIds[group.id]) continue;
+      getMatchGroup(group.id)
+        .then((data: Row) => {
+          if (cancelled) return;
+          const source = (data?.group && typeof data.group === "object" ? (data.group as Row) : data) ?? {};
+          const rows = (Array.isArray(source.members) ? source.members : Array.isArray(data?.members) ? data.members : []) as Row[];
+          const ids = rows.map(asPlayer).filter((row): row is Player => row !== null).map((row) => row.id);
+          setMemberIds((current) => ({ ...current, [group.id]: ids }));
+        })
+        .catch(() => {
+          if (!cancelled) setMemberIds((current) => ({ ...current, [group.id]: "error" }));
+        });
+    }
+    return () => {
+      cancelled = true;
+    };
+    // Each group once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groups, tab]);
 
   const phoneMode = looksLikePhone(query);
   const phone = phoneMode ? normalizePhone(query) : "";
@@ -349,6 +405,44 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
     setSendError(`${sent ? `${sent} sent. ` : ""}Couldn't invite ${names.join(", ")}. Check ${failed.length === 1 ? "it" : "them"} and send again.`);
   };
 
+  const textCounts = (groupId: number) => {
+    const ids = memberIds[groupId];
+    return bundle && texted && Array.isArray(ids) ? groupRecipients(ids, bundle, texted) : null;
+  };
+  const textSlots = Math.max(0, NOTIFY_LIMIT - (texted?.size ?? 0));
+  const chosenCounts = textGroup !== null ? textCounts(textGroup) : null;
+  const textIds = chosenCounts ? chosenCounts.ids.slice(0, textSlots) : [];
+  const hostFirstName = (() => {
+    const host = bundle?.participants.find((row) => /host/i.test(String(row.status ?? "")));
+    const name = String(host?.full_name ?? (host?.profile as Row | undefined)?.full_name ?? (user as Row | undefined)?.name ?? "").trim();
+    return name ? name.split(/\s+/)[0] : null;
+  })();
+
+  /** POST /matches/:id/notify with the group's people (not the group: see groupRecipients). */
+  const sendText = async () => {
+    if (!textIds.length || texting) return;
+    setTexting(true);
+    setTextError(null);
+    try {
+      const result = await notifyMatchPlayers(matchId, { playerIds: textIds });
+      const described = describeGroupNotifyResult(result);
+      announceInviteSheetDone({ matchId, message: described.ok ? `${described.text}. The first to join gets the spot.` : described.text });
+      onClose();
+    } catch (error) {
+      const code = String((error as { data?: { error?: string } })?.data?.error ?? (error as Error)?.message ?? "").toLowerCase();
+      setTextError(
+        code.includes("notification_limit")
+          ? `This match has had its ${NOTIFY_LIMIT} heads-up texts.`
+          : code.includes("open_matches_only")
+            ? "Heads-up texts are for open matches. Invite people instead."
+            : code.includes("no players")
+              ? "Everyone in that group is already in the match."
+              : "The texts didn't send. Try again.",
+      );
+      setTexting(false);
+    }
+  };
+
   const picks = picked.length;
   const overLine = overSpotsLine(picks, Math.max(0, spots));
   const freshSuggested = (suggested ?? []).filter(({ invitee }) => !excluded.has(invitee.id));
@@ -404,6 +498,72 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
       >
         {fresh.length ? `Add ${fresh.length} from this group` : groupMembers.length ? "Everyone here is already picked" : "Everyone here is already in or invited"}
       </button>
+    );
+  } else if (tab === "text" && canText) {
+    body = (
+      <div className="nm-when">
+        <p className="inv-lead">Send a heads-up text with the match link. It doesn't hold a spot: the first to join gets it.</p>
+        <div className="nm-group" role="radiogroup" aria-labelledby="inv-who">
+          <div className="nm-group__head">
+            <p id="inv-who" className="nm-group__label">
+              Who should get it?
+            </p>
+            <button type="button" className="nm-link" onClick={() => setNewGroup(true)}>
+              New group
+            </button>
+          </div>
+          {groups === null ? <p className="nm-help">Loading your groups…</p> : null}
+          {groups?.length === 0 ? <p className="nm-help">No groups yet. Make one for the people you play with most.</p> : null}
+          {groups?.map((group) => {
+            const counts = textCounts(group.id);
+            const failed = memberIds[group.id] === "error";
+            const on = textGroup === group.id;
+            return (
+              <button
+                key={group.id}
+                type="button"
+                role="radio"
+                aria-checked={on}
+                className={`inv-radio${on ? " inv-radio--on" : ""}`}
+                disabled={failed}
+                onClick={() => setTextGroup(group.id)}
+              >
+                <span className="nm-option__text">
+                  <span className="nm-person__name">{group.name}</span>
+                  <span className="nm-option__sub">
+                    {failed ? "Couldn't load this group" : counts ? groupOptionLine(counts) : `${group.count} player${group.count === 1 ? "" : "s"}`}
+                  </span>
+                </span>
+                <span className={`inv-radio__dot${on ? " inv-radio__dot--on" : ""}`} aria-hidden="true" />
+              </button>
+            );
+          })}
+        </div>
+        {bundle ? (
+          <div className="nm-group">
+            <p className="nm-group__label">Message</p>
+            <p className="inv-message">{notifyPreview(bundle.match, hostFirstName, `${window.location.host}/#/m/…`)}</p>
+            <p className="nm-help">People who already said no to this match won't get it.</p>
+            {chosenCounts && chosenCounts.ids.length > textSlots ? (
+              <p className="nm-help">
+                A match can have {NOTIFY_LIMIT} heads-up texts, so {textSlots === 0 ? "no more can go." : `only ${textSlots} more can go.`}
+              </p>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+    );
+    footer = (
+      <>
+        {textError ? (
+          <p className="nm-footer__line nm-footer__line--warn" role="alert">
+            {textError}
+          </p>
+        ) : null}
+        <button type="button" className="nm-btn nm-btn--primary" disabled={!textIds.length || texting} onClick={() => void sendText()}>
+          {texting ? "Sending…" : textGroup === null ? "Pick a group" : chosenCounts ? textLabel(textIds.length) : "Counting…"}
+        </button>
+      </>
     );
   } else {
     body = (
@@ -587,7 +747,23 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
             <X size={20} aria-hidden="true" />
           </button>
         </div>
-        <div key={openGroup ? `group-${openGroup.id}` : "invite"} className="nm-body">
+        {canText && !openGroup ? (
+          <div className="inv-tabs" role="tablist" aria-label="How to invite">
+            {(["invite", "text"] as const).map((key) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={tab === key}
+                className={`inv-tab${tab === key ? " inv-tab--on" : ""}`}
+                onClick={() => setTab(key)}
+              >
+                {key === "invite" ? "Invite players" : "Text a group"}
+              </button>
+            ))}
+          </div>
+        ) : null}
+        <div key={openGroup ? `group-${openGroup.id}` : tab} className="nm-body">
           {body}
         </div>
         {footer ? <div className="nm-footer">{footer}</div> : null}
@@ -599,9 +775,15 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
               backLabel="Back to your match"
               initialMembers={picked.filter((row): row is Player => row.kind === "player").map((row) => ({ id: row.id, user_id: row.id, full_name: row.name }))}
               onBack={() => setNewGroup(false)}
-              onSaved={(saved: { members?: Row[] } | undefined) => {
+              onSaved={(saved: { id?: unknown; members?: Row[] } | undefined) => {
                 setNewGroup(false);
                 setGroupsVersion((version) => version + 1);
+                // On Text a group, the new group is the one to text.
+                if (tab === "text") {
+                  const id = Number(saved?.id);
+                  if (Number.isInteger(id) && id > 0) setTextGroup(id);
+                  return;
+                }
                 const members = (saved?.members ?? [])
                   .map((row) => ({ id: Number(row.player_id ?? row.user_id ?? row.id), name: String(row.full_name ?? row.name ?? "Player") }))
                   .filter((row) => Number.isFinite(row.id) && row.id > 0 && !excluded.has(row.id))

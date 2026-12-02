@@ -51,3 +51,23 @@ test("the subline and lines", () => {
   assert.equal(sentToast(3), "3 invites sent. We'll let you know when someone says yes.");
   assert.equal(sentToast(1), "1 invite sent. We'll let you know when someone says yes.");
 });
+
+import { declinedIds, groupOptionLine, groupRecipients, inMatchIds, notifyPreview, textLabel } from "./inviteSheetModel";
+
+test("text a group: who gets it, the counts and the message", () => {
+  const bundle = bundleOf(data)!;
+  assert.deepEqual([...inMatchIds(bundle)].sort((a, b) => a - b), [10, 21]);
+  assert.deepEqual([...declinedIds(bundle)], [92]);
+  // 10 in the group: the host, one already in, one who said no, one already texted, six new.
+  const members = [10, 21, 92, 50, 51, 52, 53, 54, 55, 56];
+  const counts = groupRecipients(members, bundle, new Set([50]));
+  assert.deepEqual(counts, { total: 10, alreadyIn: 2, saidNo: 1, texted: 1, ids: [51, 52, 53, 54, 55, 56] });
+  assert.equal(groupOptionLine(counts), "10 players · 2 already in · 1 said no · 1 already texted");
+  assert.equal(groupOptionLine({ total: 7, alreadyIn: 0, saidNo: 0, texted: 0 }), "7 players");
+  assert.equal(textLabel(8), "Text 8 players");
+  assert.equal(textLabel(1), "Text 1 player");
+  assert.equal(
+    notifyPreview({ ...bundle.match, match_format: "Dingles" }, "Paul", "thetennisplan.com/#/m/…"),
+    "Paul thought you might want to join this match: Dingles, Dec 5, 3:00 PM at Penmar Recreation Center, 1341 Lake St, Venice, CA. Tap to view: thetennisplan.com/#/m/…",
+  );
+});
