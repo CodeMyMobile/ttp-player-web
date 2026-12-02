@@ -670,6 +670,264 @@
   cursor: default;
 }
 
+/* ---- Who ---- */
+.nm-option__sub--wrap {
+  white-space: normal;
+}
+
+.nm-radio {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #d1d5db;
+  border-radius: 50%;
+  color: #fff;
+}
+
+.nm-radio--on {
+  border-color: #6d28d9;
+  background: #6d28d9;
+}
+
+.nm-help {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.nm-stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 6px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+}
+
+.nm-stepper__btn {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: #f4f5f8;
+  color: #374151;
+  cursor: pointer;
+}
+
+.nm-stepper__btn:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.nm-stepper__value {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  text-align: center;
+  color: #111827;
+}
+
+.nm-range {
+  display: flex;
+  gap: 8px;
+}
+
+.nm-range__field {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.nm-range__field select {
+  height: 44px;
+  padding: 0 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  color: #111827;
+}
+
+/* ---- Review ---- */
+.nm-review {
+  display: flex;
+  flex-direction: column;
+}
+
+.nm-review__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 12px 0;
+  border: 0;
+  border-bottom: 1px solid #f0f1f4;
+  background: none;
+  font: inherit;
+  color: #111827;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nm-review__row:last-child {
+  border-bottom: 0;
+}
+
+.nm-review__label {
+  flex: none;
+  width: 60px;
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.nm-review__value {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.nm-review__edit {
+  flex: none;
+  font-size: 13px;
+  font-weight: 500;
+  color: #5b21b6;
+}
+
+.nm-extras {
+  display: flex;
+  flex-direction: column;
+  border-radius: 16px;
+  background: #f4f5f8;
+}
+
+.nm-extras__row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 50px;
+  padding: 12px 14px;
+  border: 0;
+  border-bottom: 1px solid #e9eaf0;
+  background: none;
+  font: inherit;
+  color: #111827;
+  text-align: left;
+  cursor: pointer;
+}
+
+.nm-extras__row:last-child {
+  border-bottom: 0;
+}
+
+.nm-extras__row--note {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 6px;
+  cursor: default;
+}
+
+.nm-extras__text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.nm-extras__title {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.nm-extras__sub {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.nm-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 44px;
+  height: 26px;
+  margin: 0;
+  border-radius: 13px;
+  background: #d1d5db;
+  cursor: pointer;
+  transition: background 150ms ease;
+}
+
+.nm-switch::after {
+  content: "";
+  position: absolute;
+  top: 3px;
+  left: 3px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #fff;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.2);
+  transition: transform 150ms ease;
+}
+
+.nm-switch:checked {
+  background: #6d28d9;
+}
+
+.nm-switch:checked::after {
+  transform: translateX(18px);
+}
+
+.nm-switch:focus-visible,
+.nm-review__row:focus-visible,
+.nm-extras__row:focus-visible,
+.nm-stepper__btn:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
+
+.nm-note {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  font: inherit;
+  font-size: 16px;
+  color: #111827;
+  resize: vertical;
+  box-sizing: border-box;
+}
+
+.nm-points {
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f5f3ff;
+  font-size: 13px;
+  color: #3c1d8f;
+}
+
+.nm-points p {
+  margin: 0;
+}
+
+.nm-points__balance {
+  margin-top: 4px !important;
+  color: #5b21b6;
+}
+
 @keyframes nm-fade {
   from {
     opacity: 0;
