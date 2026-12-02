@@ -16,12 +16,15 @@ import {
   playersLabel,
   shortClock,
   stepsFor,
+  togglePlace,
   type FormatKey,
   type MatchDraft,
+  type PlaceChoice,
   type StepKey,
 } from "./createMatchModel";
 import { NEW_MATCH_SHEET_EVENT } from "./openNewMatchSheet";
 import { StepWhen, WhenSummary, whenProblem } from "./StepWhen";
+import { StepWhere } from "./StepWhere";
 import "./NewMatchSheet.css";
 
 const TITLES: Record<StepKey, string> = {
@@ -154,6 +157,8 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const [drag, setDrag] = useState(0);
   // Which time option the When step is editing.
   const [editingTime, setEditingTime] = useState(0);
+  // Where: taps add place options (up to 3) rather than choosing one and moving on.
+  const [pickingPlaces, setPickingPlaces] = useState(false);
   const dragStart = useRef<number | null>(null);
   const panelRef = useRef<HTMLElement>(null);
   const context = useCreateContext();
@@ -220,7 +225,9 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const playAgain = (position: number) => {
     const match = context?.play_again[position];
     if (!match) return;
-    setDraft(draftFromPlayAgain(match));
+    const copied = draftFromPlayAgain(match);
+    setDraft(copied);
+    setPickingPlaces(copied.places.length > 1);
     setDirection("forward");
     setStep("review");
   };
@@ -248,6 +255,25 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         </button>
       </>
     );
+  } else if (step === "where") {
+    const picking = pickingPlaces || draft.places.length > 1;
+    const pick = (place: PlaceChoice) => {
+      if (picking) {
+        setDraft((current) => ({ ...current, places: togglePlace(current.places, place) }));
+        return;
+      }
+      setDraft((current) => ({ ...current, places: [place] }));
+      goTo(steps[index + 1]);
+    };
+    body = <StepWhere context={context} places={draft.places} picking={picking} onPicking={setPickingPlaces} onPick={pick} />;
+    footer =
+      picking || draft.places.length ? (
+        <button type="button" className="nm-btn nm-btn--primary" disabled={!draft.places.length} onClick={() => goTo(steps[index + 1])}>
+          {draft.places.length > 1 ? `Next · ${draft.places.length} place options` : "Next"}
+        </button>
+      ) : (
+        <p className="nm-footer__hint">Tap a court to continue</p>
+      );
   } else {
     body = <StepComing step={step} draft={draft} />;
     footer =

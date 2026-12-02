@@ -601,6 +601,75 @@
   outline-offset: 2px;
 }
 
+/* ---- Where ---- */
+.nm-search {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 14px;
+  border-radius: 14px;
+  background: #f4f5f8;
+}
+
+.nm-search:focus-within {
+  box-shadow: 0 0 0 2px #8b5cf6;
+}
+
+.nm-search__icon {
+  flex: none;
+  color: #9ca3af;
+}
+
+.nm-search__input {
+  flex: 1;
+  min-width: 0;
+  height: 100%;
+  border: 0;
+  background: transparent;
+  font: inherit;
+  font-size: 16px;
+  color: #111827;
+  outline: none;
+}
+
+.nm-search__input::placeholder {
+  color: #9ca3af;
+}
+
+/* Google's suggestions open over the sheet. */
+.pac-container {
+  z-index: 5000 !important;
+}
+
+.nm-muted {
+  margin: 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.nm-option--picked {
+  border: 2px solid #6d28d9;
+  padding: 13px;
+  background: #f5f3ff;
+}
+
+.nm-option:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.nm-option__check {
+  flex: none;
+  color: #6d28d9;
+}
+
+.nm-chip__main:is(span) {
+  display: inline-flex;
+  align-items: center;
+  cursor: default;
+}
+
 @keyframes nm-fade {
   from {
     opacity: 0;
