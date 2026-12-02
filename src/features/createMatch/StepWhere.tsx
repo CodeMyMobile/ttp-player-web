@@ -61,7 +61,7 @@ function CourtRow({
 
 /**
  * Step 3 "Where?": search (Google Places), the courts the host plays at, and courts nearby.
- * Tapping a court picks it and moves on. "+ Add another place option" switches to picking up
+ * Tapping a court picks it (Next moves on). "+ Add another place option" switches to picking up
  * to 3: taps add or remove, and players pick one (the first pick locks it in).
  */
 export function StepWhere({
@@ -73,7 +73,7 @@ export function StepWhere({
 }: {
   context: MatchCreateContext | null;
   places: PlaceChoice[];
-  /** Taps add options rather than choosing one and moving on. */
+  /** Taps add options rather than choosing the one place. */
   picking: boolean;
   onPicking: (picking: boolean) => void;
   onPick: (place: PlaceChoice) => void;
@@ -82,6 +82,9 @@ export function StepWhere({
   const isPicked = (place: PlaceChoice) => places.some((existing) => samePlace(existing, place));
   const yours = context?.your_courts ?? [];
   const nearby = context?.nearby ?? [];
+  const listed = (place: PlaceChoice) =>
+    yours.some((court) => samePlace({ location_text: court.location_text, latitude: court.latitude, longitude: court.longitude }, place)) ||
+    nearby.some((court) => samePlace({ location_text: court.name, latitude: court.latitude, longitude: court.longitude }, place));
 
   return (
     <div className="nm-when">
@@ -130,6 +133,21 @@ export function StepWhere({
       </label>
 
       {context === null ? <p className="nm-muted">Finding your courts…</p> : null}
+
+      {/* A place found by search isn't in the lists below: show it picked here. */}
+      {!picking && places[0] && !listed(places[0]) ? (
+        <div className="nm-group">
+          <p className="nm-group__label">Your pick</p>
+          <CourtRow
+            title={courtTitle(places[0].location_text)}
+            detail={places[0].location_text}
+            mine={false}
+            picked
+            disabled={false}
+            onPick={() => {}}
+          />
+        </div>
+      ) : null}
 
       {yours.length ? (
         <div className="nm-group">

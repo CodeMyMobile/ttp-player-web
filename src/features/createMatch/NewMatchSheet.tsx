@@ -597,18 +597,15 @@ export function NewMatchSheet({ onClose, prefill = null }: { onClose: () => void
         setDraft((current) => ({ ...current, places: togglePlace(current.places, place) }));
         return;
       }
+      // One place: a tap picks it; Next moves on (Paul, 2026-12-02).
       setDraft((current) => ({ ...current, places: [place] }));
-      goNext();
     };
     body = <StepWhere context={context} places={draft.places} picking={picking} onPicking={setPickingPlaces} onPick={pick} />;
-    footer =
-      picking || draft.places.length ? (
-        <button type="button" className="nm-btn nm-btn--primary" disabled={!draft.places.length} onClick={goNext}>
-          {fromReview ? "Done" : draft.places.length > 1 ? `Next · ${draft.places.length} place options` : "Next"}
-        </button>
-      ) : (
-        <p className="nm-footer__hint">Tap a court to continue</p>
-      );
+    footer = (
+      <button type="button" className="nm-btn nm-btn--primary" disabled={!draft.places.length} onClick={goNext}>
+        {!draft.places.length ? "Pick a court" : fromReview ? "Done" : draft.places.length > 1 ? `Next · ${draft.places.length} place options` : "Next"}
+      </button>
+    );
   } else if (step === "who") {
     body = <StepWho draft={draft} hostLevel={hostLevel} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} />;
     footer = (
