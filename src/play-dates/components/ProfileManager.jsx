@@ -10,6 +10,7 @@ import {
   deleteMatchGroup,
   listMatchGroups,
 } from "../services/matchGroups";
+import { Avatar } from "../../components/Avatar";
 import ProfilePhotoUploader from "./ProfilePhotoUploader";
 import {
   updatePlayerPersonalDetails,
@@ -466,10 +467,12 @@ const ProfileManager = ({
                   <div className="relative w-20 h-20 rounded-2xl bg-gradient-to-br from-emerald-100 to-emerald-200 p-[3px]">
                     <div className="w-full h-full rounded-[14px] bg-white flex items-center justify-center overflow-hidden">
                       {imagePreview ? (
-                        <img
+                        <Avatar
+                          name={details.full_name}
                           src={imagePreview}
+                          size={74}
                           alt="Profile preview"
-                          className="w-full h-full object-cover"
+                          style={{ width: "100%", height: "100%", borderRadius: 0 }}
                         />
                       ) : (
                         <UserRound className="w-8 h-8 text-emerald-500" />

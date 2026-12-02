@@ -14,6 +14,7 @@ import {
   type PackageCreditsBalanceResponse,
   type PackagePurchase,
 } from "../api/playerPackages";
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import StateBanner from "../components/coaches/StateBanner";
 import useDebouncedValue from "../hooks/useDebouncedValue";
@@ -58,7 +59,8 @@ const resolveAvatar = (coach: PlayerCoach) => {
       return candidate;
     }
   }
-  return "https://images.unsplash.com/photo-1521412644187-c49fa049e84d?auto=format&fit=crop&w=256&q=80";
+  // No photo: the Avatar shows their initials (a stock photo would read as the coach).
+  return null;
 };
 
 const resolveLocation = (coach: PlayerCoach) => {
@@ -382,9 +384,15 @@ const CreditsPage = () => {
         className={`credits-page__coach-card${isActive ? " credits-page__coach-card--active" : ""}`}
         onClick={() => setSelectedCoachId(coachId ?? null)}
       >
-        <div className="credits-page__coach-avatar">
-          <img src={avatar} alt={`Portrait of ${name}`} />
-        </div>
+        <Avatar
+          className="credits-page__coach-avatar"
+          name={name}
+          src={avatar}
+          id={coachId as string | number | null | undefined}
+          size={44}
+          decorative
+          style={{ borderRadius: 12 }}
+        />
         <div className="credits-page__coach-meta">
           <p className="credits-page__coach-name">{name}</p>
           {location && (

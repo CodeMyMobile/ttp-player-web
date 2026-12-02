@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import usePlayerIdentity from "../hooks/usePlayerIdentity";
 import { usableAvatar } from "../utils/avatar";
+import { Avatar as PersonAvatar } from "../components/Avatar";
 import { buildViewerIdentities, matchesViewer } from "../utils/leagueSeason";
 import { sortByRatingDesc } from "../api/matchResults";
 import {
@@ -71,8 +72,6 @@ export type DecoratedRanking = Ranking & {
   ntrpLabel: string;
   utrLabel: string;
   primaryCourt: string | null;
-  avatarClass: string;
-  avatarToneClass: string;
   photoUrl: string | null;
   distanceMiles: number | null;
   distanceLabel: string | null;
@@ -96,15 +95,6 @@ export type PlayedCourt = {
   longitude?: number | string | null;
   matches_played?: number | string | null;
 };
-
-const AVATAR_CLASSES = [
-  ["bg-violet-100", "text-violet-700"],
-  ["bg-emerald-100", "text-emerald-700"],
-  ["bg-sky-100", "text-sky-700"],
-  ["bg-rose-100", "text-rose-700"],
-  ["bg-amber-100", "text-amber-700"],
-  ["bg-indigo-100", "text-indigo-700"],
-];
 
 /**
  * A photo for this player from the rankings row.
@@ -155,15 +145,6 @@ const toNumber = (value: unknown): number | null => {
 const toFiniteCoordinate = (value: unknown): number | null => {
   const parsed = Number(value);
   return Number.isFinite(parsed) ? parsed : null;
-};
-
-const stableSeed = (ranking: Pick<Ranking, "user_id" | "full_name">) => {
-  const source = `${ranking.user_id}:${ranking.full_name}`;
-  let seed = 0;
-  for (let index = 0; index < source.length; index += 1) {
-    seed = (seed * 31 + source.charCodeAt(index)) % 9973;
-  }
-  return seed;
 };
 
 const formatRating = (value: unknown, digits = 3, fallback = "-") => {
@@ -294,7 +275,6 @@ const estimateUtr = (ranking: Ranking) => ladderUtrLabel(ranking) ?? "-";
 export const decorateRankings = (rankings: Ranking[]): DecoratedRanking[] =>
   rankings
     .map((ranking) => {
-      const seed = stableSeed(ranking);
       const backendCourt = Array.isArray(ranking.court_locations) ? ranking.court_locations[0] : null;
       // A court we were told about, or none. This used to fall back to one of
       // six West LA courts picked by hashing the player's id and name, so
@@ -302,7 +282,6 @@ export const decorateRankings = (rankings: Ranking[]): DecoratedRanking[] =>
       // Courts" on every load. 1017 of 1231 players have no location recorded,
       // so that fallback was inventing a home court for 83% of the ladder.
       const primaryCourt = ranking.primary_court || backendCourt?.location || null;
-      const avatar = AVATAR_CLASSES[seed % AVATAR_CLASSES.length];
       const ratingNumber = toNumber(ranking.current_rating) ?? toNumber(ranking.self_rated_seed) ?? 0;
       // toNumber alone is not enough: Number(null) is 0 and 0 is finite, so an
       // unknown distance became 0 and rendered as "0.0 mi" on every row. Nothing
@@ -320,8 +299,6 @@ export const decorateRankings = (rankings: Ranking[]): DecoratedRanking[] =>
         ntrpLabel: estimateNtrp(ranking),
         utrLabel: estimateUtr(ranking),
         primaryCourt,
-        avatarClass: avatar[0],
-        avatarToneClass: avatar[1],
         photoUrl: photoFromRanking(ranking),
         distanceMiles,
         distanceLabel: formatDistance(distanceMiles),
@@ -824,11 +801,7 @@ export default function PublicMatchResultsPage() {
  * card about someone else.
  */
 function ViewerCard({ ranking, photoUrl }: { ranking: DecoratedRanking | null; photoUrl?: string | null }) {
-  const [photoFailed, setPhotoFailed] = useState(false);
-  const known = photoUrl ?? ranking?.photoUrl ?? null;
   if (!ranking) return null;
-
-  const src = photoFailed ? null : known;
 
   return (
     <section className="mx-3.5 mt-2.5 flex items-center gap-3 rounded-[14px] border border-slate-200 bg-white p-3 lg:mx-0 lg:mt-0 lg:mb-4">
@@ -841,19 +814,13 @@ function ViewerCard({ ranking, photoUrl }: { ranking: DecoratedRanking | null; p
         {ranking.ladderPosition ?? ranking.rank}
       </span>
 
-      <span className="grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full bg-slate-100 text-xs font-black text-slate-500">
-        {src ? (
-          <img
-            src={src}
-            alt=""
-            loading="lazy"
-            onError={() => setPhotoFailed(true)}
-            className="h-full w-full object-cover"
-          />
-        ) : (
-          ranking.initials
-        )}
-      </span>
+      <PersonAvatar
+        name={ranking.full_name}
+        src={photoUrl ?? ranking.photoUrl}
+        id={ranking.user_id}
+        size={36}
+        decorative
+      />
 
       <span className="min-w-0 flex-1">
         <span className="flex items-baseline gap-1.5">
@@ -880,34 +847,17 @@ function ViewerCard({ ranking, photoUrl }: { ranking: DecoratedRanking | null; p
  *
  * `photoUrl` overrides what the row carries — that is how the signed-in
  * player's own picture gets in without a request. A photo that fails to load
- * falls back to the initials rather than leaving a broken image, the same guard
- * AppNav uses.
- *
- * The wrapper carries the initials colours only when no photo is showing.
+ * falls back to the initials rather than leaving a broken image (the app's Avatar).
  */
 function Avatar({ ranking, photoUrl }: { ranking: DecoratedRanking; photoUrl?: string | null }) {
-  const [failed, setFailed] = useState(false);
-  const known = photoUrl ?? ranking.photoUrl;
-  const src = failed ? null : known;
-
   return (
-    <span
-      className={`grid h-9 w-9 shrink-0 place-items-center overflow-hidden rounded-full text-xs font-black ${
-        src ? "bg-slate-100" : `${ranking.avatarClass} ${ranking.avatarToneClass}`
-      }`}
-    >
-      {src ? (
-        <img
-          src={src}
-          alt=""
-          loading="lazy"
-          onError={() => setFailed(true)}
-          className="h-full w-full object-cover"
-        />
-      ) : (
-        ranking.initials
-      )}
-    </span>
+    <PersonAvatar
+      name={ranking.full_name}
+      src={photoUrl ?? ranking.photoUrl}
+      id={ranking.user_id}
+      size={36}
+      decorative
+    />
   );
 }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
-import { AlertCircle, LogIn } from "lucide-react";
+import { AlertCircle, LogIn, Share } from "lucide-react";
 
 import { useQuery, useQueryClient } from "../utils/react-query-shim";
 import MatchDetailsModal from "../components/MatchDetailsModal.jsx";
@@ -9,6 +9,7 @@ import { takeFlashToast } from "../utils/flashToast";
 import { ARCHIVE_FILTER_VALUE, isMatchArchivedError } from "../utils/archive";
 import { useAuth } from "../../context/AuthContext";
 import MainLayout from "../../components/MainLayout";
+import { hasInAppHistory } from "../../utils/backNavigation";
 import { isAppleMobileBrowser } from "../../utils/homeScreenApp";
 
 const readStoredObject = (key) => {
@@ -131,13 +132,19 @@ const MatchPage = () => {
     [fetchMatchDetails, id, queryClient],
   );
 
+  // Back: where they came from in the app (Home, Play, a notification...); a page opened from a
+  // shared link has nowhere in the app to go back to, so it goes to Play.
   const handleClose = useCallback(() => {
-    const from = location.state?.from;
-    if (from && typeof from === "string") {
-      navigate(from);
+    if (hasInAppHistory()) {
+      navigate(-1);
       return;
     }
-    navigate("/matches");
+    const from = location.state?.from;
+    if (from && typeof from === "string") {
+      navigate(from, { replace: true });
+      return;
+    }
+    navigate("/play", { replace: true });
   }, [location.state, navigate]);
 
   const showToast = useCallback((message, tone = "info") => {
@@ -177,13 +184,45 @@ const MatchPage = () => {
     await queryClient.invalidateQueries({ queryKey: ["play-dates-match-page", id] });
   }, [id, queryClient]);
 
-  // The app's header, with a back arrow and "Match details" on a phone, like the group lesson page.
+  // The match's share link and words, from the details below once there is one (open matches).
+  const [share, setShare] = useState(null);
+  const handleShare = useCallback(async () => {
+    if (!share) return;
+    try {
+      if (typeof navigator !== "undefined" && typeof navigator.share === "function") {
+        await navigator.share({ title: share.title, text: share.text, url: share.url });
+        return;
+      }
+      await navigator.clipboard.writeText(share.url);
+      showToast("Share link copied!");
+    } catch (error) {
+      // Closing the share sheet isn't an error worth showing.
+      if (error?.name !== "AbortError") showToast("We couldn't share the link", "error");
+    }
+  }, [share, showToast]);
+
+  // On a phone: back arrow, "Match details" and Share; no New match, bell or avatar here.
   const withChrome = (content) => (
     <MainLayout
       mobileChrome="default"
       showDesktopNav
       onMobileBack={handleClose}
       mobileCenter={<span className="text-base font-bold text-slate-900">Match details</span>}
+      mobileRight={
+        share ? (
+          <button
+            type="button"
+            onClick={handleShare}
+            aria-label="Share match"
+            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+          >
+            <Share className="h-5 w-5" aria-hidden />
+          </button>
+        ) : null
+      }
+      hideMobileNewMatch
+      hideMobileNotifications
+      hideMobileUser
       hideMobileLocation
       pageClassName="match-details-page"
     >
@@ -293,6 +332,7 @@ const MatchPage = () => {
         formatDateTime={formatDateTime}
         onManageInvites={handleManageInvites}
         openSuggestTime={Boolean(location.state?.suggestTime)}
+        onShareAvailable={setShare}
         focusPlayers={location.state?.focus === "players"}
         layout="page"
       />

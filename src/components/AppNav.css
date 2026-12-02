@@ -81,6 +81,11 @@
   display: none;
 }
 
+/* A detail page's own action (Share): phones only; desktop has its actions on the page. */
+.app-nav__mobile-right {
+  display: none;
+}
+
 @media (max-width: 820px) {
   .app-nav__mobile-center {
     display: flex;
@@ -933,6 +938,15 @@
 
   .app-nav__notifications--mobile-hidden {
     display: none;
+  }
+
+  .app-nav__user--mobile-hidden {
+    display: none;
+  }
+
+  .app-nav__mobile-right {
+    display: flex;
+    align-items: center;
   }
 
   .app-nav__new-match span {

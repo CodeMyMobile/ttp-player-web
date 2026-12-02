@@ -4,7 +4,7 @@ import { Copy, Check, MapPin, QrCode, Share2, X } from "lucide-react";
 
 import { getPublicProfileCard, type PublicProfileCard } from "../../api/publicProfile";
 import { buildProfileUrl, buildShareText, joinCourts } from "../../utils/publicProfileLink";
-import { getAvatarInitials } from "../../play-dates/utils/avatar";
+import { Avatar } from "../Avatar";
 import "./profileShare.css";
 
 type PublicCard = Extract<PublicProfileCard, { private: false }>;
@@ -155,9 +155,7 @@ const ShareProfileSheet = ({ slug, onClose, onShowQr }: ShareProfileSheetProps) 
         <div className="pshare-card" aria-live="polite">
           {card ? (
             <>
-              <span className="pshare-avatar" aria-hidden="true">
-                {card.profile_picture ? <img src={card.profile_picture} alt="" /> : getAvatarInitials(card.display_name)}
-              </span>
+              <Avatar className="pshare-avatar" name={card.display_name} src={card.profile_picture} id={card.user_id} size={56} decorative />
               <div className="pshare-card__body">
                 <div className="pshare-card__name">
                   <strong>{card.display_name}</strong>

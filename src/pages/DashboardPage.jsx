@@ -31,6 +31,7 @@ import {
   USER_LOCATION_CHANGED_EVENT,
 } from "../utils/userLocation";
 import AppNav from "../components/AppNav";
+import { Avatar } from "../components/Avatar";
 import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import "./DashboardPage.css";
 import {
@@ -809,13 +810,13 @@ const DashboardPage = () => {
               className="ph-alert-hero-body"
               onClick={() => heroAlert.destination && navigate(heroAlert.destination)}
             >
-              <span className={`ph-invite-avatar ${heroAlert.leadingVisual.accent}`}>
-                {heroAlert.leadingVisual.url ? (
-                  <img src={heroAlert.leadingVisual.url} alt={heroAlert.title} />
-                ) : (
-                  <span>{heroAlert.leadingVisual.initials}</span>
-                )}
-              </span>
+              <Avatar
+                className={`ph-invite-avatar ${heroAlert.leadingVisual.accent}`}
+                name={heroAlert.title || heroAlert.leadingVisual.initials}
+                src={heroAlert.leadingVisual.url}
+                size={40}
+                decorative
+              />
               <span className="ph-alert-hero-copy">
                 <span className="ph-alert-row-title">
                   <strong>{heroAlert.title}</strong>
@@ -876,13 +877,13 @@ const DashboardPage = () => {
               const rowContent = (
                 <>
                   {alert.type === "invitation" ? (
-                    <span className={`ph-invite-avatar ${alert.leadingVisual.accent}`}>
-                      {alert.leadingVisual.url ? (
-                        <img src={alert.leadingVisual.url} alt={alert.title} />
-                      ) : (
-                        <span>{alert.leadingVisual.initials}</span>
-                      )}
-                    </span>
+                    <Avatar
+                      className={`ph-invite-avatar ${alert.leadingVisual.accent}`}
+                      name={alert.title || alert.leadingVisual.initials}
+                      src={alert.leadingVisual.url}
+                      size={40}
+                      decorative
+                    />
                   ) : (
                     <span className="ph-alert-tile" aria-hidden="true">
                       <UserPlus size={18} />
@@ -1057,7 +1058,7 @@ const DashboardPage = () => {
                   >
                     <span className="ph-activity-avatar">
                       {activity.avatarUrl ? (
-                        <img src={activity.avatarUrl} alt={activity.title} />
+                        <Avatar name={activity.avatar} src={activity.avatarUrl} size={48} decorative />
                       ) : (
                         <span>{activity.avatar}</span>
                       )}

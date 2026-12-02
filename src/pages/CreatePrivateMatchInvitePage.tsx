@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { Check, Phone, Plus, Search, Trophy, User, UserPlus, Users, X } from "lucide-react";
 
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import usePlayerIdentity from "../hooks/usePlayerIdentity";
 import { mockPlayers } from "../data/mockPlayers";
@@ -350,16 +351,15 @@ const CreatePrivateMatchInvitePage = () => {
             {invitedPlayers.map((player) => (
               <div key={player.id} className="invitee-row">
                 <div className="invitee-row__details">
-                  <div
+                  <Avatar
                     className={`invitee-avatar${player.avatarUrl ? " invitee-avatar--image" : ""}`}
-                    aria-hidden="true"
-                  >
-                    {player.avatarUrl ? (
-                      <img src={player.avatarUrl} alt="" />
-                    ) : (
-                      <span>{player.initials ?? player.name.slice(0, 2).toUpperCase()}</span>
-                    )}
-                  </div>
+                    name={player.name}
+                    src={player.avatarUrl}
+                    id={player.id}
+                    size={48}
+                    decorative
+                    style={{ borderRadius: 14 }}
+                  />
                   <div className="invitee-row__text">
                     <span className="invitee-row__name">{player.type === "host" ? `${player.name} (Host)` : player.name}</span>
                     <span className="invitee-row__meta">{player.relationshipLabel}</span>
@@ -428,16 +428,15 @@ const CreatePrivateMatchInvitePage = () => {
                         onClick={() => handleAddInvitee(player)}
                       >
                         <div className="invite-result__details">
-                          <div
+                          <Avatar
                             className={`invitee-avatar${player.avatarUrl ? " invitee-avatar--image" : ""}`}
-                            aria-hidden="true"
-                          >
-                            {player.avatarUrl ? (
-                              <img src={player.avatarUrl} alt="" />
-                            ) : (
-                              <span>{player.name.slice(0, 2).toUpperCase()}</span>
-                            )}
-                          </div>
+                            name={player.name}
+                            src={player.avatarUrl}
+                            id={player.id}
+                            size={48}
+                            decorative
+                            style={{ borderRadius: 14 }}
+                          />
                           <div className="invite-result__text">
                             <span className="invite-result__name">{player.name}</span>
                             <span className="invite-result__meta">{player.relationshipLabel}</span>
@@ -467,16 +466,15 @@ const CreatePrivateMatchInvitePage = () => {
                     onClick={() => handleAddInvitee(player)}
                   >
                     <div className="quick-add-card__profile">
-                      <div
+                      <Avatar
                         className={`invitee-avatar${player.avatarUrl ? " invitee-avatar--image" : ""}`}
-                        aria-hidden="true"
-                      >
-                        {player.avatarUrl ? (
-                          <img src={player.avatarUrl} alt="" />
-                        ) : (
-                          <span>{player.name.slice(0, 2).toUpperCase()}</span>
-                        )}
-                      </div>
+                        name={player.name}
+                        src={player.avatarUrl}
+                        id={player.id}
+                        size={48}
+                        decorative
+                        style={{ borderRadius: 14 }}
+                      />
                       <div className="quick-add-card__text">
                         <span className="quick-add-card__name">{player.name}</span>
                         <span className="quick-add-card__meta">{player.relationshipLabel}</span>

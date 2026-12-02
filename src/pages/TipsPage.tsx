@@ -1,14 +1,14 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import MainLayout from "../components/MainLayout";
 import { listTips, type Tip } from "../api/tips";
 import { categoryLabel, tipHref } from "../features/tips/tipsModel";
 import { TipCard } from "../features/tips/TipCard";
 import "../features/tips/Tips.css";
+import { useBackOr } from "../utils/backNavigation";
 
 /** Every tip video (/tips), in the admin's order, with category chips once there's more than one. */
 export default function TipsPage() {
-  const navigate = useNavigate();
+  const back = useBackOr("/");
   const [tips, setTips] = useState<Tip[] | null>(null);
   const [category, setCategory] = useState<string | null>(null);
 
@@ -26,7 +26,7 @@ export default function TipsPage() {
   return (
     <MainLayout
       mobileChrome="default"
-      onMobileBack={() => (window.history.length > 1 ? navigate(-1) : navigate("/"))}
+      onMobileBack={back}
       mobileCenter={<span className="text-base font-bold text-slate-900">Tips</span>}
       hideMobileLocation
     >

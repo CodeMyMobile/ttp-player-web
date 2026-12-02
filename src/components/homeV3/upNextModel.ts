@@ -1,6 +1,7 @@
 // Home v3's "Up next" card, from home v2's buildUpNext (the week's bookings, soonest first),
 // so the card, the My Week tab and the "You're in" pills read one list. Pure, so it's tested.
 import type { WeekPerson } from "../../features/myWeek/types";
+import { clockRangeLabel, durationHours, positiveMinutes } from "../../utils/timeRange";
 import type { UpNext, UpNextEntry } from "../../utils/homeUpNext";
 import type { WeatherView } from "./weatherModel";
 
@@ -8,6 +9,8 @@ type Row = Record<string, unknown>;
 
 export interface UpNextAvatar {
   key: string;
+  /** The person's id, for their tint when there's no photo. */
+  id: string | null;
   name: string;
   photoUrl: string | null;
   /** "SF", for a circle without a photo. */
@@ -37,7 +40,10 @@ export interface UpNextPlayers {
 export interface UpNextCardModel {
   /** "Up next · Dingles", "Up next · League match", "Up next · Group lesson". */
   label: string;
-  /** "Sat · 3:00 PM", "Today · 6:00 PM". */
+  /**
+   * "Sat · 3:00–4:30 PM" when it has an end time; "Sat · 3:00 PM · 1.5 hrs" when it only has a
+   * length (a match's duration); else "Sat · 3:00 PM".
+   */
   when: string;
   /** "Penmar Rec Center · 64° sunny", or a lesson's "Liveball 4.5 · Stoner Park". */
   detail: string;
@@ -106,6 +112,7 @@ export const matchPlayers = (match: Row, entry: UpNextEntry): UpNextPlayers => {
   const open = max ? max - count : 0;
   const avatars = roster.slice(0, MAX_AVATARS).map((person, index) => ({
     key: person.id ?? `${person.name}-${index}`,
+    id: person.id,
     name: person.name,
     photoUrl: person.photoUrl,
     initials: initialsOf(person.name),
@@ -122,6 +129,27 @@ export const matchPlayers = (match: Row, entry: UpNextEntry): UpNextPlayers => {
     restText: ` in${spots}`,
     ariaLabel: `${countText} player${max === 1 || (!max && count === 1) ? "" : "s"} in: ${whoIsIn(roster.map((person) => firstName(person.name)), count)}`,
   };
+};
+
+/**
+ * The time with its end: a lesson's end time gives "3:00–4:30 PM"; a match's duration (it has
+ * no end time) gives "3:00 PM · 1.5 hrs"; neither leaves it as it was. Read on the same clock
+ * as the start (the week's), so a lesson's venue time stays the venue's.
+ */
+export const whenWithEnd = (entry: UpNextEntry): string => {
+  if (entry.item.time.kind !== "fixed") return entry.when;
+  const raw = (entry.item.raw && typeof entry.item.raw === "object" ? entry.item.raw : {}) as Row;
+  const startText = raw.start_date_time ?? raw.startDateTime;
+  const endText = raw.end_date_time ?? raw.endDateTime;
+  const length = startText && endText ? positiveMinutes((Date.parse(String(endText)) - Date.parse(String(startText))) / 60000) : null;
+  const [day] = entry.when.split(" · ");
+  if (length) {
+    const start = new Date(entry.item.time.startsAt);
+    return `${day} · ${clockRangeLabel(start, new Date(start.getTime() + length * 60000))}`;
+  }
+  const hours = positiveMinutes(raw.duration_hours);
+  const duration = positiveMinutes(raw.duration_minutes) ?? positiveMinutes(raw.durationMinutes) ?? (hours ? hours * 60 : null);
+  return duration ? `${entry.when} · ${durationHours(duration)}` : entry.when;
 };
 
 const thenLine = (entry: UpNextEntry): string => {
@@ -154,7 +182,7 @@ export const upNextCard = (upNext: UpNext, weather: WeatherView | null = null): 
   const next = upNext.rest[0] ?? null;
   return {
     label,
-    when: hero.when,
+    when: whenWithEnd(hero),
     detail: [...before, weather?.text ?? null].filter(Boolean).join(" · "),
     detailParts: { before: before.join(" · ") || null, weather, after: null },
     href: hero.item.href,

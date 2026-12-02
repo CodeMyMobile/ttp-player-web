@@ -1,4 +1,5 @@
 import { Link } from "react-router-dom";
+import { Avatar } from "../Avatar";
 import type { CircleActivityRow } from "./circleModel";
 
 const Chevron = () => (
@@ -37,9 +38,7 @@ export function YourCircle({
         {rows.map((row) => (
           <div key={row.key} className="home-v3-circle__row">
             <Link className="home-v3-circle__main" to={row.href}>
-              <span className="home-v3-avatar" aria-hidden="true">
-                {row.avatarUrl ? <img src={row.avatarUrl} alt="" /> : row.initials}
-              </span>
+              <Avatar className="home-v3-avatar" name={row.initials} src={row.avatarUrl} size={40} decorative />
               <span className="home-v3-circle__text">
                 <b>{row.title}</b>
                 {row.detail ? <span>{row.detail}</span> : null}

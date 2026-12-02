@@ -17,6 +17,7 @@ import {
 
 import { Link } from "react-router-dom";
 
+import { Avatar } from "../../../components/Avatar";
 import MatchCard from "./MatchCard";
 import { loadCircle } from "../../../features/play/usePlayCircleDot";
 import { buildCircleRows } from "../../../utils/homeCircle";
@@ -261,16 +262,7 @@ const BrowseScreen = ({
                           {row.eyebrow}
                         </span>
                         <span className="flex items-center gap-2">
-                          {row.avatarUrl ? (
-                            <img src={row.avatarUrl} alt="" className="h-7 w-7 flex-none rounded-full object-cover" />
-                          ) : (
-                            <span
-                              className="flex h-7 w-7 flex-none items-center justify-center rounded-full bg-violet-100 text-[11px] font-bold text-violet-700"
-                              aria-hidden="true"
-                            >
-                              {row.initials}
-                            </span>
-                          )}
+                          <Avatar name={row.initials} src={row.avatarUrl} size={28} decorative />
                           <span className="truncate text-[15px] font-bold text-slate-900">{row.title}</span>
                         </span>
                         {row.when ? <span className="text-[13px] font-semibold text-slate-600">{row.when}</span> : null}

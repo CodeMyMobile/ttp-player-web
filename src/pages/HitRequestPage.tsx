@@ -5,6 +5,7 @@ import { CheckCircle2, Loader2 } from "lucide-react";
 import { answerHitRequest, getHitRequest, type HitRequestView } from "../api/hitRequests";
 import { hitRequestErrorCode } from "../hooks/useHitRequest";
 
+import { Avatar } from "../components/Avatar";
 import "./HitRequestPage.css";
 
 type PageState =
@@ -12,15 +13,6 @@ type PageState =
   | { kind: "missing" }
   | { kind: "error" }
   | { kind: "ready"; view: HitRequestView };
-
-const initialsOf = (name: string | null) =>
-  (name ?? "")
-    .replace(/\./g, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "?";
 
 /**
  * Where the link in a hit request text lands. No sign-in: the token in the link
@@ -32,7 +24,6 @@ const HitRequestPage = () => {
   const [state, setState] = useState<PageState>({ kind: "loading" });
   const [answering, setAnswering] = useState<"accept" | "decline" | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
-  const [photoFailed, setPhotoFailed] = useState(false);
 
   useEffect(() => {
     let cancelled = false;
@@ -99,18 +90,11 @@ const HitRequestPage = () => {
 
     const { view } = state;
     const senderName = view.sender.name ?? "A player";
-    const photo = photoFailed ? null : view.sender.profile_picture;
 
     return (
       <>
         <div className="hit-request__sender">
-          {photo ? (
-            <img className="hit-request__avatar" src={photo} alt="" onError={() => setPhotoFailed(true)} />
-          ) : (
-            <span className="hit-request__avatar hit-request__avatar--initials" aria-hidden="true">
-              {initialsOf(view.sender.name)}
-            </span>
-          )}
+          <Avatar className="hit-request__avatar" name={view.sender.name} src={view.sender.profile_picture} size={88} decorative />
           {view.sender.level ? <span className="hit-request__level">{view.sender.level}</span> : null}
         </div>
 

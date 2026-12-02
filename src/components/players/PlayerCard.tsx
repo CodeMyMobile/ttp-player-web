@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from "react";
-import { handleImageTransformError, photoSource, sizedImageUrl } from "../../utils/playerImage";
+import { useMemo } from "react";
+import { Avatar } from "../Avatar";
 import { isMeaningfulBio, levelEvidenceLabel, type LevelSource } from "../../utils/suggestedPlayer";
 import { CheckCircle2, MapPin } from "lucide-react";
 import type { Player } from "../../data/mockPlayers";
@@ -35,15 +35,6 @@ const formatCourtLocation = (court: string) => {
 };
 
 const PlayerCard = ({ player, canConnect, onConnect, onViewProfile }: PlayerCardProps) => {
-  const hasProfileImage = photoSource(player.profileImageUrl).length > 0;
-  const [imageFailedToLoad, setImageFailedToLoad] = useState(false);
-
-  useEffect(() => {
-    setImageFailedToLoad(false);
-  }, [player.profileImageUrl]);
-
-  const shouldDisplayProfileImage = hasProfileImage && !imageFailedToLoad;
-
   const handleViewProfile = () => {
     if (onViewProfile) {
       onViewProfile(player);
@@ -75,21 +66,7 @@ const PlayerCard = ({ player, canConnect, onConnect, onViewProfile }: PlayerCard
       <header className="fp-card__header">
         <div className="fp-card__identity-block">
           <div className="fp-card__identity-media">
-            <div className="fp-card__avatar" aria-hidden={shouldDisplayProfileImage ? undefined : true}>
-              {shouldDisplayProfileImage ? (
-                <img
-                  className="fp-card__avatar-image"
-                  src={sizedImageUrl(player.profileImageUrl, { size: 48 })}
-                  onError={(event) => handleImageTransformError(event, player.profileImageUrl)}
-                  alt={`${player.name}'s profile picture`}
-                  loading="lazy"
-                  decoding="async"
-                  onError={() => setImageFailedToLoad(true)}
-                />
-              ) : (
-                player.initials
-              )}
-            </div>
+            <Avatar className="fp-card__avatar" name={player.name} src={player.profileImageUrl} id={player.id} size={48} decorative />
           </div>
           <div className="fp-card__identity">
             <h3 className="fp-card__name">{player.name}</h3>

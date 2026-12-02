@@ -146,3 +146,25 @@ test("2 of 4 with photos: two faces, no +N; without a roster the others still sh
   assert.equal(older?.more, 1);
   assert.equal(older?.ariaLabel, "2 of 4 players in: Samuel and 1 other");
 });
+
+test("the time: a lesson's end gives a range, a match's duration gives its length, neither leaves it", () => {
+  const range = upNextCard(
+    buildUpNext(
+      week([
+        item({
+          id: "groupLesson:4",
+          source: "groupLesson",
+          type: "lesson",
+          dayKey: "2026-11-14",
+          hour: 15,
+          title: "Liveball 4.5",
+          raw: { start_date_time: "2026-11-14T15:00:00.000Z", end_date_time: "2026-11-14T16:30:00.000Z" },
+        }),
+      ]),
+      MORNING,
+    ),
+  );
+  assert.match(range?.when ?? "", /^Tomorrow · 3:00–4:30\sPM$/);
+  assert.match(upNextCard(buildUpNext(week([dingles({ duration_minutes: 90 })]), MORNING))?.when ?? "", /^Tomorrow · 3:00\sPM · 1\.5 hrs$/);
+  assert.match(upNextCard(buildUpNext(week([dingles()]), MORNING))?.when ?? "", /^Tomorrow · 3:00\sPM$/);
+});

@@ -74,6 +74,7 @@ import {
 import { orientScore } from "./leagueScore";
 
 import "./LeaguesPage.css";
+import { useBackOr } from "../utils/backNavigation";
 
 type TabKey = "standings" | "players" | "results" | "pending" | "scheduled";
 type NeedFlowStep = "idle" | "precheck" | "accept" | "invite";
@@ -434,6 +435,7 @@ const LeagueJoinPageView = ({
 const LeagueDetailPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const backToLeagues = useBackOr("/leagues");
   const routerLocation = useLocation();
   const navStateHandledRef = useRef(false);
   const pendingAuthActionRef = useRef<(() => void) | null>(null);
@@ -1177,7 +1179,7 @@ const LeagueDetailPage = () => {
             eligibilityPass={eligibilityPass}
             distanceLabel={formatDistanceMiles(leagueVenueDistanceMiles(previewLeague))}
             priceLabel={formatLeaguePrice(previewLeague)}
-            onBack={() => navigate("/leagues")}
+            onBack={backToLeagues}
             onShare={() => void shareLeague()}
             onJoin={() => requireLeagueAuth(() => void openJoinReview(previewLeague.id))}
           />

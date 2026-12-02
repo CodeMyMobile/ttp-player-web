@@ -7,6 +7,7 @@ import { Activity, AlertCircle, Calendar, MapPin, Share2, Star, Users, X } from 
 
 import { normalizeMatchRecord, type NormalizedMatch } from "../api/matches";
 import { useAuth } from "../context/AuthContext";
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import { formatPhoneDisplay } from "../services/phone";
 import { getMatch, getShareLink, removeParticipant, updateMatch } from "../services/matches";
@@ -409,16 +410,6 @@ const MatchDetailsPage = () => {
     }
   };
 
-  const buildInitials = (name: string) => {
-    const trimmed = name.trim();
-    if (!trimmed) return "";
-    return trimmed
-      .split(/\s+/)
-      .slice(0, 2)
-      .map((part) => part.charAt(0).toUpperCase())
-      .join("");
-  };
-
   const detailItems = [
     {
       icon: <Calendar size={18} aria-hidden="true" />,
@@ -715,7 +706,6 @@ const MatchDetailsPage = () => {
                         (participant.name as string) ||
                         (participant.profile as { name?: string })?.name ||
                         "Unknown player";
-                      const initials = name ? buildInitials(name) : "";
                       const avatarSrc =
                         (participant.profileImageUrl as string) ??
                         (participant.avatarUrl as string) ??
@@ -733,13 +723,15 @@ const MatchDetailsPage = () => {
 
                       return (
                         <li key={participantId ?? name} className="match-details-participants__item">
-                          <div className="match-details-participants__avatar">
-                            {avatarSrc ? (
-                              <img src={avatarSrc} alt={name} />
-                            ) : (
-                              <span>{initials}</span>
-                            )}
-                          </div>
+                          <Avatar
+                            className="match-details-participants__avatar"
+                            name={name}
+                            src={avatarSrc}
+                            id={participantId as string | number | null | undefined}
+                            size={42}
+                            decorative
+                            style={{ borderRadius: 12 }}
+                          />
                           <div className="match-details-participants__info">
                             <p className="match-details-participants__name">
                               {name}

@@ -2,6 +2,7 @@ import { Link } from "react-router-dom";
 import { MapPin, Share2 } from "lucide-react";
 
 import { formatLevelsPill } from "../../pages/findCoachesList";
+import { Avatar } from "../Avatar";
 import CoachTrustMark from "./CoachTrustMark";
 import CoachCredibilityLine from "./CoachCredibilityLine";
 import "./CoachCard.css";
@@ -35,8 +36,8 @@ export interface CoachCardProps {
   name: string;
   /** Profile photo URL; falls back to initials when absent. */
   imageUrl?: string | null;
-  /** Two-letter initials used when there is no photo. */
-  initials: string;
+  /** Unused: the Avatar works the initials out from the name. Kept so callers don't change. */
+  initials?: string;
   /** Pre-formatted distance label (e.g. "3.2 mi"). */
   distanceLabel: string;
   /** Primary certification. */
@@ -115,7 +116,6 @@ export const selectCoachMatchReasons = (reasons: string[] | undefined, limit = 2
 const CoachCard = ({
   name,
   imageUrl,
-  initials,
   distanceLabel,
   certLabel,
   yearsExperience,
@@ -150,7 +150,8 @@ const CoachCard = ({
     <article className="cc-card">
       <div className="cc-head">
         <div className="cc-photo">
-          {imageUrl ? <img src={imageUrl} alt={name} /> : <span>{initials}</span>}
+          {/* Fills the rounded-square frame; the frame's own CSS sets its size per breakpoint. */}
+          <Avatar name={name} src={imageUrl} size={60} decorative style={{ width: "100%", height: "100%", borderRadius: 0 }} />
         </div>
 
         <div className="cc-head-mid">

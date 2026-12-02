@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useParams } from "react-router-dom";
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import { TipVideoPlayer } from "../components/tips/TipVideoPlayer";
 import { getTip, listTips, type Tip } from "../api/tips";
 import { moreTips, tipHref, tipMetaLine } from "../features/tips/tipsModel";
 import { TipCard } from "../features/tips/TipCard";
 import "../features/tips/Tips.css";
+import { useBackOr } from "../utils/backNavigation";
 
 /**
  * One tip video (/tips/:slug): the player, what it's about, the coach who made it, and more
@@ -13,7 +15,6 @@ import "../features/tips/Tips.css";
  */
 export default function TipPage() {
   const { slug = "" } = useParams();
-  const navigate = useNavigate();
   const [tip, setTip] = useState<Tip | null>(null);
   const [all, setAll] = useState<Tip[]>([]);
   const [state, setState] = useState<"loading" | "ready" | "missing">("loading");
@@ -35,7 +36,7 @@ export default function TipPage() {
   }, [slug]);
 
   const more = useMemo(() => (tip ? moreTips(all, tip) : []), [all, tip]);
-  const back = () => (window.history.length > 1 ? navigate(-1) : navigate("/tips"));
+  const back = useBackOr("/tips");
 
   return (
     <MainLayout
@@ -61,18 +62,7 @@ export default function TipPage() {
               {tip.summary ? <p className="tip-page__summary">{tip.summary}</p> : null}
               {tip.coach ? (
                 <Link className="tip-page__coach" to={`/coaches/${tip.coach.id}`}>
-                  {tip.coach.photo_url ? (
-                    <img src={tip.coach.photo_url} alt="" />
-                  ) : (
-                    <span className="tip-page__coach-initials" aria-hidden="true">
-                      {tip.coach.name
-                        .split(/\s+/)
-                        .map((word) => word[0])
-                        .slice(0, 2)
-                        .join("")
-                        .toUpperCase()}
-                    </span>
-                  )}
+                  <Avatar name={tip.coach.name} src={tip.coach.photo_url} id={tip.coach.id} size={40} decorative />
                   <span>
                     <span className="tip-page__coach-label">Coach</span>
                     <b>{tip.coach.name}</b>

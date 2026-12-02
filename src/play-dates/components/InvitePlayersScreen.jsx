@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Check, Link2, MessageSquare, Search, X } from "lucide-react";
+import { Avatar } from "../../components/Avatar";
 
 import {
   listRecommendedPlayers,
@@ -10,7 +11,6 @@ import {
 } from "../services/matches";
 import {
   formatPhone,
-  initialsOf,
   isOverSpots,
   looksLikePhone,
   nameProblem,
@@ -73,16 +73,7 @@ function PlayerRow({ player, selected, onToggle }) {
           selected ? "bg-violet-50" : "bg-white hover:bg-slate-50"
         }`}
       >
-        {picture ? (
-          <img src={picture} alt="" className="h-10 w-10 flex-none rounded-full object-cover" />
-        ) : (
-          <span
-            aria-hidden="true"
-            className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-slate-100 text-sm font-bold text-slate-600"
-          >
-            {initialsOf(name)}
-          </span>
-        )}
+        <Avatar name={name} src={picture} id={playerIdOf(player)} size={40} decorative />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-[15px] font-semibold text-slate-900">{name}</span>
           {subtitle ? <span className="block truncate text-[13px] text-slate-500">{subtitle}</span> : null}

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { X, Loader2, UserRound } from "lucide-react";
 import { getPersonalDetails } from "../services/auth";
 import { formatPhoneNumber, formatPhoneDisplay } from "../services/phone";
+import { Avatar } from "./Avatar";
 import ProfilePhotoUploader from "./ProfilePhotoUploader";
 import { createPlayerPersonalDetails, updatePlayerPersonalDetails } from "../services/player";
 import {
@@ -263,7 +264,13 @@ const ProfileManager = ({ isOpen, onClose, variant = "modal" }) => {
               <div className="profile-manager__photo-preview" aria-hidden={!imagePreview}>
                 <div className="profile-manager__photo-frame">
                   {imagePreview ? (
-                    <img src={imagePreview} alt="Profile preview" />
+                    <Avatar
+                      name={details.full_name}
+                      src={imagePreview}
+                      size={82}
+                      alt="Profile preview"
+                      style={{ width: "100%", height: "100%", borderRadius: 0 }}
+                    />
                   ) : (
                     <UserRound className="profile-manager__photo-fallback" aria-hidden="true" />
                   )}

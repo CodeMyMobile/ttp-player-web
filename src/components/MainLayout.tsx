@@ -15,6 +15,10 @@ interface MainLayoutProps {
   hideMobileLocation?: boolean;
   pageClassName?: string;
   mobileCenter?: ReactNode;
+  /** A phone-only action at the right of the bar (the match page's Share). */
+  mobileRight?: ReactNode;
+  /** Phones: leave the avatar menu out of the bar. */
+  hideMobileUser?: boolean;
   /**
    * The Play switcher (Matches · Lessons · Leagues · Players) as the first thing in the content,
    * so it sits in the same place on every section rather than inside each page's own padding.
@@ -32,6 +36,8 @@ const MainLayout = ({
   hideMobileLocation = false,
   pageClassName = "",
   mobileCenter,
+  mobileRight,
+  hideMobileUser = false,
   playSections = false,
 }: MainLayoutProps) => {
   const isHomeMobileChrome = mobileChrome === "home";
@@ -50,6 +56,8 @@ const MainLayout = ({
           onBack={onMobileBack}
           hideLocation={hideMobileLocation}
           mobileCenter={mobileCenter}
+          mobileRight={mobileRight}
+          hideMobileUser={hideMobileUser}
         />
       ) : null}
       <main className="main-layout__content">
