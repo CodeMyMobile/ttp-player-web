@@ -49,6 +49,7 @@ import { useAuth } from "../../context/AuthContext";
 import { readViewerId } from "../../hooks/useHomeStatus";
 import GroupDetailPage from "../../play-dates/pages/GroupDetailPage";
 import "./NewMatchSheet.css";
+import { openInviteSheet } from "../inviteSheet/openInviteSheet";
 
 const TITLES: Record<StepKey, string> = {
   what: "What are you playing?",
@@ -79,7 +80,7 @@ interface PostJob {
 }
 
 /** The keyboard's height on phones (visualViewport), so the footer stays above it. */
-function useKeyboardInset() {
+export function useKeyboardInset() {
   const [inset, setInset] = useState(0);
   useEffect(() => {
     const viewport = typeof window !== "undefined" ? window.visualViewport : null;
@@ -530,7 +531,10 @@ export function NewMatchSheet({ onClose, prefill = null }: { onClose: () => void
         draft={draft}
         hostLevel={hostLevel}
         context={context}
-        onInvite={() => leaveTo(`/matches/${posted.id}`, { scrollTo: "match-fill" })}
+        onInvite={() => {
+          leaveTo(`/matches/${posted.id}`);
+          setTimeout(() => openInviteSheet(posted.id), 0);
+        }}
         onTip={(tip) => leaveTo(`/tips/${tip.slug}`, { state: tipOverlayState(location) })}
         onPointsHelp={() => leaveTo("/points#how-to-earn")}
         onRetry={() => void retryInvites()}

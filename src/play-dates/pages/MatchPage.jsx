@@ -12,6 +12,7 @@ import MainLayout from "../../components/MainLayout";
 import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
 import { hasInAppHistory } from "../../utils/backNavigation";
 import { isAppleMobileBrowser } from "../../utils/homeScreenApp";
+import { INVITE_SHEET_DONE_EVENT, openInviteSheet } from "../../features/inviteSheet/openInviteSheet";
 
 const readStoredObject = (key) => {
   try {
@@ -175,11 +176,22 @@ const MatchPage = () => {
   const handleManageInvites = useCallback(
     (matchId) => {
       if (!matchId) return;
-      // Marked, so the invite screen's close and send come back here with the browser's back.
-      navigate(`/matches/${matchId}/invite`, { state: { fromMatchPage: true } });
+      openInviteSheet(matchId);
     },
-    [navigate],
+    [],
   );
+
+  // "Invite players" sent invites or added someone: say so, and reload so they show.
+  useEffect(() => {
+    const onDone = (event) => {
+      const done = event.detail;
+      if (!done || String(done.matchId) !== String(id)) return;
+      if (done.message) showToast(done.message);
+      handleReloadMatch(id).catch(() => {});
+    };
+    window.addEventListener(INVITE_SHEET_DONE_EVENT, onDone);
+    return () => window.removeEventListener(INVITE_SHEET_DONE_EVENT, onDone);
+  }, [handleReloadMatch, id, showToast]);
 
   const handleMatchRefresh = useCallback(async () => {
     await queryClient.invalidateQueries({ queryKey: ["play-dates-match-page", id] });

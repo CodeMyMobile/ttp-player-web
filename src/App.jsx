@@ -96,6 +96,7 @@ import {
 } from "./utils/userLocation";
 import "./App.css";
 import NewMatchSheetRoot from "./features/createMatch/NewMatchSheet";
+import InviteSheetRoot from "./features/inviteSheet/InviteSheet";
 import CreateMatchRedirect from "./features/createMatch/CreateMatchRedirect";
 
 const playDatesQueryClient = createPlayDatesQueryClient();
@@ -1034,6 +1035,8 @@ function App() {
         <ScrollToTop />
         {/* The New match sheet (VITE_CREATE_V2), opened from the + button and AppNav. */}
         {isCreateV2Enabled() ? <NewMatchSheetRoot /> : null}
+        {/* "Invite players" for a posted match, opened from its page and Match posted. */}
+        <InviteSheetRoot />
         <AuthDrawerProvider>
           <LocationPermissionGate />
           <ProfileReferralReporter />

@@ -83,9 +83,6 @@ import {
 import Autocomplete from "react-google-autocomplete";
 import AppHeader from "./components/AppHeader";
 import MatchDetailsModal from "./components/MatchDetailsModal";
-import InvitePlayersScreen from "./components/InvitePlayersScreen";
-import { setFlashToast } from "./utils/flashToast";
-import { sentToast } from "./utils/invitePicker";
 import MatchCreatorFlow from "./components/MatchCreatorFlow";
 import MultiMatchCreatorFlow from "./components/MultiMatchCreatorFlow";
 import { isMultiMatchEnabled } from "./utils/featureFlags";
@@ -134,6 +131,7 @@ import { buildSlotOptionPayloadFields } from "./utils/matchSlotOptions";
 import { readMatchWaitlist } from "./utils/matchWaitlist";
 import { matchBallsValue } from "../features/matchDetails/matchDetailsModel";
 import { openNewMatchSheet } from "../features/createMatch/openNewMatchSheet";
+import { openInviteSheet } from "../features/inviteSheet/openInviteSheet";
 
 const DEFAULT_SKILL_LEVEL = "2.5 - Beginner";
 
@@ -186,13 +184,6 @@ const deriveScreenFromPath = (path) => {
   if (/^\/groups\/[^/]+$/.test(path)) return "group-detail";
   if (/^\/matches\/[^/]+\/invite$/.test(path)) return "invite";
   return "browse";
-};
-
-const deriveInviteMatchId = (path) => {
-  const match = path.match(/^\/matches\/(\d+)\/invite$/);
-  if (!match) return null;
-  const numeric = Number(match[1]);
-  return Number.isFinite(numeric) ? numeric : null;
 };
 
 const deriveGroupIdFromPath = (path) => {
@@ -553,57 +544,6 @@ const collectHostContactDetails = (match) => {
   return { emails, normalizedPhones, phoneDigits };
 };
 
-const toPositiveNumber = (value) => {
-  if (value === null || value === undefined) return null;
-  if (typeof value === "number") {
-    return Number.isFinite(value) && value > 0 ? value : null;
-  }
-  if (typeof value === "string") {
-    const trimmed = value.trim();
-    if (!trimmed) return null;
-    const numeric = Number(trimmed);
-    return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
-  }
-  const numeric = Number(value);
-  return Number.isFinite(numeric) && numeric > 0 ? numeric : null;
-};
-
-const extractInvitePlayerId = (invite) => {
-  if (!invite || typeof invite !== "object") return null;
-  const profile = invite.profile || {};
-  const player = invite.player || {};
-  const invitee = invite.invitee || {};
-  const candidates = [
-    invite.match_participant_id,
-    invite.matchParticipantId,
-    invite.participant_id,
-    invite.participantId,
-    invite.invitee_id,
-    invite.inviteeId,
-    invite.player_id,
-    invite.playerId,
-    invite.user_id,
-    invite.userId,
-    invite.id,
-    profile.id,
-    profile.player_id,
-    profile.playerId,
-    player.id,
-    player.player_id,
-    player.playerId,
-    invitee.id,
-    invitee.player_id,
-    invitee.playerId,
-  ];
-  for (const candidate of candidates) {
-    const numeric = toPositiveNumber(candidate);
-    if (numeric !== null) {
-      return numeric;
-    }
-  }
-  return null;
-};
-
 const toPlainObject = (value) =>
   value && typeof value === "object" ? { ...value } : null;
 
@@ -939,10 +879,6 @@ const TennisMatchApp = ({
   const [profileManagerSection, setProfileManagerSection] = useState("profile");
   const [createStep, setCreateStep] = useState(1);
   const [showPreview, setShowPreview] = useState(false);
-  const [inviteMatchId, setInviteMatchId] = useState(() =>
-    deriveInviteMatchId(initialPath),
-  );
-  const [inviteMatchStatus, setInviteMatchStatus] = useState(null);
   const [showEditModal, setShowEditModal] = useState(false);
   const [showParticipantsModal, setShowParticipantsModal] = useState(false);
   const [participantsMatchId, setParticipantsMatchId] = useState(null);
@@ -999,8 +935,6 @@ const TennisMatchApp = ({
   // Whether the API has more matches after the pages loaded so far ("Show more").
   const [hasMoreMatches, setHasMoreMatches] = useState(false);
   const [matchSearch, setMatchSearch] = useState("");
-  // Track players already part of the match (participants or previously invited)
-  const [existingPlayerIds, setExistingPlayerIds] = useState(new Set());
   const [editMatch, setEditMatch] = useState(null);
   const [viewMatch, setViewMatchState] = useState(null);
   const setViewMatch = useCallback((value) => {
@@ -2935,169 +2869,19 @@ const TennisMatchApp = ({
     });
   }, [currentScreen, notificationSummary.latest]);
 
+  // "Invite players" is a sheet over the match page now (features/inviteSheet); every way into
+  // the old invite screen, including /matches/:id/invite links, lands there.
   const openInviteScreen = useCallback(
-    async (matchId, { skipNavigation = false, onClose } = {}) => {
+    (matchId, { skipNavigation = false } = {}) => {
       const numericMatchId = Number(matchId);
       if (!Number.isFinite(numericMatchId) || numericMatchId <= 0) {
         displayToast("Match not found", "error");
         return;
       }
-
-      try {
-        const loadMatch = async () => {
-          try {
-            return await getMatch(numericMatchId);
-          } catch (error) {
-            if (!isMatchArchivedError(error)) throw error;
-            return await getMatch(numericMatchId, {
-              filter: ARCHIVE_FILTER_VALUE,
-            });
-          }
-        };
-
-        const data = await loadMatch();
-        const match = data.match || {};
-        if (match.status === "archived") {
-          displayToast(
-            "This match has been archived. Invites can no longer be managed.",
-            "error",
-          );
-          return;
-        }
-        const participantsSource = Array.isArray(data.participants)
-          ? data.participants
-          : match.participants || [];
-        const inviteesSource = Array.isArray(data.invitees)
-          ? data.invitees
-          : match.invitees || [];
-
-        const validParticipants = uniqueActiveParticipants(participantsSource);
-        const participantIdSet = new Set();
-        const inviteeIdSet = new Set();
-
-        const hostParticipant = validParticipants.find(
-          (p) => p.status === "hosting",
-        );
-        const computedHostId = hostParticipant?.player_id || match.host_id;
-        const computedHostName = hostParticipant
-          ? hostParticipant.profile?.full_name ||
-            `Player ${hostParticipant.player_id}`
-          : match.host_profile?.full_name ||
-            match.host_name ||
-            (computedHostId ? `Player ${computedHostId}` : "");
-        const capacityInfo =
-          match && typeof match.capacity === "object" ? match.capacity : null;
-        const confirmedFromCapacity = Number(
-          capacityInfo?.confirmed ?? capacityInfo?.players,
-        );
-        const limitFromCapacity = Number(
-          capacityInfo?.limit ?? capacityInfo?.max ?? capacityInfo?.capacity,
-        );
-
-        const fallbackOccupied = countUniqueMatchOccupants(
-          participantsSource,
-          inviteesSource,
-        );
-        const occupied =
-          Number.isFinite(confirmedFromCapacity) && confirmedFromCapacity >= 0
-            ? confirmedFromCapacity
-            : fallbackOccupied;
-
-        // Everyone already in the match or invited is out of the invite picker, named or not.
-        validParticipants.forEach((p) => {
-          const pid = Number(p.player_id);
-          if (Number.isFinite(pid) && pid > 0) participantIdSet.add(pid);
-        });
-        inviteesSource.forEach((invite) => {
-          const id = extractInvitePlayerId(invite);
-          if (Number.isFinite(id) && id > 0) inviteeIdSet.add(id);
-        });
-
-        setExistingPlayerIds(new Set([...participantIdSet, ...inviteeIdSet]));
-        setInviteMatchStatus(match.status || null);
-        lastInviteLoadRef.current = numericMatchId;
-        setMatchData((prev) => {
-          const fallbackPlayerLimit = (() => {
-            const rawLimit = match.player_limit;
-            if (Number.isFinite(rawLimit)) return rawLimit;
-            if (typeof rawLimit === "string") {
-              const parsed = Number.parseInt(rawLimit, 10);
-              return Number.isFinite(parsed) ? parsed : null;
-            }
-            return null;
-          })();
-          const playerCount =
-            Number.isFinite(limitFromCapacity) && limitFromCapacity > 0
-              ? limitFromCapacity
-              : fallbackPlayerLimit ?? prev.playerCount;
-          return {
-            ...prev,
-            type:
-              match.match_type === "private" || match.match_type === "closed"
-                ? "closed"
-                : "open",
-            skillLevel:
-              match.skill_level_min || match.skill_level || prev.skillLevel || "",
-            format: match.match_format || prev.format || "",
-            playerCount,
-            occupied,
-          dateTime: match.start_date_time || prev.dateTime,
-          location: match.location_text || prev.location,
-          latitude: match.latitude ?? prev.latitude,
-          longitude: match.longitude ?? prev.longitude,
-          mapUrl: buildMapsUrl(
-            match.latitude,
-            match.longitude,
-            match.location_text,
-          ),
-          notes: match.notes || "",
-          hostId: computedHostId ?? prev.hostId,
-          hostName: computedHostName || prev.hostName || "",
-          };
-        });
-        setInviteMatchId((prev) =>
-          prev === numericMatchId ? prev : numericMatchId,
-        );
-        setCurrentScreen("invite");
-
-        if (typeof onClose === "function") {
-          onClose();
-        }
-
-        if (!skipNavigation) {
-          navigate(`/matches/${numericMatchId}/invite`);
-        }
-      } catch (err) {
-        if (isMatchArchivedError(err)) {
-          displayToast(
-            "This match has been archived. Invites can no longer be managed.",
-            "error",
-          );
-        } else {
-          displayToast(
-            err.response?.data?.message || "Failed to load match details",
-            "error",
-          );
-        }
-        lastInviteLoadRef.current = null;
-        setInviteMatchStatus(null);
-        setInviteMatchId((prev) => (prev === numericMatchId ? null : prev));
-        goToBrowse({ replace: true });
-      }
+      navigate(`/matches/${numericMatchId}`, skipNavigation ? { replace: true } : undefined);
+      setTimeout(() => openInviteSheet(numericMatchId), 0);
     },
-    [displayToast, goToBrowse, navigate],
-  );
-
-  const leaveInviteScreen = useCallback(
-    (matchId) => {
-      lastInviteLoadRef.current = null;
-      if (location.state?.fromMatchPage) {
-        navigate(-1);
-      } else {
-        navigate(`/matches/${matchId}`, { replace: true });
-      }
-    },
-    [location.state, navigate],
+    [displayToast, navigate],
   );
 
   const closeMatchDetailsModal = useCallback(() => {
@@ -3157,15 +2941,7 @@ const TennisMatchApp = ({
 
     const inviteRouteMatch = path.match(/^\/matches\/(\d+)\/invite$/);
     if (inviteRouteMatch) {
-      const matchIdFromPath = Number(inviteRouteMatch[1]);
-      if (Number.isFinite(matchIdFromPath)) {
-        if (lastInviteLoadRef.current !== matchIdFromPath) {
-          lastInviteLoadRef.current = matchIdFromPath;
-          openInviteScreen(matchIdFromPath, { skipNavigation: true });
-        } else if (currentScreen !== "invite") {
-          setCurrentScreen("invite");
-        }
-      }
+      openInviteScreen(Number(inviteRouteMatch[1]), { skipNavigation: true });
       return;
     }
 
@@ -4024,7 +3800,7 @@ const TennisMatchApp = ({
                 </button>
                 <button
                   onClick={async () => {
-                    let targetMatchId = inviteMatchId;
+                    let targetMatchId = null;
                     if (!targetMatchId) {
                       try {
                         const payload = buildMatchPayload("draft");
@@ -4035,7 +3811,6 @@ const TennisMatchApp = ({
                           created.match?.id || created.match_id || created.id;
                         if (newId) {
                           targetMatchId = newId;
-                          setInviteMatchId(newId);
                           if (matchData.location) {
                             recordRecentLocation(
                               matchData.location,
@@ -6008,27 +5783,6 @@ const TennisMatchApp = ({
                 />
               );
             })()}
-          {currentScreen === "invite" && inviteMatchId ? (
-            <InvitePlayersScreen
-              key={inviteMatchId}
-              matchId={inviteMatchId}
-              matchData={matchData}
-              dateLabel={(() => {
-                const wall = getMatchWallDate({ start_date_time: matchData.dateTime });
-                return wall
-                  ? wall.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" })
-                  : "";
-              })()}
-              excludedIds={existingPlayerIds}
-              inviteMatchStatus={inviteMatchStatus}
-              onPublished={() => setInviteMatchStatus("upcoming")}
-              onClose={() => leaveInviteScreen(inviteMatchId)}
-              onSent={(count) => {
-                setFlashToast(inviteMatchId, sentToast(count));
-                leaveInviteScreen(inviteMatchId);
-              }}
-            />
-          ) : null}
           {currentScreen === "invites" && (
             <NotificationsFeed
               currentUser={currentUser}

@@ -29,7 +29,7 @@ import {
 type Row = Record<string, unknown>;
 
 /** A player from search, a group or played-with as an invitee. */
-const asPlayer = (row: Row): (Invitee & { kind: "player" }) | null => {
+export const asPlayer = (row: Row): (Invitee & { kind: "player" }) | null => {
   const id = Number(row.user_id ?? row.player_id ?? row.id);
   if (!Number.isFinite(id) || id <= 0) return null;
   const rating = getPlayerSearchRating(row);
@@ -391,6 +391,7 @@ export function GroupPicker({
   viewerId,
   picked,
   onPicked,
+  exclude,
 }: {
   group: InviteGroup;
   invites: Invitee[];
@@ -398,6 +399,8 @@ export function GroupPicker({
   viewerId: number | null;
   picked: Invitee[] | null;
   onPicked: (members: Invitee[], all: Invitee[]) => void;
+  /** People already in or invited to a posted match: left out of the list. */
+  exclude?: ReadonlySet<number>;
 }) {
   const [members, setMembers] = useState<Invitee[] | null>(null);
   const [error, setError] = useState(false);
@@ -409,7 +412,7 @@ export function GroupPicker({
         if (cancelled) return;
         const source = (data?.group && typeof data.group === "object" ? (data.group as Row) : data) ?? {};
         const rows = (Array.isArray(source.members) ? source.members : Array.isArray(data?.members) ? data.members : []) as Row[];
-        const list = rows.map(asPlayer).filter((row): row is Invitee & { kind: "player" } => row !== null && row.id !== viewerId);
+        const list = rows.map(asPlayer).filter((row): row is Invitee & { kind: "player" } => row !== null && row.id !== viewerId && !exclude?.has(row.id));
         setMembers(list);
         onPicked(list, list);
       })
