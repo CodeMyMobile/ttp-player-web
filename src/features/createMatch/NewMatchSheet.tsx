@@ -11,8 +11,13 @@ import { getStoredLocation } from "../../utils/userLocation";
 import { ConfirmSheet } from "../matchDetails/ConfirmSheet";
 import {
   FORMATS,
+  REPEAT_WEEKS,
   blankDraft,
   buildCreatePayload,
+  copyForAnother,
+  postButtonLabel,
+  shiftWeeks,
+  whenReviewLabel,
   defaultPlayers,
   defaultTime,
   draftFromPlayAgain,
@@ -31,11 +36,11 @@ import { NEW_MATCH_SHEET_EVENT } from "./openNewMatchSheet";
 import { StepWhen, WhenSummary, whenProblem } from "./StepWhen";
 import { StepWhere } from "./StepWhere";
 import { StepWho } from "./StepWho";
-import { StepReview } from "./StepReview";
-import { StepDone, type PostedMatch } from "./StepDone";
+import { StepReview, StepReviewAll } from "./StepReview";
+import { StepDone, StepDoneAll, type PostedMatch } from "./StepDone";
 import { tipOverlayState } from "../tips/tipOverlay";
 import { GroupPicker, StepInvite, useInviteGroups, type InviteGroup } from "./StepInvite";
-import { addInvitees, inviteeKey, postLabel, rememberFailedText, forgetFailedText, type Invitee } from "./inviteModel";
+import { addInvitees, inviteeKey, rememberFailedText, forgetFailedText, type Invitee } from "./inviteModel";
 import { sendInvites } from "../../play-dates/services/matches";
 import { useAuth } from "../../context/AuthContext";
 import { readViewerId } from "../../hooks/useHomeStatus";
@@ -52,6 +57,23 @@ const TITLES: Record<StepKey, string> = {
 };
 
 const DISMISS_DRAG_PX = 110;
+
+/** A new id for a weekly series (crypto.randomUUID where there is one). */
+const newSeriesId = () => {
+  if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") return crypto.randomUUID();
+  const hex = Array.from({ length: 32 }, () => Math.floor(Math.random() * 16).toString(16));
+  hex[12] = "4";
+  hex[16] = ((parseInt(hex[16], 16) & 0x3) | 0x8).toString(16);
+  const text = hex.join("");
+  return `${text.slice(0, 8)}-${text.slice(8, 12)}-${text.slice(12, 16)}-${text.slice(16, 20)}-${text.slice(20)}`;
+};
+
+/** One match to post: a draft moved to its week, and its series when repeating. */
+interface PostJob {
+  draft: MatchDraft;
+  seriesId?: string;
+  label: string;
+}
 
 /** The keyboard's height on phones (visualViewport), so the footer stays above it. */
 function useKeyboardInset() {
@@ -165,7 +187,18 @@ function StepWhat({
  * steps slide sideways; swipe down dismisses; the footer stays above the keyboard.
  */
 export function NewMatchSheet({ onClose }: { onClose: () => void }) {
-  const [draft, setDraft] = useState<MatchDraft>(blankDraft);
+  // Every match being made ("+ Add another match"); the steps edit the active one.
+  const [drafts, setDrafts] = useState<MatchDraft[]>(() => [blankDraft()]);
+  const [active, setActive] = useState(0);
+  const draft = drafts[Math.min(active, drafts.length - 1)];
+  const setDraft = useCallback(
+    (update: MatchDraft | ((current: MatchDraft) => MatchDraft)) =>
+      setDrafts((list) => list.map((item, at) => (at === active ? (typeof update === "function" ? update(item) : update) : item))),
+    [active],
+  );
+  const [repeat, setRepeat] = useState(false);
+  // With several matches, Review shows them all as cards, or one (after its Edit).
+  const [reviewOne, setReviewOne] = useState(false);
   const [step, setStep] = useState<StepKey>("what");
   const [direction, setDirection] = useState<"forward" | "back">("forward");
   const [confirmClose, setConfirmClose] = useState(false);
@@ -183,8 +216,12 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const [fromReview, setFromReview] = useState(false);
   const [posting, setPosting] = useState(false);
   const [postError, setPostError] = useState<string | null>(null);
-  // Set once the match is posted: the sheet shows "Match posted".
-  const [posted, setPosted] = useState<PostedMatch | null>(null);
+  // Set once posted: the sheet shows "Match posted" (or the list, for several).
+  const [postedAll, setPostedAll] = useState<PostedMatch[] | null>(null);
+  const [notPosted, setNotPosted] = useState<PostJob[]>([]);
+  const [retryingPosts, setRetryingPosts] = useState(false);
+  const several = Boolean(postedAll && (postedAll.length + notPosted.length > 1));
+  const posted = postedAll?.[0] ?? null;
   const titleRef = useRef<HTMLHeadingElement>(null);
   const location = useLocation();
   // Private invites: the viewer (not invited), their groups, and the group being picked from.
@@ -203,9 +240,9 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
   const index = Math.max(0, steps.indexOf(step));
 
   const requestClose = useCallback(() => {
-    if (!posted && draftTouched(draft)) setConfirmClose(true);
+    if (!posted && drafts.some(draftTouched)) setConfirmClose(true);
     else onClose();
-  }, [draft, onClose, posted]);
+  }, [drafts, onClose, posted]);
 
   const goTo = (next: StepKey) => {
     setDirection(steps.indexOf(next) < index ? "back" : "forward");
@@ -258,37 +295,97 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
     return { sent, failed };
   };
   const retryInvites = async () => {
-    if (!posted || retrying) return;
+    if (!postedAll || retrying) return;
     setRetrying(true);
-    const again = await deliverInvites(posted.id, posted.failed);
-    setPosted({ ...posted, sent: [...posted.sent, ...again.sent], failed: again.failed });
+    const next: PostedMatch[] = [];
+    for (const item of postedAll) {
+      if (!item.failed.length) {
+        next.push(item);
+        continue;
+      }
+      const again = await deliverInvites(item.id, item.failed);
+      next.push({ ...item, sent: [...item.sent, ...again.sent], failed: again.failed });
+    }
+    setPostedAll(next);
     setRetrying(false);
+  };
+
+  /** Posts one match and sends its invites. */
+  const postOne = async (job: PostJob): Promise<PostedMatch> => {
+    const payload = { ...buildCreatePayload(job.draft, hostLevel), ...(job.seriesId ? { series_id: job.seriesId } : {}) };
+    const response = await createMatch(payload);
+    // The API answers with the saved row; what was sent fills anything it leaves out.
+    const match: Record<string, unknown> = { ...payload, ...((response?.match ?? {}) as Record<string, unknown>) };
+    const id = Number(match.id ?? match.match_id);
+    if (!Number.isFinite(id)) throw new Error("Match created but no id came back");
+    const { sent, failed } = job.draft.type === "private" ? await deliverInvites(id, job.draft.invites) : { sent: [], failed: [] };
+    return { id, match, shareUrl: response?.shareUrl ?? null, sent, failed, label: job.label };
+  };
+
+  /** Posts each job in turn; one failing doesn't stop the rest. */
+  const runJobs = async (jobs: PostJob[]) => {
+    const done: PostedMatch[] = [];
+    const failed: PostJob[] = [];
+    let firstError: unknown = null;
+    for (const job of jobs) {
+      try {
+        done.push(await postOne(job));
+      } catch (error) {
+        failed.push(job);
+        firstError = firstError ?? error;
+      }
+    }
+    return { done, failed, firstError };
   };
 
   const post = async () => {
     if (posting) return;
     setPosting(true);
     setPostError(null);
-    try {
-      const payload = buildCreatePayload(draft, hostLevel);
-      const response = await createMatch(payload);
-      // The API answers with the saved row; what was sent fills anything it leaves out.
-      const match: Record<string, unknown> = { ...payload, ...((response?.match ?? {}) as Record<string, unknown>) };
-      const id = Number(match.id ?? match.match_id);
-      if (!Number.isFinite(id)) throw new Error("Match created but no id came back");
-      const { sent, failed } = draft.type === "private" ? await deliverInvites(id, draft.invites) : { sent: [], failed: [] };
-      setPosted({ id, match, shareUrl: response?.shareUrl ?? null, sent, failed });
-      setDirection("forward");
-      setPosting(false);
-    } catch (error) {
-      const code = (error as { data?: { error?: string } })?.data?.error;
+    // Every match, and with Repeat weekly each one for 4 weeks under its own series id.
+    const jobs: PostJob[] = drafts.flatMap((item) => {
+      const seriesId = repeat ? newSeriesId() : undefined;
+      return Array.from({ length: repeat ? REPEAT_WEEKS : 1 }, (_, week) => {
+        const moved = shiftWeeks(item, week);
+        return { draft: moved, seriesId, label: `${formatOption(moved.format)?.label ?? "Match"} · ${whenReviewLabel(moved)}` };
+      });
+    });
+    const { done, failed, firstError } = await runJobs(jobs);
+    setPosting(false);
+    if (!done.length) {
+      const code = (firstError as { data?: { error?: string } })?.data?.error;
       setPostError(
         code === "too_many_slot_options"
           ? "Up to 3 times and 3 places. Remove one and try again."
-          : "Couldn't post the match. Check your connection and try again.",
+          : jobs.length > 1
+            ? "Couldn't post the matches. Check your connection and try again."
+            : "Couldn't post the match. Check your connection and try again.",
       );
-      setPosting(false);
+      return;
     }
+    setNotPosted(failed);
+    setPostedAll(done);
+    setDirection("forward");
+  };
+
+  const retryPosts = async () => {
+    if (retryingPosts || !notPosted.length) return;
+    setRetryingPosts(true);
+    const { done, failed } = await runJobs(notPosted);
+    setPostedAll((current) => [...(current ?? []), ...done]);
+    setNotPosted(failed);
+    setRetryingPosts(false);
+  };
+
+  const addAnother = () => {
+    setDrafts((list) => [...list, copyForAnother(list[Math.min(active, list.length - 1)])]);
+    setActive(drafts.length);
+    setReviewOne(false);
+    setFromReview(true);
+    setEditingTime(0);
+    setPickingPlaces(false);
+    setDirection("forward");
+    setStep("when");
   };
 
   // "Match posted": focus its heading, which the dialog's live region announces.
@@ -367,9 +464,35 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
     setStep("review");
   };
 
+  const doneTitle = several ? `${postedAll?.length ?? 0} matches posted` : "Match posted";
   let body: ReactNode;
   let footer: ReactNode = null;
-  if (posted) {
+  if (postedAll && several) {
+    body = (
+      <StepDoneAll
+        all={postedAll}
+        notPosted={notPosted.map((job) => job.label)}
+        format={drafts[0]?.format ?? null}
+        context={context}
+        onView={(id) => leaveTo(`/matches/${id}`)}
+        onPointsHelp={() => leaveTo("/points#how-to-earn")}
+        onRetryInvites={() => void retryInvites()}
+        retryingInvites={retrying}
+        onRetryPosts={() => void retryPosts()}
+        retryingPosts={retryingPosts}
+      />
+    );
+    footer = (
+      <div className="nm-footer__pair">
+        <button type="button" className="nm-btn nm-btn--quiet" onClick={onClose}>
+          Done
+        </button>
+        <button type="button" className="nm-btn nm-btn--dark" onClick={() => leaveTo("/player/calendar")}>
+          See your schedule
+        </button>
+      </div>
+    );
+  } else if (posted) {
     body = (
       <StepDone
         posted={posted}
@@ -448,14 +571,25 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         {fromReview && draft.type === "open" ? "Done" : "Next"}
       </button>
     );
-  } else if (step === "review") {
+  } else if (step === "review" && drafts.length > 1 && !reviewOne) {
     body = (
-      <StepReview
-        draft={draft}
+      <StepReviewAll
+        drafts={drafts}
         hostLevel={hostLevel}
         context={context}
-        onEdit={editFromReview}
-        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+        repeat={repeat}
+        onRepeat={setRepeat}
+        onEdit={(at) => {
+          setActive(at);
+          setReviewOne(true);
+          setDirection("forward");
+        }}
+        onRemove={(at) => {
+          setDrafts((list) => list.filter((_, position) => position !== at));
+          setActive(0);
+          setReviewOne(false);
+        }}
+        onAddAnother={addAnother}
       />
     );
     footer = (
@@ -466,10 +600,45 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
           </p>
         ) : null}
         <button type="button" className="nm-btn nm-btn--primary" disabled={posting} onClick={post}>
-          {posting ? "Posting…" : postLabel(draft.type === "private" ? draft.invites.length : 0)}
+          {posting ? "Posting…" : postButtonLabel(drafts, repeat)}
         </button>
       </>
     );
+  } else if (step === "review") {
+    body = (
+      <StepReview
+        draft={draft}
+        hostLevel={hostLevel}
+        context={context}
+        onEdit={editFromReview}
+        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+        more={drafts.length === 1 ? { repeat, onRepeat: setRepeat, onAddAnother: addAnother } : null}
+      />
+    );
+    footer =
+      drafts.length > 1 ? (
+        <button
+          type="button"
+          className="nm-btn nm-btn--primary"
+          onClick={() => {
+            setReviewOne(false);
+            setDirection("back");
+          }}
+        >
+          Done · back to all {drafts.length} matches
+        </button>
+      ) : (
+        <>
+          {postError ? (
+            <p className="nm-footer__line nm-footer__line--warn" role="alert">
+              {postError}
+            </p>
+          ) : null}
+          <button type="button" className="nm-btn nm-btn--primary" disabled={posting} onClick={post}>
+            {posting ? "Posting…" : postButtonLabel(drafts, repeat)}
+          </button>
+        </>
+      );
   } else if (openGroup) {
     // "Pick from your group".
     const fresh = (groupPicked ?? []).filter((invitee) => !draft.invites.some((row) => inviteeKey(row) === inviteeKey(invitee)));
@@ -548,7 +717,7 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         className="nm-sheet"
         role="dialog"
         aria-modal="true"
-        aria-label={posted ? "Match posted" : `New match, step ${index + 1} of ${steps.length}`}
+        aria-label={posted ? doneTitle : `New match, step ${index + 1} of ${steps.length}`}
         tabIndex={-1}
         style={{
           transform: drag ? `translateY(${drag}px)` : undefined,
@@ -592,10 +761,21 @@ export function NewMatchSheet({ onClose }: { onClose: () => void }) {
         </div>
         <div aria-live="polite">
           <h1 ref={titleRef} tabIndex={-1} className={`nm-title${posted ? " nm-title--center" : ""}`}>
-            {posted ? "Match posted" : openGroup && step === "invite" ? "Pick from your group" : TITLES[step]}
+            {posted
+              ? doneTitle
+              : openGroup && step === "invite"
+                ? "Pick from your group"
+                : step === "review" && drafts.length > 1 && !reviewOne
+                  ? `${drafts.length} matches ready`
+                  : step === "review" && drafts.length > 1
+                    ? `Match ${active + 1} of ${drafts.length}`
+                    : TITLES[step]}
           </h1>
         </div>
-        <div key={posted ? "done" : openGroup && step === "invite" ? "group" : step} className={`nm-body nm-body--${direction}`}>
+        <div
+          key={posted ? "done" : openGroup && step === "invite" ? "group" : step === "review" ? `review-${drafts.length > 1 && !reviewOne ? "all" : active}` : step}
+          className={`nm-body nm-body--${direction}`}
+        >
           {body}
         </div>
         {footer ? <div className="nm-footer">{footer}</div> : null}

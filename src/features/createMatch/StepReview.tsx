@@ -1,10 +1,14 @@
 import { useState } from "react";
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, X } from "lucide-react";
 
 import type { MatchCreateContext } from "../../api/matchCreate";
 import { Avatar } from "../../components/Avatar";
 import { matchPointsLine } from "../../play-dates/utils/matchPointsLine";
 import {
+  REPEAT_WEEKS,
+  cardWhoLabel,
+  formatOption,
+  hasOptions,
   whatLabel,
   whenReviewLabel,
   whereReviewLabel,
@@ -24,15 +28,18 @@ export function StepReview({
   context,
   onEdit,
   onChange,
+  more,
 }: {
   draft: MatchDraft;
   hostLevel: number | null;
   context: MatchCreateContext | null;
   onEdit: (step: StepKey) => void;
   onChange: (patch: Partial<MatchDraft>) => void;
+  /** "+ Add another match" and Repeat weekly, when this is the only match. */
+  more: { repeat: boolean; onRepeat: (on: boolean) => void; onAddAnother: () => void } | null;
 }) {
   const [noteOpen, setNoteOpen] = useState(Boolean(draft.notes));
-  const points = matchPointsLine(context?.points ?? null, 1) as { balance: string | null; earn: string } | null;
+  const points = matchPointsLine(context?.points ?? null, more?.repeat ? REPEAT_WEEKS : 1) as { balance: string | null; earn: string } | null;
   const rows: { key: StepKey; label: string; value: string }[] = [
     { key: "what", label: "What", value: whatLabel(draft) },
     { key: "when", label: "When", value: whenReviewLabel(draft) },
@@ -118,6 +125,94 @@ export function StepReview({
         )}
       </div>
 
+      {more ? (
+        <>
+          <button type="button" className="nm-chip-add nm-add-match" onClick={more.onAddAnother}>
+            + Add another match
+          </button>
+          <RepeatSwitch repeat={more.repeat} onRepeat={more.onRepeat} several={false} />
+        </>
+      ) : null}
+
+      {points ? (
+        <div className="nm-points">
+          <p>{points.earn}</p>
+          {points.balance ? <p className="nm-points__balance">{points.balance}</p> : null}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function RepeatSwitch({ repeat, onRepeat, several }: { repeat: boolean; onRepeat: (on: boolean) => void; several: boolean }) {
+  return (
+    <div className="nm-extras">
+      <label className="nm-extras__row">
+        <span className="nm-extras__text">
+          <span className="nm-extras__title">Repeat weekly</span>
+          <span className="nm-extras__sub">Post {several ? "these" : "it"} every week for the next {REPEAT_WEEKS} weeks</span>
+        </span>
+        <input type="checkbox" role="switch" className="nm-switch" checked={repeat} onChange={(event) => onRepeat(event.target.checked)} />
+      </label>
+    </div>
+  );
+}
+
+/**
+ * Several matches ready (docs/Sheet5b.dc.html): a card each (what, when, where, who, and
+ * "Players pick · first pick locks" when it has options) with Edit and remove; "+ Add another
+ * match"; Repeat weekly.
+ */
+export function StepReviewAll({
+  drafts,
+  hostLevel,
+  context,
+  repeat,
+  onRepeat,
+  onEdit,
+  onRemove,
+  onAddAnother,
+}: {
+  drafts: MatchDraft[];
+  hostLevel: number | null;
+  context: MatchCreateContext | null;
+  repeat: boolean;
+  onRepeat: (on: boolean) => void;
+  onEdit: (index: number) => void;
+  onRemove: (index: number) => void;
+  onAddAnother: () => void;
+}) {
+  const count = drafts.length * (repeat ? REPEAT_WEEKS : 1);
+  const points = matchPointsLine(context?.points ?? null, count) as { balance: string | null; earn: string } | null;
+  return (
+    <div className="nm-when">
+      {drafts.map((draft, index) => {
+        const format = formatOption(draft.format)?.label ?? "Match";
+        return (
+          <div key={index} className="nm-card">
+            <div className="nm-card__head">
+              <span className="nm-card__num" aria-hidden="true">
+                {index + 1}
+              </span>
+              <span className="nm-card__title">{format}</span>
+              <button type="button" className="nm-link" onClick={() => onEdit(index)} aria-label={`Edit match ${index + 1}, ${format}`}>
+                Edit
+              </button>
+              <button type="button" className="nm-chip__remove" onClick={() => onRemove(index)} aria-label={`Remove match ${index + 1}, ${format}`}>
+                <X size={16} aria-hidden="true" />
+              </button>
+            </div>
+            <span className="nm-card__line">{whenReviewLabel(draft)}</span>
+            <span className="nm-card__line">{whereReviewLabel(draft)}</span>
+            <span className="nm-card__line">{cardWhoLabel(draft, hostLevel)}</span>
+            {hasOptions(draft) ? <span className="nm-card__tag">Players pick · first pick locks</span> : null}
+          </div>
+        );
+      })}
+      <button type="button" className="nm-chip-add nm-add-match" onClick={onAddAnother}>
+        + Add another match
+      </button>
+      <RepeatSwitch repeat={repeat} onRepeat={onRepeat} several />
       {points ? (
         <div className="nm-points">
           <p>{points.earn}</p>

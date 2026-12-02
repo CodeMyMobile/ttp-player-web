@@ -527,3 +527,55 @@ export const postedSummary = (draft: MatchDraft, hostLevel: number | null): [str
   `${formatOption(draft.format)?.label ?? "Match"} · ${whenReviewLabel(draft)}`,
   `${whereReviewLabel(draft)} · ${draft.type === "private" ? "private" : `open · ${levelLabel(draft.level, hostLevel)}`}`,
 ];
+
+// ---- Several matches, and repeat weekly ----
+
+export const REPEAT_WEEKS = 4;
+
+/** The same match `weeks` weeks later: every time option moves; nothing else changes. */
+export const shiftWeeks = (draft: MatchDraft, weeks: number): MatchDraft => ({
+  ...draft,
+  times: draft.times.map((choice) => {
+    const day = parseDateKey(choice.date);
+    day.setDate(day.getDate() + weeks * 7);
+    return { ...choice, date: dateKey(day) };
+  }),
+});
+
+/** A copy for "+ Add another match": same everything but its own invite list. */
+export const copyForAnother = (draft: MatchDraft): MatchDraft => ({ ...draft, invites: [...draft.invites] });
+
+/** Whether players pick from options on this match. */
+export const hasOptions = (draft: MatchDraft) => draft.times.length > 1 || draft.places.length > 1;
+
+/** How many matches posting makes: each draft, times 4 when repeating weekly. */
+export const postCount = (drafts: MatchDraft[], repeat: boolean) => drafts.length * (repeat ? REPEAT_WEEKS : 1);
+
+/** "Post match", "Post 2 matches", "Post and send 9 invites" (one private match, no repeat). */
+export const postButtonLabel = (drafts: MatchDraft[], repeat: boolean) => {
+  const count = postCount(drafts, repeat);
+  if (count > 1) return `Post ${count} matches`;
+  const only = drafts[0];
+  const invites = only?.type === "private" ? only.invites.length : 0;
+  return invites ? `Post and send ${invites} invite${invites === 1 ? "" : "s"}` : "Post match";
+};
+
+/** A card's who line: "Open · around 4.5", "Private · 9 invited", "Private · invite after posting". */
+export const cardWhoLabel = (draft: MatchDraft, hostLevel: number | null) =>
+  draft.type === "private"
+    ? draft.invites.length
+      ? `Private · ${draft.invites.length} invited`
+      : "Private · invite after posting"
+    : `Open · ${levelLabel(draft.level, hostLevel)}`;
+
+/** Several .ics events in one calendar file (one download adds them all). */
+export const combineIcs = (files: string[]) => {
+  const events = files.flatMap((file) => {
+    const start = file.indexOf("BEGIN:VEVENT");
+    const end = file.lastIndexOf("END:VEVENT");
+    return start >= 0 && end > start ? [file.slice(start, end + "END:VEVENT".length)] : [];
+  });
+  if (!files.length) return "";
+  const head = files[0].slice(0, files[0].indexOf("BEGIN:VEVENT"));
+  return `${head}${events.join("\r\n")}\r\nEND:VCALENDAR`;
+};
