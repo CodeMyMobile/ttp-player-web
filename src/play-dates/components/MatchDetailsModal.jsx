@@ -63,6 +63,7 @@ import { phoneContactHref } from "../utils/privacy";
 import { MatchWeatherChip } from "../../features/matchDetails/MatchWeatherRow";
 import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
 import { MatchStatusCard } from "../../features/matchDetails/MatchStatusCard";
+import { MatchWhere } from "../../features/matchDetails/MatchWhere";
 import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
 import {
@@ -3633,18 +3634,16 @@ const MatchDetailsModal = ({
                 </span>
               </label>
             )}
-            {isOpenMatch && (
-              <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
-                Notes for players
-                <textarea
-                  rows={3}
-                  value={editForm.notes}
-                  onChange={(event) => handleEditFieldChange("notes", event.target.value)}
-                  className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
-                  placeholder="Share extra details about parking, format, etc."
-                />
-              </label>
-            )}
+            <label className="flex flex-col gap-1 text-xs font-semibold uppercase tracking-wide text-gray-500">
+              Notes for players (courts, parking)
+              <textarea
+                rows={3}
+                value={editForm.notes}
+                onChange={(event) => handleEditFieldChange("notes", event.target.value)}
+                className="rounded-xl border border-gray-200 px-3 py-2 text-sm font-semibold text-gray-700 focus:border-emerald-500 focus:outline-none focus:ring-2 focus:ring-emerald-200"
+                placeholder="Which courts, where to park"
+              />
+            </label>
             <label className="flex items-start gap-3 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2.5">
               <input
                 type="checkbox"
@@ -4366,8 +4365,6 @@ const MatchDetailsModal = ({
   // The /matches/:id page: the group lesson page's layout, details on the left and the
   // player's or host's main action on the right (first, on a phone).
   const renderPageView = () => {
-    const locationLabel = match.location_text || match.location || "";
-    const mapUrl = match.map_url || match.mapUrl || "";
     const whenParts = matchWhenParts(match);
     const venueName = matchVenueName(match);
     // The venue link: down to the Where section, or the map when there isn't one yet.
@@ -4587,6 +4584,14 @@ const MatchDetailsModal = ({
               <TimeSuggestionsSection match={match} onAccepted={reloadMatchQuietly} onToast={onToast} />
             )}
 
+            {/* Where: the map, the place, the host's note and directions (the top's venue link
+                scrolls here). */}
+            <MatchWhere
+              match={match}
+              note={typeof match.notes === "string" && match.notes.trim() ? match.notes.trim() : null}
+              noteLabel={isHost ? undefined : `Note from ${hostName.split(" ")[0]}`}
+            />
+
             <div>
               <p className={sectionLabel}>
                 Who's playing
@@ -4661,32 +4666,6 @@ const MatchDetailsModal = ({
             )}
 
 
-            {match.notes && (
-              <div>
-                <p className={sectionLabel}>{isHost ? "Your note" : `Note from ${hostName.split(" ")[0]}`}</p>
-                <p className="rounded-2xl border border-slate-200 bg-white p-4 text-[15px] leading-relaxed text-slate-700">
-                  {match.notes}
-                </p>
-              </div>
-            )}
-
-            {/* Getting there (the top's venue link scrolls here; PR 3 makes it the Where section). */}
-            <div id="match-where" className="flex scroll-mt-20 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
-              <MapPin className="h-4 w-4 flex-none text-slate-500" aria-hidden />
-              <p className="min-w-0 flex-1 text-[15px] font-semibold text-slate-900">
-                {locationLabel || "Location coming soon"}
-              </p>
-              {mapUrl && (
-                <a
-                  href={mapUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={`${smallButton} border-slate-300 text-slate-700 hover:bg-slate-50`}
-                >
-                  Directions
-                </a>
-              )}
-            </div>
 
             {isHost && !isArchived && !isCancelled &&
               (remainingSpots === 0 ? (

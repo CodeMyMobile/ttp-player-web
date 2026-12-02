@@ -276,3 +276,37 @@ export const spotsSummary = (count: number, limit: number | null, open: number):
 
 /** The host's primary button while spots are open: "Fill the last spot", "Fill 3 spots". */
 export const fillLabel = (open: number): string => (open === 1 ? "Fill the last spot" : `Fill ${open} spots`);
+
+/** The address under the venue's name: without the name itself or the country ("1341 Lake St, Venice, CA 90291"). */
+export const matchStreetAddress = (match: Row): string | null => {
+  const address = text(match.location_text) ?? text(match.location);
+  if (!address) return null;
+  const parts = address.split(",").map((part) => part.trim()).filter(Boolean);
+  const venue = matchVenueName(match);
+  if (parts.length > 1 && venue && parts[0].toLowerCase() === venue.toLowerCase()) parts.shift();
+  if (parts.length > 1 && /^(usa|us|united states( of america)?)$/i.test(parts[parts.length - 1])) parts.pop();
+  const rest = parts.join(", ");
+  return rest && rest.toLowerCase() !== (venue ?? "").toLowerCase() ? rest : null;
+};
+
+/** The match's coordinates, when it has usable ones. */
+export const matchCoordinates = (match: Row): { lat: number; lng: number } | null => {
+  const lat = coord(match.latitude, 90);
+  const lng = coord(match.longitude, 180);
+  return lat === null || lng === null ? null : { lat, lng };
+};
+
+/** Directions in Apple Maps, Google Maps and Waze: to the coordinates when there are some, else the address. */
+export const directionLinks = (match: Row): { apple: string; google: string; waze: string } | null => {
+  const point = matchCoordinates(match);
+  const address = text(match.location_text) ?? text(match.location);
+  if (!point && !address) return null;
+  const destination = point ? `${point.lat},${point.lng}` : String(address);
+  return {
+    apple: `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}`,
+    google: `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`,
+    waze: point
+      ? `https://waze.com/ul?ll=${encodeURIComponent(destination)}&navigate=yes`
+      : `https://waze.com/ul?q=${encodeURIComponent(destination)}&navigate=yes`,
+  };
+};
