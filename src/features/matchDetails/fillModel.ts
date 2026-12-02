@@ -37,6 +37,10 @@ export interface InviteListInput {
   at?: string | null;
   /** The API says this invitee is in the match. */
   joined?: boolean;
+  /** An invite's id, for its Nudge. */
+  inviteId?: string | number | null;
+  /** When the host last nudged this invite (the host's GET /matches/:id has it). */
+  nudgedAt?: string | null;
 }
 
 export interface InviteListRow {
@@ -46,7 +50,15 @@ export interface InviteListRow {
   photo: string | null;
   label: string;
   tone: InviteTone;
+  /**
+   * An unanswered invite: { inviteId, wait: null } when it can be nudged now, or wait = "Nudged
+   * 3h ago" within a day of the last nudge. Null for anything else.
+   */
+  nudge: { inviteId: string | number; wait: string | null } | null;
 }
+
+/** The API allows one nudge a day per invite. */
+export const NUDGE_GAP_HOURS = 24;
 
 /** "just now", "5 min ago", "3h ago", "yesterday", "4 days ago", then "Nov 28". */
 export const timeAgo = (at: string | null | undefined, now = new Date()): string | null => {
@@ -115,11 +127,17 @@ export const inviteList = (
       label = "Texted · no reply yet";
     }
     const time = input.at ? new Date(input.at).getTime() || 0 : 0;
+    let nudge: InviteListRow["nudge"] = null;
+    if (fromInvite && tone === "waiting" && /^(pending|)$/.test(status) && input.inviteId !== null && input.inviteId !== undefined) {
+      const last = input.nudgedAt ? new Date(input.nudgedAt).getTime() : NaN;
+      const recent = Number.isFinite(last) && now.getTime() - last < NUDGE_GAP_HOURS * 3600 * 1000;
+      nudge = { inviteId: input.inviteId, wait: recent ? `Nudged ${timeAgo(input.nudgedAt, now)}` : null };
+    }
     // An invite outranks a text at the same level of news.
     const rank = RANK[tone] * 2 + (fromInvite ? 1 : 0);
     const current = rows.get(key);
     if (!current || rank > current.rank) {
-      rows.set(key, { key, playerId: input.playerId ?? null, name, photo: input.photo ?? current?.photo ?? null, label, tone, rank, time });
+      rows.set(key, { key, playerId: input.playerId ?? null, name, photo: input.photo ?? current?.photo ?? null, label, tone, nudge, rank, time });
     }
   };
   texts.forEach((input) => add(input, false));

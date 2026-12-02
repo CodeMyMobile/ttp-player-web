@@ -514,6 +514,15 @@ export const sendInvites = (matchId, { playerIds = [], phoneNumbers = [] } = {})
     })
   );
 
+// The host's Nudge: the invite reminder again, while a spot is open; once a day per invite.
+export const nudgeInvite = (matchId, inviteId) =>
+  unwrap(
+    api(`/matches/${matchId}/invites/${inviteId}/nudge`, {
+      method: "POST",
+      body: JSON.stringify({}),
+    })
+  );
+
 export const getShareLink = async (matchId) => ({
   shareUrl: buildMatchShareUrl(matchId),
 });

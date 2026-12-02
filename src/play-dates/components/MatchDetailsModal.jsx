@@ -38,6 +38,7 @@ import {
   leaveMatch,
   leaveMatchWaitlist,
   listMatchNotifications,
+  nudgeInvite,
   openMatchToWaitlist,
   promoteWaitlistEntry,
   removeParticipant,
@@ -1430,6 +1431,8 @@ const MatchDetailsModal = ({
           status: getInviteStatus(invite),
           at: invite?.created_at ?? invite?.createdAt ?? null,
           joined: invite?.joined === true,
+          inviteId: invite?.id ?? null,
+          nudgedAt: invite?.last_nudged_at ?? null,
         }))
         .filter((invite) => invite.name && !isPlaceholderInviteName(invite.name)),
       matchNotifications.map((notification) => ({
@@ -2572,6 +2575,29 @@ const MatchDetailsModal = ({
     } catch (error) {
       // The action itself went through; a failed refresh only leaves the view stale.
       console.warn("Failed to refresh match after a waitlist change", error);
+    }
+  };
+
+  // Nudge: the invite reminder again, to someone who hasn't answered (the API allows one a day).
+  const handleNudge = async (row) => {
+    if (!matchId || !row?.nudge) return false;
+    const first = String(row.name || "them").split(" ")[0];
+    try {
+      await nudgeInvite(matchId, row.nudge.inviteId);
+      onToast?.(`Sent ${first} a reminder.`);
+      reloadMatchQuietly();
+      return true;
+    } catch (error) {
+      const code = String(error?.response?.data?.error || error?.data?.error || "").toLowerCase();
+      const messages = {
+        nudged_recently: `You've already nudged ${first} today. Try again tomorrow.`,
+        match_full: "The match is full, so there's nobody to nudge.",
+        invite_answered: `${first} has already answered.`,
+        invite_expired: `${first}'s invite has expired.`,
+        no_contact: `${first} has no phone number or email on file.`,
+      };
+      onToast?.(messages[code] || "The reminder didn't send. Try again.", "error");
+      return false;
     }
   };
 
@@ -4302,7 +4328,11 @@ const MatchDetailsModal = ({
             </section>
 
             {isHost && !isArchived && !isCancelled && (inviteRows.length > 0 || openSpotCount > 0) ? (
-              <MatchInvites rows={inviteRows} onInviteMore={canManageInvites ? handleManageInvites : null} />
+              <MatchInvites
+                rows={inviteRows}
+                onInviteMore={canManageInvites ? handleManageInvites : null}
+                onNudge={openSpotCount > 0 ? handleNudge : null}
+              />
             ) : null}
             {!isHost && renderFillSections()}
             {!isHost && renderShareSection()}

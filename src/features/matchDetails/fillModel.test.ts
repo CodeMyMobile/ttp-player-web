@@ -65,3 +65,27 @@ test("the Invites list: once each, the best news, friendly words only", () => {
   // In the match beats anything the invite says.
   assert.equal(inviteList([{ playerId: 2, name: "S", status: "declined" }], [], [2], [], now)[0].label, "Joined");
 });
+
+test("nudge: unanswered invites only, once a day", () => {
+  const now = new Date("2026-12-02T18:00:00Z");
+  const rows = inviteList(
+    [
+      { playerId: 1, name: "Danny Eide", status: "pending", at: "2026-12-02T10:00:00Z", inviteId: 40 },
+      { playerId: 2, name: "Liam Ortiz", status: "pending", at: "2026-12-01T10:00:00Z", inviteId: 41, nudgedAt: "2026-12-02T15:00:00Z" },
+      { playerId: 3, name: "Kai Ward", status: "pending", at: "2026-11-30T10:00:00Z", inviteId: 42, nudgedAt: "2026-12-01T17:00:00Z" },
+      { playerId: 4, name: "Sebastian Lopez", status: "declined", inviteId: 43 },
+      { playerId: 5, name: "Mia Chen", status: "expired", inviteId: 44 },
+    ],
+    [{ playerId: 6, name: "Grant Hill", status: "sms_sent" }],
+    [],
+    [],
+    now,
+  );
+  const byName = Object.fromEntries(rows.map((row) => [row.name, row.nudge]));
+  assert.deepEqual(byName["Danny Eide"], { inviteId: 40, wait: null });
+  assert.deepEqual(byName["Liam Ortiz"], { inviteId: 41, wait: "Nudged 3h ago" });
+  assert.deepEqual(byName["Kai Ward"], { inviteId: 42, wait: null });
+  assert.equal(byName["Sebastian Lopez"], null);
+  assert.equal(byName["Mia Chen"], null);
+  assert.equal(byName["Grant Hill"], null);
+});
