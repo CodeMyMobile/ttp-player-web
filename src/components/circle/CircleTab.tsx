@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { Search } from "lucide-react";
 import { addToCircle, getMyCircle, removeFromCircle, searchCircle, setCircleWeeklyEmail } from "../../api/circle";
 import { forgetCircleMembership } from "../../hooks/useCircleMembership";
-import { usableAvatar } from "../../utils/avatar";
+import { Avatar } from "../Avatar";
 import { ANALYTICS_EVENTS, track } from "../../utils/analytics";
 import {
   CIRCLE_SEARCH_MIN_LENGTH,
@@ -19,14 +19,7 @@ import {
 import "./CircleTab.css";
 
 function CircleAvatar({ item }: { item: CircleListItem }) {
-  // Tracked per row so one missing photo can't hide another.
-  const [imageFailed, setImageFailed] = useState(false);
-  const url = imageFailed ? null : usableAvatar(item.avatarUrl);
-  return (
-    <span className="circle-row__avatar" aria-hidden="true">
-      {url ? <img src={url} alt="" onError={() => setImageFailed(true)} /> : <span>{item.initials}</span>}
-    </span>
-  );
+  return <Avatar className="circle-row__avatar" name={item.name} src={item.avatarUrl} id={item.id} size={44} decorative />;
 }
 
 /**

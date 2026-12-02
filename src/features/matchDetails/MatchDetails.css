@@ -1,0 +1,26 @@
+/* The match page's weather row, drawn like home's Up next forecast (icon, amber when sunny). */
+.match-weather {
+  margin: 6px 0 0;
+  font-size: 14px;
+  color: #475467;
+}
+
+.match-weather--later {
+  color: #667085;
+}
+
+.match-weather__wx {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-weight: 600;
+  color: #374151;
+}
+
+.match-weather__wx--warm {
+  color: #92400e;
+}
+
+.match-weather__wx .home-v3-wx__icon {
+  flex: none;
+}

@@ -19,6 +19,7 @@ import { walletEntryLine } from "../restringing/walletSummary.js";
 import { isHomePointsEnabled } from "../utils/featureFlags";
 import "./HomePage.css";
 import "../features/points/points.css";
+import { useBackOr } from "../utils/backNavigation";
 
 const EARN_LINKS: Record<string, (shopPath: string) => string> = {
   organise: () => "/create",
@@ -43,6 +44,7 @@ export default function PointsPage() {
   const { user } = useAuth() as { user?: unknown };
   const viewerId = readViewerId(user);
   const navigate = useNavigate();
+  const back = useBackOr("/");
   const location = useLocation();
   const enabled = isHomePointsEnabled();
   const state = useHomePoints({ enabled: enabled && Boolean(viewerId) });
@@ -181,7 +183,7 @@ export default function PointsPage() {
   };
 
   return (
-    <MainLayout pageClassName="home-v2 points-page" onMobileBack={() => navigate(-1)}>
+    <MainLayout pageClassName="home-v2 points-page" onMobileBack={back}>
       <div className="home-v2__main">{body()}</div>
     </MainLayout>
   );

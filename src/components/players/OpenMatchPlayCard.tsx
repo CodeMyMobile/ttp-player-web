@@ -3,7 +3,8 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { Calendar, MapPin, Swords, Users } from "lucide-react";
 
 import { getMatchSpots } from "../../play-dates/services/matches";
-import { getAvatarInitials, getProfileImageFromSource } from "../../play-dates/utils/avatar";
+import { getProfileImageFromSource } from "../../play-dates/utils/avatar";
+import { Avatar } from "../Avatar";
 import { isCurrentUserInMatch, openMatchSlotChoices, slotJoinChoice } from "./openMatchPlayCardState.js";
 
 import "./OpenMatchPlayCard.css";
@@ -344,13 +345,8 @@ const OpenMatchPlayCard = ({
           {filled.map((participant, index) => {
             const name = participantName(participant);
             const image = participantImage(participant);
-            return image ? (
-              <img key={`p-${index}`} className="omp-ra" src={image} alt={name} />
-            ) : (
-              <span key={`p-${index}`} className="omp-ra" role="img" aria-label={name}>
-                {getAvatarInitials(name)}
-              </span>
-            );
+            const id = (participant.player_id ?? participant.id) as string | number | null | undefined;
+            return <Avatar key={`p-${index}`} className="omp-ra" name={name} src={image} id={id} size={30} />;
           })}
           {Array.from({ length: emptyCount }).map((_, index) => (
             <span key={`e-${index}`} className="omp-ra omp-ra--empty" aria-hidden="true">

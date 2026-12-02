@@ -61,6 +61,10 @@ import {
 } from "../utils/matchWaitlist";
 import { getPlayerSearchName } from "../utils/playerSearch";
 import { phoneContactHref } from "../utils/privacy";
+import { MatchWeatherRow } from "../../features/matchDetails/MatchWeatherRow";
+import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
+import { matchWhenLine, ntrpLabel } from "../../features/matchDetails/matchDetailsModel";
+import { buildMatchShareUrl } from "../../utils/shareLinks";
 import {
   countUniqueMatchOccupants,
   getParticipantPhone,
@@ -908,6 +912,9 @@ const MatchDetailsModal = ({
   openSuggestTime = false,
   // Opened from home's players row: start at the player list.
   focusPlayers = false,
+  // The match page's header Share: told the share link and message once there is one (open
+  // matches), null otherwise.
+  onShareAvailable,
   // "page" renders the match as a full page (the /matches/:id route) instead of a modal.
   layout = "modal",
 }) => {
@@ -1730,6 +1737,14 @@ const MatchDetailsModal = ({
   }, [shareDateTimeLabel, shareMatchLabel]);
 
   const shareLinkReady = !!shareLink && !shareLoading;
+
+  // The match page's header Share gets the same link and words as Copy share link.
+  const shareTitle = shareMatchLabel;
+  useEffect(() => {
+    if (!onShareAvailable) return undefined;
+    onShareAvailable(isOpen && shareLinkReady ? { url: shareLink, text: shareMessage, title: shareTitle } : null);
+    return undefined;
+  }, [isOpen, onShareAvailable, shareLink, shareLinkReady, shareMessage, shareTitle]);
 
   const handleEditFieldChange = (field, value) => {
     setEditForm((prev) => ({ ...prev, [field]: value }));
@@ -4353,7 +4368,7 @@ const MatchDetailsModal = ({
         ? Math.min(100, Math.round((committedCount / capacityLimit) * 100))
         : null;
     const price = (amount) => (Number.isInteger(amount) ? `$${amount}` : `$${Number(amount).toFixed(2)}`);
-    const sectionLabel = "mb-2.5 text-xs font-bold uppercase tracking-wider text-slate-600";
+    const sectionLabel = "mb-2.5 text-sm font-semibold text-slate-700";
     const listCard = "divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white";
     const rowClass = "flex items-center gap-3 px-4 py-3";
     const smallButton =
@@ -4376,8 +4391,8 @@ const MatchDetailsModal = ({
             of a phone. Format and place are in the title, and the old "Match details" grid
             (format, level, who can join, balls) is folded into the facts line. */}
         <header className="mb-4 sm:mb-6">
-          {headerDateTimeLabel && (
-            <p className="text-sm font-bold uppercase tracking-wide text-violet-700">{headerDateTimeLabel}</p>
+          {(matchWhenLine(match) || headerDateTimeLabel) && (
+            <p className="text-sm font-semibold text-violet-700">{matchWhenLine(match) || headerDateTimeLabel}</p>
           )}
           <h1
             id="match-details-heading"
@@ -4387,7 +4402,7 @@ const MatchDetailsModal = ({
           </h1>
           <p className="mt-1.5 text-sm text-slate-600 sm:text-base">
             {[
-              suggestedSkillLevel ? `NTRP ${suggestedSkillLevel}` : "All levels",
+              ntrpLabel(match) || "All levels",
               isPrivate ? "Private match" : isHiddenMatch ? "Link-only match" : "Open match",
               genderDisplay && genderDisplay !== "Any" ? genderDisplay : null,
               verifiedOnly ? "Verified-only" : null,
@@ -4398,6 +4413,7 @@ const MatchDetailsModal = ({
               .filter(Boolean)
               .join(" · ")}
           </p>
+          {!isArchived && !isCancelled ? <MatchWeatherRow match={match} /> : null}
         </header>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
@@ -4484,6 +4500,7 @@ const MatchDetailsModal = ({
                           )}
                         </div>
                       )}
+                      {eventDetails && <AddToCalendarMenu match={match} link={shareLink || buildMatchShareUrl(match.id)} />}
                       <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-3">
                         {canMessageParticipants && !messageLeads && (
                           <button
@@ -4516,13 +4533,7 @@ const MatchDetailsModal = ({
               )}
             </div>
             {!isHost && eventDetails && isJoined && (
-              <button
-                type="button"
-                onClick={() => handleCalendarAction("ics")}
-                className="inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
-              >
-                <Calendar className="h-4 w-4" aria-hidden /> Add to calendar
-              </button>
+              <AddToCalendarMenu match={match} link={shareLink || buildMatchShareUrl(match.id)} />
             )}
           </aside>
 

@@ -12,6 +12,7 @@ import {
   X,
 } from "lucide-react";
 
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import { createMatch, getMatchById } from "../api/matches";
 import type { MatchDraftDetails } from "../types/matchPlay";
@@ -394,12 +395,15 @@ const CreateMatchReviewPage = () => {
               {roster.map((player) => (
                 <div key={player.id} className="invitee-row">
                   <div className="invitee-row__details">
-                    <div
+                    <Avatar
                       className={`invitee-avatar${player.avatarUrl ? " invitee-avatar--image" : ""}`}
-                      aria-hidden="true"
-                    >
-                      {player.avatarUrl ? <img src={player.avatarUrl} alt="" /> : <span>{player.initials}</span>}
-                    </div>
+                      name={player.name}
+                      src={player.avatarUrl}
+                      id={player.id}
+                      size={48}
+                      decorative
+                      style={{ borderRadius: 14 }}
+                    />
                     <div className="invitee-row__text">
                       <span className="invitee-row__name">{player.name}</span>
                       <span className="invitee-row__meta">{player.relationshipLabel}</span>

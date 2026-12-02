@@ -3,6 +3,7 @@ import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { ArrowLeft, BadgeCheck, ChevronDown, Gauge, LogIn, MapPin, MessageCircle, UserCheck, UserPlus, Users } from "lucide-react";
 import moment from "moment";
 
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import { useAuthDrawer } from "../context/AuthDrawerContext";
 import ConnectPlayerModal from "../components/players/ConnectPlayerModal";
@@ -33,6 +34,7 @@ import { MatchLevelPrompt } from "../components/matches/MatchLevelPrompt";
 import { useCircleMembership } from "../hooks/useCircleMembership";
 import { isAppleMobileBrowser } from "../utils/homeScreenApp";
 import "./PlayerProfilePage.css";
+import { hasInAppHistory, useBackOr } from "../utils/backNavigation";
 
 // "Open match play" = the app's canonical open/upcoming definition
 // (mirrors TennisMatchApp.jsx: `status || "upcoming"`, then ["upcoming","open"]).
@@ -92,14 +94,6 @@ const normalizeStringArray = (value: unknown): string[] => {
   }
   return [];
 };
-
-const getInitials = (name: string) =>
-  name
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part.charAt(0).toUpperCase())
-    .join("") || "P";
 
 const PlayerProfilePage = () => {
   const { id } = useParams();
@@ -434,13 +428,7 @@ const PlayerProfilePage = () => {
     [openMatches, id, isSignedIn],
   );
 
-  const goBackToResults = () => {
-    if (typeof window !== "undefined" && window.history.length <= 2) {
-      navigate("/find-players");
-      return;
-    }
-    navigate(-1);
-  };
+  const goBackToResults = useBackOr("/find-players");
 
   const goToPlayers = () => {
     navigate("/find-players");
@@ -623,7 +611,7 @@ const PlayerProfilePage = () => {
   );
   const showBackButton =
     Boolean(locationState?.player) ||
-    (typeof window !== "undefined" && window.history.length > 2);
+    hasInAppHistory();
 
   return (
     <MainLayout mobileChrome="home">
@@ -670,11 +658,15 @@ const PlayerProfilePage = () => {
         <aside className="ppv-identity">
           <div className="ppv-id-top">
             <div className="ppv-photo">
-              {player.profileImageUrl ? (
-                <img src={player.profileImageUrl} alt={`${player.name} profile portrait`} />
-              ) : (
-                <span aria-hidden="true">{player.initials}</span>
-              )}
+              {/* Fills the rounded-square frame, whose CSS sets the size per breakpoint. */}
+              <Avatar
+                name={player.name}
+                src={player.profileImageUrl}
+                id={player.id}
+                size={104}
+                decorative
+                style={{ width: "100%", height: "100%", borderRadius: 0 }}
+              />
             </div>
             <div className="ppv-id-head">
               <h1 className="ppv-name">{player.name}</h1>
@@ -849,13 +841,15 @@ const PlayerProfilePage = () => {
                 <div className="ppv-network-grid" id="played-with-list">
                   {shownPlayedWith.map((networkPlayer) => (
                     <article key={networkPlayer.userId} className="ppv-network-card">
-                      <div className="ppv-network-avatar">
-                        {networkPlayer.avatarUrl ? (
-                          <img src={networkPlayer.avatarUrl} alt={`${networkPlayer.name} profile portrait`} />
-                        ) : (
-                          <span aria-hidden="true">{getInitials(networkPlayer.name)}</span>
-                        )}
-                      </div>
+                      <Avatar
+                        className="ppv-network-avatar"
+                        name={networkPlayer.name}
+                        src={networkPlayer.avatarUrl}
+                        id={networkPlayer.userId}
+                        size={48}
+                        decorative
+                        style={{ borderRadius: 13 }}
+                      />
                       <div className="ppv-network-copy">
                         <h3>{networkPlayer.name}</h3>
                         <p>

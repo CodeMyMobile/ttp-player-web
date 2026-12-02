@@ -4,6 +4,7 @@ import Autocomplete from "react-google-autocomplete";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import ResultsHeader from "../components/coaches/ResultsHeader";
 import PlayersFilterBar from "../components/players/PlayersFilterBar";
@@ -39,7 +40,6 @@ import {
   track,
 } from "../utils/analytics";
 import { levelNumber, nearLevelRange, rankableLevelOptions } from "../utils/levelScope";
-import { handleImageTransformError, photoSource, sizedImageUrl } from "../utils/playerImage";
 import { ensureStringArray, toCanonicalAvailability } from "../utils/matchProfile";
 import { isNearLevel, toCourtList } from "../utils/homePlayerSuggestions";
 
@@ -262,54 +262,14 @@ type BestMatchPlayer = DirectoryPlayer & {
   matchReasons: string[];
 };
 
-const renderAvatar = (
-  avatarUrl: string | undefined,
-  initials: string,
-  label: string,
-  size: string,
-  borderWidth: string,
-) => {
-  if (photoSource(avatarUrl)) {
-    return (
-      <img
-        src={sizedImageUrl(avatarUrl, { size: Number.parseInt(size, 10) || 48 })}
-        onError={(event) => handleImageTransformError(event, avatarUrl)}
-        alt={label}
-        style={{
-          width: size,
-          height: size,
-          borderRadius: "50%",
-          objectFit: "cover",
-          border: `${borderWidth} solid white`,
-          boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
-        }}
-      />
-    );
-  }
-
-  return (
-    <div
-      aria-label={label}
-      role="img"
-      style={{
-        width: size,
-        height: size,
-        borderRadius: "50%",
-        backgroundColor: "#EDE9FE",
-        color: "#6D28D9",
-        display: "flex",
-        alignItems: "center",
-        justifyContent: "center",
-        fontSize: "14px",
-        fontWeight: 600,
-        border: `${borderWidth} solid white`,
-        boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)",
-      }}
-    >
-      {initials}
-    </div>
-  );
-};
+const renderAvatar = (avatarUrl: string | undefined, label: string, size: number, borderWidth: string) => (
+  <Avatar
+    name={label}
+    src={avatarUrl}
+    size={size}
+    style={{ border: `${borderWidth} solid white`, boxShadow: "0 2px 8px rgba(0, 0, 0, 0.08)" }}
+  />
+);
 
 type MyProfileQuickViewProps = {
   user: ProfileQuickViewUser;
@@ -318,14 +278,13 @@ type MyProfileQuickViewProps = {
 
 const MyProfileQuickView = ({ user, onEdit }: MyProfileQuickViewProps) => {
   const isVerified = user?.isVerified ?? false;
-  const initials = user.initials || toInitials(user.name);
   const availability = user.availability?.length ? user.availability : ["Add availability"];
   const courts = user.courts?.length ? user.courts : ["Add local courts"];
 
   return (
     <section className="fp-profile-summary" aria-label="Your match profile">
       <div className="fp-profile-summary__primary">
-        {renderAvatar(user.photo || user.avatarUrl, initials, user.name, "42px", "0")}
+        {renderAvatar(user.photo || user.avatarUrl, user.name, 42, "0")}
         <div className="fp-profile-summary__identity">
           <h2>{user.name}</h2>
           <div className="fp-profile-summary__badges">
@@ -636,9 +595,8 @@ const BestMatchCard = ({ player, onConnect, onViewProfile, isMobile }: BestMatch
         <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
           {renderAvatar(
             player.profileImageUrl || undefined,
-            player.initials || toInitials(player.name),
             player.name,
-            "48px",
+            48,
             "2px",
           )}
           <div style={{ flex: 1 }}>
@@ -746,9 +704,8 @@ const BestMatchCard = ({ player, onConnect, onViewProfile, isMobile }: BestMatch
       <>
         {renderAvatar(
           player.profileImageUrl || undefined,
-          player.initials || toInitials(player.name),
           player.name,
-          "52px",
+          52,
           "2px",
         )}
 

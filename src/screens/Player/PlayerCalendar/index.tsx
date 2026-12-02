@@ -9,6 +9,7 @@ import { hasViewerWithdrawn } from "../../../utils/scheduledLeagueMatches";
 import { getStoredAuthToken } from "../../../services/authToken";
 import usePlayerIdentity from "../../../hooks/usePlayerIdentity";
 import { useAuth } from "../../../context/AuthContext";
+import { Avatar } from "../../../components/Avatar";
 import MainLayout from "../../../components/MainLayout";
 import { isPayOnCourt } from "../../../api/groupLessons";
 
@@ -479,7 +480,7 @@ const PlayerCalendar = ({ initialSegment = "upcoming" }: { initialSegment?: Sche
               <Bell size={22} />
             </Link>
             <Link to="/settings/profile" className="schedule-page__avatar">
-              {avatarUrl ? <img src={avatarUrl} alt={displayName ? `${displayName} profile` : "Player profile"} /> : initials}
+              <Avatar name={displayName || initials} src={avatarUrl} size={40} alt={displayName ? `${displayName} profile` : "Player profile"} />
             </Link>
           </div>
         </header>

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { AlertCircle, CalendarDays, Check, ChevronRight, Clock, Dumbbell, PlayCircle } from "lucide-react";
 
+import { Avatar as PersonAvatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import { notifyMyWeekChanged, useMyWeek, useMyWeekSuggestions } from "../features/myWeek/useMyWeek";
 import {
@@ -46,9 +47,11 @@ const inviteToken = (item: WeekItem): string | null => {
 
 const matchIdOf = (item: WeekItem): string => item.id.slice(item.id.indexOf(":") + 1);
 
+// The frame keeps the white ring, the overlap and the tooltip; the photo or initials sit inside
+// it. Someone still to answer is greyed initials, never their photo.
 const Avatar = ({ person, waiting = false }: { person: WeekPerson; waiting?: boolean }) => (
   <span className={`my-week__avatar${waiting ? " my-week__avatar--waiting" : ""}`} title={person.name}>
-    {person.photoUrl && !waiting ? <img src={person.photoUrl} alt="" /> : initialsOf(person.name)}
+    {waiting ? initialsOf(person.name) : <PersonAvatar name={person.name} src={person.photoUrl} id={person.id} size={24} />}
   </span>
 );
 

@@ -7,6 +7,7 @@ import {
   submitSurveyAnswers,
 } from "../../api/playerHome";
 import { getPlayerAWSUrl, putPlayerAWSUrl } from "../../api/player";
+import { Avatar } from "../Avatar";
 import AddressPicker from "../questionnaire/AddressPicker";
 import TennisCourtPicker from "../questionnaire/TennisCourtPicker";
 import { useAuth } from "../../context/AuthContext";
@@ -580,7 +581,9 @@ const MatchProfileModal = ({ isOpen, onClose, onComplete, initialProfile, connec
             />
           </label>
           {uploadError ? <p className="match-profile-error" role="alert">{uploadError}</p> : null}
-          {imageUrl ? <img className="match-profile-image-preview" src={imageUrl} alt="Your profile photo" /> : null}
+          {imageUrl ? (
+            <Avatar className="match-profile-image-preview" name={null} src={imageUrl} size={112} alt="Your profile photo" style={{ borderRadius: 16 }} />
+          ) : null}
         </div>
       );
     },

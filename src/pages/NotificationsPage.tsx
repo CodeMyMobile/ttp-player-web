@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import LessonDetailCard from "../components/LessonDetailCard";
 import { extractNotificationList, getNotifications, type PlayerNotification } from "../api/notification";
@@ -150,7 +151,7 @@ const NotificationsPage = () => {
                   <li key={key} className="notifications-page__item">
                     <div className="notifications-page__summary">
                       {notification.profile_url ? (
-                        <img src={notification.profile_url} alt="Sender" className="notifications-page__avatar" />
+                        <Avatar name={notification.title} src={notification.profile_url} size={40} alt="Sender" className="notifications-page__avatar" />
                       ) : (
                         <div className="notifications-page__avatar notifications-page__avatar--fallback" aria-hidden="true">
                           {notification.title?.slice(0, 1) ?? "N"}

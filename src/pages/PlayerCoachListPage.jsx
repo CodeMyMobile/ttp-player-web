@@ -21,6 +21,7 @@ import {
   Users2,
 } from "lucide-react";
 import api, { unwrap } from "../services/api";
+import { Avatar } from "../components/Avatar";
 import { API_BASE_URL } from "../api/config";
 import { useAuth } from "../context/AuthContext";
 import useDebouncedValue from "../hooks/useDebouncedValue";
@@ -1085,17 +1086,6 @@ const FilterModal = ({
 };
 
 const CoachCard = ({ coach, variant = "standard" }) => {
-  const initials = useMemo(() => {
-    if (!coach?.name) return "CC";
-    const parts = coach.name
-      .split(" ")
-      .map((part) => part.trim())
-      .filter(Boolean);
-    if (!parts.length) return "CC";
-    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-    return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  }, [coach?.name]);
-
   const rosterStatusLabel = useMemo(() => {
     if (!coach?.rosterStatus) return null;
     if (coach.rosterStatus === "pending") return "Pending";
@@ -1174,12 +1164,16 @@ const CoachCard = ({ coach, variant = "standard" }) => {
         </div>
       ) : null}
       <div className="coach-card-main">
-        <div className="coach-card-avatar" aria-hidden={coach.avatar ? undefined : true}>
-          {coach.avatar ? (
-            <img src={coach.avatar} alt={coach.name} loading="lazy" />
-          ) : (
-            <span>{initials}</span>
-          )}
+        <div className="coach-card-avatar" aria-hidden="true">
+          {/* Fills the rounded-square frame, whose CSS sets the size per breakpoint. */}
+          <Avatar
+            name={coach.name}
+            src={coach.avatar}
+            id={coach.id}
+            size={72}
+            decorative
+            style={{ width: "100%", height: "100%", borderRadius: 0 }}
+          />
         </div>
         <div className="coach-card-body">
           <header className="coach-card-header">

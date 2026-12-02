@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
+import { Avatar } from "../Avatar";
 import type { HomeCoachRow, HomeLessonRow } from "./lessonsModel";
 
 type View = "lessons" | "coaches";
@@ -104,9 +105,7 @@ export function LessonsAndCoaches({
           ) : coaches.length ? (
             coaches.map((coach) => (
               <Link key={coach.id} className="home-v3-coach" to={coach.href}>
-                <span className="home-v3-avatar" aria-hidden="true">
-                  {coach.photoUrl ? <img src={coach.photoUrl} alt="" /> : coach.initials}
-                </span>
+                <Avatar className="home-v3-avatar" name={coach.name} src={coach.photoUrl} id={coach.id} size={40} decorative />
                 <span className="home-v3-lesson__main">
                   <b>{coach.name}</b>
                   {coach.price ? <span>{coach.price}</span> : null}

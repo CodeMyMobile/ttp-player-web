@@ -121,6 +121,10 @@ const AppNav = ({
   onBack,
   hideLocation = false,
   mobileCenter = null,
+  // A detail page's own action on a phone (the match page's Share), at the right of the bar.
+  mobileRight = null,
+  // Phones: no avatar menu (detail pages that keep the bar to back, title and one action).
+  hideMobileUser = false,
   // Home's header (home v2): a greeting in place of the wordmark, and a short area name on
   // the location pill.
   homeHeader = false,
@@ -703,8 +707,9 @@ const AppNav = ({
             </div>
           ) : null}
 
+          {mobileRight ? <div className="app-nav__mobile-right">{mobileRight}</div> : null}
           {authNavState.isAuthenticated ? (
-            <div className="app-nav__user" ref={userMenuRef}>
+            <div className={`app-nav__user${hideMobileUser ? " app-nav__user--mobile-hidden" : ""}`} ref={userMenuRef}>
               <button
                 type="button"
                 className="app-nav__user-trigger"

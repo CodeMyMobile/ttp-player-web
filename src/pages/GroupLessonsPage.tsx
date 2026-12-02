@@ -7,6 +7,7 @@ import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { CalendarDays, Check, ChevronRight, Clock, ExternalLink, MapPin, Search, Target, Users } from "lucide-react";
 
 import ResultsHeader from "../components/coaches/ResultsHeader";
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import { fetchCoachProfile, type CoachProfileRecord } from "../api/coachProfile";
 import { getPlayerPersonalDetails } from "../api/playerProfile";
@@ -1543,13 +1544,7 @@ const GroupLessonsPage = () => {
 
                         <div className="lesson-card__coach-strip">
                           <div className="lesson-coach">
-                            {coachAvatar ? (
-                              <img src={coachAvatar} alt="" aria-hidden="true" />
-                            ) : (
-                              <span className="lesson-card__coach-fallback">
-                                {getCoachInitials(coachName)}
-                              </span>
-                            )}
+                            <Avatar name={coachName} src={coachAvatar} id={lesson.coachId} size={30} decorative />
                             <div>
                               <p className="coach-name">
                                 with <strong>{coachName}</strong>

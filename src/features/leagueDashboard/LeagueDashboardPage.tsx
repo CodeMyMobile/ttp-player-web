@@ -43,10 +43,12 @@ import type { NextMoveTarget, TabKey } from "./types";
 // if CSS code-splitting is ever turned on.
 import "../../pages/LeaguesPage.css";
 import "./LeagueDashboard.css";
+import { useBackOr } from "../../utils/backNavigation";
 
 const LeagueDashboardPage = () => {
   const { id } = useParams();
   const navigate = useNavigate();
+  const backToLeagues = useBackOr("/leagues");
   const isMobile = useIsMobile();
   // Cancelling notifies the other player, so it confirms first rather than firing off
   // a row button. Host cancels the match; a player who accepted withdraws from it.
@@ -303,7 +305,7 @@ const LeagueDashboardPage = () => {
       hideMobileNewMatch
       hideMobileNotifications
       hideMobileLocation
-      onMobileBack={() => navigate("/leagues")}
+      onMobileBack={backToLeagues}
       mobileCenter={
         data ? <LeagueSwitcher variant="nav" active={data.summary} leagues={leagues} /> : undefined
       }

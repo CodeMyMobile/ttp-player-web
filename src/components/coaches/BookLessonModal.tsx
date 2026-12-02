@@ -8,6 +8,7 @@ import { useAuth } from "../../context/AuthContext";
 import { useCoachRoster } from "../../hooks/useCoachRoster";
 import { getStoredAuthToken } from "../../services/authToken";
 import type { Coach } from "../../data/mockCoaches";
+import { Avatar } from "../Avatar";
 import { findCoachProfile, type CoachProfile } from "../../data/mockCoachProfiles";
 
 import "../../pages/CoachProfilePage.css";
@@ -1017,7 +1018,7 @@ const BookLessonModal = ({ coach, onClose }: BookLessonModalProps) => {
       <div className="book-lesson-modal" role="document">
         <header className="book-lesson-modal__header">
           <div className="book-lesson-modal__identity">
-            <img className="book-lesson-modal__avatar" src={coach.imageUrl} alt="" />
+            <Avatar className="book-lesson-modal__avatar" name={coach.name} src={coach.imageUrl} id={coach.id} size={64} decorative style={{ borderRadius: 18 }} />
             <div className="book-lesson-modal__meta">
               <p className="book-lesson-modal__eyebrow">Book with</p>
               <h2 className="book-lesson-modal__title" id={modalDescriptionId}>

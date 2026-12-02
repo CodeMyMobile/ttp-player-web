@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Check } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ANALYTICS_EVENTS, track } from "../../utils/analytics";
-import { usableAvatar } from "../../utils/avatar";
+import { Avatar } from "../Avatar";
 import type { CircleRow } from "../../utils/homeCircle";
 
 const PREVIEW_COUNT = 3;
@@ -25,14 +25,7 @@ function YoureIn({ href, className = "" }: { href: string; className?: string })
 }
 
 function CircleAvatar({ row }: { row: CircleRow }) {
-  // Tracked per row so one missing photo can't hide another (see ActivityCard).
-  const [imageFailed, setImageFailed] = useState(false);
-  const url = imageFailed ? null : usableAvatar(row.avatarUrl);
-  return (
-    <span className="home-circle__avatar" aria-hidden="true">
-      {url ? <img src={url} alt="" onError={() => setImageFailed(true)} /> : <span>{row.initials}</span>}
-    </span>
-  );
+  return <Avatar className="home-circle__avatar" name={row.initials} src={row.avatarUrl} size={48} decorative />;
 }
 
 /**

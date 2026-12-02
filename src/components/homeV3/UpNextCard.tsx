@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { buildMatchShareUrl } from "../../utils/shareLinks";
 import type { UpNextCardModel, UpNextPlayers } from "./upNextModel";
 import { WeatherIcon } from "./WeatherIcon";
+import { Avatar } from "../Avatar";
 
 const Check = () => (
   <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" aria-hidden="true">
@@ -21,15 +22,9 @@ function PlayersRow({ players }: { players: UpNextPlayers }) {
   return (
     <>
       <span className="home-v3-upnext__faces" role="img" aria-label={players.ariaLabel}>
-        {players.avatars.map((avatar) =>
-          avatar.photoUrl ? (
-            <img key={avatar.key} className="home-v3-upnext__face" src={avatar.photoUrl} alt="" aria-hidden="true" />
-          ) : (
-            <span key={avatar.key} className="home-v3-upnext__face home-v3-upnext__face--initials" aria-hidden="true">
-              {avatar.initials}
-            </span>
-          ),
-        )}
+        {players.avatars.map((avatar) => (
+          <Avatar key={avatar.key} className="home-v3-upnext__face" name={avatar.name} src={avatar.photoUrl} id={avatar.id} size={28} decorative />
+        ))}
         {players.more ? (
           <span className="home-v3-upnext__face home-v3-upnext__face--more" aria-hidden="true">+{players.more}</span>
         ) : null}

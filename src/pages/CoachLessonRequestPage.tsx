@@ -12,6 +12,7 @@ import {
   type LessonRequestView,
 } from "../api/coachLessonRequests";
 
+import { Avatar } from "../components/Avatar";
 import "./CoachLessonRequestPage.css";
 
 type PageState =
@@ -22,15 +23,6 @@ type PageState =
 
 // The player's answer, as the coach reads it.
 const FOR_WHOM: Record<string, string> = { my_child: "their child", someone_else: "someone else" };
-
-const initialsOf = (name: string | null) =>
-  (name ?? "")
-    .replace(/\./g, "")
-    .split(/\s+/)
-    .filter(Boolean)
-    .slice(0, 2)
-    .map((part) => part[0]?.toUpperCase())
-    .join("") || "?";
 
 /**
  * Where the link in a coach's lesson request text and email lands. No sign-in: the token in
@@ -46,7 +38,6 @@ const CoachLessonRequestPage = () => {
   const [answering, setAnswering] = useState<"accept" | "decline" | null>(null);
   const [answerError, setAnswerError] = useState<string | null>(null);
   const [playerPhone, setPlayerPhone] = useState<string | null>(null);
-  const [photoFailed, setPhotoFailed] = useState(false);
 
   const load = useCallback(
     async (mode: "initial" | "refresh") => {
@@ -138,7 +129,6 @@ const CoachLessonRequestPage = () => {
     const { view } = state;
     const playerName = view.player.name ?? "A player";
     const playerFirst = playerName.split(" ")[0];
-    const photo = photoFailed ? null : view.player.profile_picture;
     const forWhom = FOR_WHOM[view.request.who_for] ? ` for ${FOR_WHOM[view.request.who_for]}` : "";
     const answers: [string, string][] = [
       [
@@ -156,13 +146,7 @@ const CoachLessonRequestPage = () => {
     ];
     const header = (
       <div className="coach-request__player">
-        {photo ? (
-          <img className="coach-request__avatar" src={photo} alt="" onError={() => setPhotoFailed(true)} />
-        ) : (
-          <span className="coach-request__avatar coach-request__avatar--initials" aria-hidden="true">
-            {initialsOf(view.player.name)}
-          </span>
-        )}
+        <Avatar className="coach-request__avatar" name={view.player.name} src={view.player.profile_picture} size={72} decorative />
       </div>
     );
 

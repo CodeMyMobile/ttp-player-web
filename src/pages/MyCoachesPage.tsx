@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 
 import { getPlayerCoaches, type PlayerCoach } from "../api/playerCalendar";
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import StateBanner from "../components/coaches/StateBanner";
 import useDebouncedValue from "../hooks/useDebouncedValue";
@@ -66,29 +67,6 @@ const resolveAvatar = (coach: PlayerCoach) => {
   }
   // No real image — the card renders an initials tile instead.
   return null;
-};
-
-const getInitials = (name: string) => {
-  const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "?";
-  if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
-  return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-};
-
-const AVATAR_GRADIENTS = [
-  "linear-gradient(135deg, #86EFAC, #22C55E)",
-  "linear-gradient(135deg, #93C5FD, #3B82F6)",
-  "linear-gradient(135deg, #C4B5FD, #8B5CF6)",
-  "linear-gradient(135deg, #FDBA74, #F97316)",
-  "linear-gradient(135deg, #F9A8D4, #EC4899)",
-  "linear-gradient(135deg, #67E8F9, #06B6D4)",
-];
-
-const getAvatarGradient = (seed: string | number) => {
-  const str = String(seed);
-  let hash = 0;
-  for (let i = 0; i < str.length; i += 1) hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
-  return AVATAR_GRADIENTS[hash % AVATAR_GRADIENTS.length];
 };
 
 // Show a location only when it's a real place name — never a bare zip code
@@ -204,17 +182,15 @@ const MyCoachCard = ({ coach }: { coach: PlayerCoach }) => {
   return (
     <article className="my-coaches__card">
       <div className="my-coaches__card-top">
-        {avatar ? (
-          <img className="my-coaches__photo" src={avatar} alt={`Portrait of ${name}`} />
-        ) : (
-          <div
-            className="my-coaches__photo my-coaches__photo--initials"
-            style={{ background: getAvatarGradient((coachId as string | number) ?? name) }}
-            aria-hidden
-          >
-            {getInitials(name)}
-          </div>
-        )}
+        <Avatar
+          className="my-coaches__photo"
+          name={name}
+          src={avatar}
+          id={coachId as string | number | null | undefined}
+          size={56}
+          decorative
+          style={{ borderRadius: 15 }}
+        />
 
         <div className="my-coaches__info">
           <div className="my-coaches__name-row">
