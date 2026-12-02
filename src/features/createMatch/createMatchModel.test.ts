@@ -188,6 +188,7 @@ test("review labels", () => {
   assert.equal(whereReviewLabel({ ...draft, places: [...draft.places, { location_text: "Mar Vista Recreation Center", latitude: null, longitude: null }] }), "Penmar or Mar Vista");
   assert.equal(whoLabel(draft, 4.5), "Open · around 4.5");
   assert.equal(whoLabel({ ...draft, type: "private" }, 4.5), "Private · invite after posting");
+  assert.equal(whoLabel({ ...draft, type: "private", invites: [{ kind: "phone", phone: "+13105550142", firstName: "Sam" }] }, 4.5), "Private · 8 spots");
 });
 
 test("the post payload: first time and place are the match's, the rest are options; levels open only; balls only if on", () => {
