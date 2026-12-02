@@ -87,12 +87,14 @@ export interface NewMatchOption {
   label: string;
   subtitle: string;
   path: string;
+  /** League match: which league ("Who do you want to play?" opens for it). */
+  leagueId?: string;
 }
 
 /**
  * New match's first step (home v2, §5): what kind. Friendly is the existing create flow; there's
- * one League match row per running league (utils/leagueSeason.activeSeasons), opening that
- * league. There's no Rated option: every confirmed result already counts toward the rating.
+ * one League match row per running league (utils/leagueSeason.activeSeasons), opening "Who do
+ * you want to play?" for that league (features/leaguePicker; `path` is the fallback). There's no Rated option: every confirmed result already counts toward the rating.
  * With no running league, Friendly is the only choice and the picker is skipped.
  */
 export const newMatchOptions = (leagues: { id: number | string; name?: string | null }[]): NewMatchOption[] => [
@@ -103,6 +105,7 @@ export const newMatchOptions = (leagues: { id: number | string; name?: string | 
     label: "League match",
     subtitle: league.name?.trim() || "Your league",
     path: `/leagues/${league.id}/dashboard`,
+    leagueId: String(league.id),
   })),
 ];
 

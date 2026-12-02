@@ -54,6 +54,7 @@ import { readViewerId, useLadderStanding } from "../hooks/useHomeStatus";
 import { usePlayCircleDot } from "../features/play/usePlayCircleDot";
 import "./MobileHomeBottomNav.css";
 import { openNewMatchSheet } from "../features/createMatch/openNewMatchSheet";
+import { openLeagueOpponentSheet } from "../features/leaguePicker/openLeagueOpponentSheet";
 
 // Global mobile bottom navigation — 5 slots with a center FAB:
 //   [ Home ] [ Coaches ] [ + ] [ Leagues ] [ Schedule ]
@@ -395,13 +396,15 @@ const MobileHomeBottomNav = () => {
     [navigate],
   );
 
-  // New match's type picker (Plan sheet): Friendly opens the create flow, League match the league.
+  // New match's type picker (Plan sheet): Friendly opens the create flow, League match who to play.
   const onNewMatch = useCallback(
     (option: NewMatchOption) => {
       setSheetOpen(false);
       track(ANALYTICS_EVENTS.newMatchType, { type: option.type });
       // Friendly opens the New match sheet when it's on (VITE_CREATE_V2); else the full page.
       if (option.type === "friendly" && openNewMatchSheet()) return;
+      // League match: "Who do you want to play?" for that league, then straight to Arrange.
+      if (option.type === "league" && option.leagueId && openLeagueOpponentSheet({ leagueId: option.leagueId, leagueName: option.subtitle })) return;
       navigate(option.path);
     },
     [navigate],
