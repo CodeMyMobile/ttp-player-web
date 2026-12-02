@@ -42,17 +42,55 @@ export const matchDurationMinutes = (match: Row): number | null => {
   return positiveMinutes(match.duration_minutes) ?? positiveMinutes(match.durationMinutes) ?? (hours ? hours * 60 : null);
 };
 
-/** "Sat, Dec 5 · 3:00–4:30 PM (1h 30m)"; "Sat, Dec 5 · 3:00 PM" when its length isn't known. */
-export const matchWhenLine = (match: Row): string | null => {
+/**
+ * The time line in two parts: "Sat, Dec 5 · 3:00–5:00 PM" and its length "2h" (drawn grey),
+ * or "Sat, Dec 5 · 3:00 PM" and null when its length isn't known.
+ */
+export const matchWhenParts = (match: Row): { when: string; length: string | null } | null => {
   const start = matchStart(match);
   if (!start) return null;
   const zone = matchTimeZone(match);
   const day = new Intl.DateTimeFormat("en-US", { weekday: "short", month: "short", day: "numeric", ...(zone ? { timeZone: zone } : {}) }).format(start);
   const minutes = matchDurationMinutes(match);
-  if (!minutes) return `${day} · ${clockLabel(start, zone)}`;
+  if (!minutes) return { when: `${day} · ${clockLabel(start, zone)}`, length: null };
   const end = new Date(start.getTime() + minutes * 60000);
-  return `${day} · ${clockRangeLabel(start, end, zone)} (${durationShort(minutes)})`;
+  return { when: `${day} · ${clockRangeLabel(start, end, zone)}`, length: durationShort(minutes) };
 };
+
+/** "Sat, Dec 5 · 3:00–5:00 PM · 2h"; "Sat, Dec 5 · 3:00 PM" when its length isn't known. */
+export const matchWhenLine = (match: Row): string | null => {
+  const parts = matchWhenParts(match);
+  if (!parts) return null;
+  return parts.length ? `${parts.when} · ${parts.length}` : parts.when;
+};
+
+/** The page title: the format alone, "Dingles", "Mixed doubles"; "Match" without one. */
+export const matchFormatTitle = (match: Row): string => {
+  const format = text(match.match_format) ?? text(match.format);
+  if (!format) return "Match";
+  const words = format.replace(/_/g, " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+};
+
+/** The venue's name from its address: "Penmar Recreation Center". */
+export const matchVenueName = (match: Row): string | null => {
+  const address = text(match.location_text) ?? text(match.location);
+  return address ? normalizeVenueLabel(address) || address : null;
+};
+
+/** Who brings balls, as a chip: "Host brings balls", "Bring your own balls", "Players take turns with balls". */
+export const ballsLabel = (value: unknown): string | null => {
+  const raw = text(value);
+  if (!raw) return null;
+  const key = raw.toLowerCase();
+  if (key === "host provides" || key === "host" || key === "host_provides") return "Host brings balls";
+  if (key === "byo" || key === "bring your own") return "Bring your own balls";
+  if (key === "rotate" || key === "rotating") return "Players take turns with balls";
+  return `Balls: ${raw}`;
+};
+
+/** Wind up to 3 mph reads "calm"; above it, "wind 12 mph". */
+export const windWords = (mph: number) => (Math.round(mph) <= 3 ? "calm" : `wind ${Math.round(mph)} mph`);
 
 const level = (value: unknown): number | null => {
   if (value === null || value === undefined || value === "") return null;
@@ -121,7 +159,7 @@ export const matchWeatherPlan = (match: Row, now = Date.now()): MatchWeatherPlan
 
 export interface MatchWeatherLine {
   icon: WeatherIcon | null;
-  /** "64° sunny · wind 5 mph". */
+  /** "66° sunny · calm", "61° partly cloudy · wind 20 mph". */
   text: string;
   warm: boolean;
 }
@@ -132,7 +170,7 @@ export const matchWeatherLine = (forecast: Forecast | null | undefined): MatchWe
   if (!view) return null;
   const words = view.text.replace(/\s*·\s*windy$/, "");
   const wind = Number(forecast?.wind_mph);
-  const windText = forecast?.wind_mph !== null && forecast?.wind_mph !== undefined && Number.isFinite(wind) ? `wind ${Math.round(wind)} mph` : null;
+  const windText = forecast?.wind_mph !== null && forecast?.wind_mph !== undefined && Number.isFinite(wind) ? windWords(wind) : null;
   return { icon: view.icon, text: [words, windText].filter(Boolean).join(" · "), warm: view.warm };
 };
 

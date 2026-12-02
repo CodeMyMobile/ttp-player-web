@@ -7,7 +7,11 @@ import {
   matchCalendarEvent,
   matchWeatherLine,
   matchWeatherPlan,
+  ballsLabel,
+  matchFormatTitle,
+  matchVenueName,
   matchWhenLine,
+  matchWhenParts,
   ntrpLabel,
 } from "./matchDetailsModel";
 
@@ -24,9 +28,9 @@ const match = (over: Record<string, unknown> = {}) => ({
 });
 
 test("the date line: sentence case, the range on the venue's clock, and the length", () => {
-  assert.equal(matchWhenLine(match()), "Sat, Dec 5 · 3:00–4:30 PM (1h 30m)");
+  assert.equal(matchWhenLine(match()), "Sat, Dec 5 · 3:00–4:30 PM · 1h 30m");
   assert.equal(matchWhenLine(match({ duration_minutes: null })), "Sat, Dec 5 · 3:00 PM");
-  assert.equal(matchWhenLine(match({ duration_minutes: 120 })), "Sat, Dec 5 · 3:00–5:00 PM (2h)");
+  assert.deepEqual(matchWhenParts(match({ duration_minutes: 120 })), { when: "Sat, Dec 5 · 3:00–5:00 PM", length: "2h" });
   assert.equal(matchWhenLine(match({ start_date_time: null })), null);
 });
 
@@ -48,6 +52,8 @@ test("weather: ask within a week, say when beyond it, nothing without coordinate
 
 test("the weather line always says the wind", () => {
   assert.deepEqual(matchWeatherLine({ temperature_f: 64, short_forecast: "Sunny", is_daytime: true, wind_mph: 5 }), { icon: "sun", text: "64° sunny · wind 5 mph", warm: true });
+  assert.equal(matchWeatherLine({ temperature_f: 66, short_forecast: "Sunny", is_daytime: true, wind_mph: 3 })?.text, "66° sunny · calm");
+  assert.equal(matchWeatherLine({ temperature_f: 66, short_forecast: "Sunny", is_daytime: true, wind_mph: 0 })?.text, "66° sunny · calm");
   assert.equal(matchWeatherLine({ temperature_f: 61, short_forecast: "Partly Sunny", is_daytime: true, wind_mph: 20 })?.text, "61° partly cloudy · wind 20 mph");
   assert.equal(matchWeatherLine(null), null);
 });
@@ -70,4 +76,16 @@ test("calendar: '{format} at {venue}', UTC times, the address and the link; Goog
   assert.equal(google.searchParams.get("text"), "Dingles at Penmar Rec Center");
   // No length on the match: the calendar still gets an end, two hours on.
   assert.equal(matchCalendarEvent(match({ duration_minutes: null }), null)?.end.toISOString(), "2026-12-06T01:00:00.000Z");
+});
+
+test("the top: the format as the title, the venue's name, and who brings balls", () => {
+  assert.equal(matchFormatTitle(match()), "Dingles");
+  assert.equal(matchFormatTitle(match({ match_format: "mixed_doubles" })), "Mixed doubles");
+  assert.equal(matchFormatTitle(match({ match_format: null })), "Match");
+  assert.equal(matchVenueName(match()), "Penmar Rec Center");
+  assert.equal(ballsLabel("Host provides"), "Host brings balls");
+  assert.equal(ballsLabel("BYO"), "Bring your own balls");
+  assert.equal(ballsLabel("Rotate"), "Players take turns with balls");
+  assert.equal(ballsLabel("New cans"), "Balls: New cans");
+  assert.equal(ballsLabel(""), null);
 });

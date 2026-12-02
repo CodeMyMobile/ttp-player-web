@@ -3,7 +3,7 @@ import Autocomplete from "react-google-autocomplete";
 import {
   AlertCircle,
   ArrowLeft,
-  GraduationCap,
+  ChevronRight,
   Ban,
   Calendar,
   Check,
@@ -45,7 +45,6 @@ import {
   promoteWaitlistEntry,
   removeParticipant,
   removeWaitlistEntry,
-  listMatchLessonOptions,
   listRecommendedPlayers,
   searchPlayers,
   sendInvites,
@@ -61,9 +60,17 @@ import {
 } from "../utils/matchWaitlist";
 import { getPlayerSearchName } from "../utils/playerSearch";
 import { phoneContactHref } from "../utils/privacy";
-import { MatchWeatherRow } from "../../features/matchDetails/MatchWeatherRow";
+import { MatchWeatherChip } from "../../features/matchDetails/MatchWeatherRow";
+import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
+import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
-import { matchWhenLine, ntrpLabel } from "../../features/matchDetails/matchDetailsModel";
+import {
+  ballsLabel,
+  matchFormatTitle,
+  matchVenueName,
+  matchWhenParts,
+  ntrpLabel,
+} from "../../features/matchDetails/matchDetailsModel";
 import { buildMatchShareUrl } from "../../utils/shareLinks";
 import {
   countUniqueMatchOccupants,
@@ -915,6 +922,8 @@ const MatchDetailsModal = ({
   // The match page's header Share: told the share link and message once there is one (open
   // matches), null otherwise.
   onShareAvailable,
+  // The page header's "•••" (host): told Edit and Cancel once the match can still be changed.
+  onHostActions,
   // "page" renders the match as a full page (the /matches/:id route) instead of a modal.
   layout = "modal",
 }) => {
@@ -1813,14 +1822,20 @@ const MatchDetailsModal = ({
     setIsEditing(false);
   };
 
-  const handleCancelMatch = async () => {
+  const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const handleCancelMatch = async ({ confirmed = false } = {}) => {
     if (!match?.id || !isHost || isArchived || isCancelled) {
       return;
     }
-    const confirmed = window.confirm(
-      "Cancel this match? We'll notify your players and remove it from match listings.",
-    );
-    if (!confirmed) return;
+    // The page asks with its own sheet; the modal keeps the browser's confirm.
+    if (!confirmed) {
+      if (isPageLayout) {
+        setConfirmCancelOpen(true);
+        return;
+      }
+      if (!window.confirm("Cancel this match? We'll notify your players and remove it from match listings.")) return;
+    }
+    setConfirmCancelOpen(false);
     try {
       setCancellingMatch(true);
       await cancelMatch(match.id);
@@ -2347,7 +2362,6 @@ const MatchDetailsModal = ({
     startDate.getTime() > Date.now() &&
     (remainingSpots === null || remainingSpots > 0);
   const [suggestedPlayers, setSuggestedPlayers] = useState([]);
-  const [lessonOptions, setLessonOptions] = useState({ coaches: [], group_lessons: [] });
   const [invitingPlayerId, setInvitingPlayerId] = useState(null);
   const [invitedPlayerIds, setInvitedPlayerIds] = useState(() => new Set());
   // Everyone the match already has an invite out to, wherever it was sent from, so the
@@ -2364,7 +2378,6 @@ const MatchDetailsModal = ({
   useEffect(() => {
     if (!showFillSuggestions) {
       setSuggestedPlayers([]);
-      setLessonOptions({ coaches: [], group_lessons: [] });
       return undefined;
     }
     let alive = true;
@@ -2373,15 +2386,6 @@ const MatchDetailsModal = ({
         if (alive) setSuggestedPlayers(Array.isArray(data?.players) ? data.players : []);
       })
       .catch((error) => console.error("Failed to load suggested players", error));
-    listMatchLessonOptions(matchId)
-      .then((data) => {
-        if (!alive) return;
-        setLessonOptions({
-          coaches: Array.isArray(data?.coaches) ? data.coaches : [],
-          group_lessons: Array.isArray(data?.group_lessons) ? data.group_lessons : [],
-        });
-      })
-      .catch((error) => console.error("Failed to load lesson options", error));
     return () => {
       alive = false;
     };
@@ -2413,6 +2417,21 @@ const MatchDetailsModal = ({
     });
     return () => cancelAnimationFrame(frame);
   }, [focusPlayers, isOpen, match, status]);
+
+  // The page header's "•••": stable callbacks to the latest Edit and Cancel, given once the
+  // host can still change the match, taken back when they can't.
+  const editRef = useRef(null);
+  const cancelRef = useRef(null);
+  editRef.current = handleStartEdit;
+  cancelRef.current = handleCancelMatch;
+  const canChangeMatch = Boolean(isOpen && match && isHost && !isArchived && !isCancelled);
+  useEffect(() => {
+    if (!onHostActions) return undefined;
+    onHostActions(
+      canChangeMatch ? { edit: () => editRef.current?.(), cancel: () => cancelRef.current?.() } : null,
+    );
+    return undefined;
+  }, [canChangeMatch, onHostActions]);
 
   if (!isOpen || !match) return null;
 
@@ -4345,17 +4364,26 @@ const MatchDetailsModal = ({
   // The /matches/:id page: the group lesson page's layout, details on the left and the
   // player's or host's main action on the right (first, on a phone).
   const renderPageView = () => {
-    const formatLabel = match.match_format || match.format || "Match";
     const locationLabel = match.location_text || match.location || "";
     const mapUrl = match.map_url || match.mapUrl || "";
-    const title = locationLabel ? `${formatLabel} at ${locationLabel}` : `${formatLabel} match`;
+    const whenParts = matchWhenParts(match);
+    const venueName = matchVenueName(match);
+    // The venue link: down to the Where section, or the map when there isn't one yet.
+    const goToWhere = () => {
+      const where = document.getElementById("match-where");
+      if (where) {
+        where.scrollIntoView({ behavior: "smooth", block: "start" });
+        return;
+      }
+      const address = match.location_text || match.location || "";
+      if (address) window.open(`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(address)}`, "_blank", "noopener");
+    };
     const hostLine = isHost ? "Hosted by you" : `Hosted by ${hostName}`;
     const otherPlayers = Math.max(committedCount - 1, 0);
     const noOneJoined = showFillSuggestions && otherPlayers === 0;
     const players = suggestedPlayers.filter(
       (player) => !participants.some((p) => idsMatch(getParticipantPlayerId(p), player.user_id ?? player.id)),
     );
-    const hasLessons = lessonOptions.coaches.length > 0 || lessonOptions.group_lessons.length > 0;
     const spotsLabel = unresolvedSinglesSlot
       ? "1 singles slot"
       : remainingSpots === null
@@ -4367,7 +4395,6 @@ const MatchDetailsModal = ({
       Number.isFinite(capacityLimit) && capacityLimit > 0
         ? Math.min(100, Math.round((committedCount / capacityLimit) * 100))
         : null;
-    const price = (amount) => (Number.isInteger(amount) ? `$${amount}` : `$${Number(amount).toFixed(2)}`);
     const sectionLabel = "mb-2.5 text-sm font-semibold text-slate-700";
     const listCard = "divide-y divide-slate-100 rounded-2xl border border-slate-200 bg-white";
     const rowClass = "flex items-center gap-3 px-4 py-3";
@@ -4377,43 +4404,49 @@ const MatchDetailsModal = ({
 
     return (
       <div className="mx-auto w-full max-w-[1120px] px-4 pb-16 pt-4 sm:px-6 sm:pt-6">
+        {/* Desktop: back on the left, the host's "•••" on the right (phones have both in the bar). */}
         <div className="mb-5 hidden items-center justify-between sm:flex">
           <button
             type="button"
             onClick={onClose}
             className="inline-flex items-center gap-2 text-sm font-semibold text-slate-600 hover:text-slate-900"
           >
-            <ArrowLeft className="h-4 w-4" aria-hidden /> Back to matches
+            <ArrowLeft className="h-4 w-4" aria-hidden /> Back
           </button>
+          {isHost && !isArchived && !isCancelled ? (
+            <MatchMoreMenu onEdit={handleStartEdit} onCancel={() => handleCancelMatch()} />
+          ) : null}
         </div>
 
-        {/* One line each for when, what and the terms, so the players are on the first screen
-            of a phone. Format and place are in the title, and the old "Match details" grid
-            (format, level, who can join, balls) is folded into the facts line. */}
-        <header className="mb-4 sm:mb-6">
-          {(matchWhenLine(match) || headerDateTimeLabel) && (
-            <p className="text-sm font-semibold text-violet-700">{matchWhenLine(match) || headerDateTimeLabel}</p>
-          )}
-          <h1
-            id="match-details-heading"
-            className="mt-1 text-[22px] font-bold leading-tight tracking-tight text-slate-900 sm:text-4xl"
-          >
-            {title}
+        {/* The format as the title, when (and how long), the venue (to the Where section), then
+            chips: the forecast, level, who can join and who brings balls. */}
+        <header className="md-top mb-5 sm:mb-6">
+          <h1 id="match-details-heading" className="md-title">
+            {matchFormatTitle(match)}
           </h1>
-          <p className="mt-1.5 text-sm text-slate-600 sm:text-base">
-            {[
-              ntrpLabel(match) || "All levels",
-              isPrivate ? "Private match" : isHiddenMatch ? "Link-only match" : "Open match",
-              genderDisplay && genderDisplay !== "Any" ? genderDisplay : null,
-              verifiedOnly ? "Verified-only" : null,
-              ballsDisplay ? `Balls: ${ballsDisplay}` : null,
-              // The host already reads "Your match" on the card below.
-              isHost ? null : hostLine,
-            ]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
-          {!isArchived && !isCancelled ? <MatchWeatherRow match={match} /> : null}
+          {whenParts ? (
+            <p className="md-when">
+              {whenParts.when}
+              {whenParts.length ? <span className="md-when__length"> · {whenParts.length}</span> : null}
+            </p>
+          ) : headerDateTimeLabel ? (
+            <p className="md-when">{headerDateTimeLabel}</p>
+          ) : null}
+          {venueName ? (
+            <button type="button" className="md-venue" onClick={goToWhere}>
+              {venueName}
+              <ChevronRight className="h-4 w-4" aria-hidden />
+            </button>
+          ) : null}
+          {isHost ? null : <p className="md-host-line">{hostLine}</p>}
+          <div className="md-chips">
+            {!isArchived && !isCancelled ? <MatchWeatherChip match={match} /> : null}
+            <span className="md-chip">{ntrpLabel(match) || "All levels"}</span>
+            <span className="md-chip">{isPrivate ? "Private match" : isHiddenMatch ? "Link-only match" : "Open match"}</span>
+            {genderDisplay && genderDisplay !== "Any" ? <span className="md-chip">{genderDisplay}</span> : null}
+            {verifiedOnly ? <span className="md-chip">Verified ratings only</span> : null}
+            {ballsLabel(ballsDisplay) ? <span className="md-chip">{ballsLabel(ballsDisplay)}</span> : null}
+          </div>
         </header>
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_360px] lg:items-start">
@@ -4501,8 +4534,8 @@ const MatchDetailsModal = ({
                         </div>
                       )}
                       {eventDetails && <AddToCalendarMenu match={match} link={shareLink || buildMatchShareUrl(match.id)} />}
-                      <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-3">
-                        {canMessageParticipants && !messageLeads && (
+                      {canMessageParticipants && !messageLeads && (
+                        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 border-t border-slate-100 pt-3">
                           <button
                             type="button"
                             onClick={() => openSmsComposer(participantPhoneRecipients, onToast)}
@@ -4510,21 +4543,8 @@ const MatchDetailsModal = ({
                           >
                             Message players
                           </button>
-                        )}
-                        {!isEditing && (
-                          <button type="button" onClick={handleStartEdit} className={textAction}>
-                            Edit match
-                          </button>
-                        )}
-                        <button
-                          type="button"
-                          onClick={handleCancelMatch}
-                          disabled={cancellingMatch}
-                          className="text-sm font-semibold text-red-700 hover:text-red-800 disabled:opacity-60"
-                        >
-                          {cancellingMatch ? "Cancelling..." : "Cancel match"}
-                        </button>
-                      </div>
+                        </div>
+                      )}
                     </div>
                   );
                 })()
@@ -4557,9 +4577,7 @@ const MatchDetailsModal = ({
               <div className="rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5">
                 <p className="text-[15px] font-semibold text-amber-900">No one has joined yet</p>
                 <p className="mt-0.5 text-sm text-amber-800">
-                  {hasLessons
-                    ? "Invite one of the players below, or book a lesson instead."
-                    : "Invite one of the players below, or share the link."}
+                  Invite one of the players below, or share the link.
                 </p>
               </div>
             )}
@@ -4643,71 +4661,6 @@ const MatchDetailsModal = ({
               </div>
             )}
 
-            {showFillSuggestions && hasLessons && (
-              <div>
-                <p className={sectionLabel}>Or book a lesson instead</p>
-                <ul className={listCard}>
-                  {lessonOptions.coaches.map((coach) => (
-                    <li key={`coach-${coach.coach_id}`} className={rowClass}>
-                      <PlayerAvatar
-                        name={coach.full_name}
-                        imageUrl={coach.profile_picture}
-                        fallback={initials(coach.full_name)}
-                        size="sm"
-                        showBadge={false}
-                      />
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-semibold text-slate-900">
-                          {coach.full_name}
-                          {coach.is_my_coach && (
-                            <span className="ml-2 whitespace-nowrap text-xs font-semibold text-violet-700">Your coach</span>
-                          )}
-                        </p>
-                        <p className="text-sm text-slate-600">
-                          {[
-                            `Private lesson · free ${coach.time_label}`,
-                            coach.location,
-                            coach.price_per_hour ? `${price(coach.price_per_hour)}/hr` : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                      <a href={`#/coaches/${coach.coach_id}/book`} className={`${smallButton} border-slate-300 text-slate-700 hover:bg-slate-50`}>
-                        Book
-                      </a>
-                    </li>
-                  ))}
-                  {lessonOptions.group_lessons.map((lesson) => (
-                    <li key={`class-${lesson.lesson_id}`} className={rowClass}>
-                      <div className="flex h-10 w-10 flex-none items-center justify-center rounded-full bg-violet-50 text-violet-600">
-                        <GraduationCap className="h-5 w-5" aria-hidden />
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="text-[15px] font-semibold text-slate-900">{lesson.title}</p>
-                        <p className="text-sm text-slate-600">
-                          {[
-                            `Group lesson · ${lesson.time_label}`,
-                            lesson.coach_name,
-                            lesson.location,
-                            lesson.price_per_person ? price(lesson.price_per_person) : null,
-                            typeof lesson.spots_left === "number"
-                              ? `${lesson.spots_left} ${lesson.spots_left === 1 ? "spot" : "spots"} left`
-                              : null,
-                          ]
-                            .filter(Boolean)
-                            .join(" · ")}
-                        </p>
-                      </div>
-                      <a href={`#/group-lessons/${lesson.lesson_id}`} className={`${smallButton} border-slate-300 text-slate-700 hover:bg-slate-50`}>
-                        View
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-                <p className="mt-2 text-xs text-slate-600">Free times can change until you book.</p>
-              </div>
-            )}
 
             {match.notes && (
               <div>
@@ -4718,8 +4671,8 @@ const MatchDetailsModal = ({
               </div>
             )}
 
-            {/* The place is already in the title; this row is for getting there. */}
-            <div className="flex items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
+            {/* Getting there (the top's venue link scrolls here; PR 3 makes it the Where section). */}
+            <div id="match-where" className="flex scroll-mt-20 items-center gap-3 rounded-2xl border border-slate-200 bg-white px-4 py-3">
               <MapPin className="h-4 w-4 flex-none text-slate-500" aria-hidden />
               <p className="min-w-0 flex-1 text-[15px] font-semibold text-slate-900">
                 {locationLabel || "Location coming soon"}
@@ -5015,7 +4968,24 @@ const MatchDetailsModal = ({
     </div>
   );
 
-  if (isPageLayout) return renderPageView();
+  if (isPageLayout) {
+    return (
+      <>
+        {renderPageView()}
+        {confirmCancelOpen ? (
+          <ConfirmSheet
+            title="Cancel this match?"
+            body="We'll let your players know it's off and take it off the match listings."
+            confirmLabel="Cancel match"
+            busyLabel="Cancelling…"
+            busy={cancellingMatch}
+            onConfirm={() => handleCancelMatch({ confirmed: true })}
+            onClose={() => setConfirmCancelOpen(false)}
+          />
+        ) : null}
+      </>
+    );
+  }
 
   return (
     <div
