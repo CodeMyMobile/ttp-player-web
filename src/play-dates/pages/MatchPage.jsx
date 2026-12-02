@@ -9,6 +9,7 @@ import { takeFlashToast } from "../utils/flashToast";
 import { ARCHIVE_FILTER_VALUE, isMatchArchivedError } from "../utils/archive";
 import { useAuth } from "../../context/AuthContext";
 import MainLayout from "../../components/MainLayout";
+import { MatchMoreMenu } from "../../features/matchDetails/MatchMoreMenu";
 import { hasInAppHistory } from "../../utils/backNavigation";
 import { isAppleMobileBrowser } from "../../utils/homeScreenApp";
 
@@ -201,7 +202,11 @@ const MatchPage = () => {
     }
   }, [share, showToast]);
 
-  // On a phone: back arrow, "Match details" and Share; no New match, bell or avatar here.
+  // The host's Edit and Cancel, from the details below while the match can still change.
+  const [hostActions, setHostActions] = useState(null);
+
+  // On a phone: back arrow, "Match details", Share and the host's "•••"; no New match, bell or
+  // avatar here.
   const withChrome = (content) => (
     <MainLayout
       mobileChrome="default"
@@ -209,15 +214,20 @@ const MatchPage = () => {
       onMobileBack={handleClose}
       mobileCenter={<span className="text-base font-bold text-slate-900">Match details</span>}
       mobileRight={
-        share ? (
-          <button
-            type="button"
-            onClick={handleShare}
-            aria-label="Share match"
-            className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
-          >
-            <Share className="h-5 w-5" aria-hidden />
-          </button>
+        share || hostActions ? (
+          <>
+            {share ? (
+              <button
+                type="button"
+                onClick={handleShare}
+                aria-label="Share match"
+                className="inline-flex h-11 w-11 items-center justify-center rounded-full text-slate-700 hover:bg-slate-100"
+              >
+                <Share className="h-5 w-5" aria-hidden />
+              </button>
+            ) : null}
+            {hostActions ? <MatchMoreMenu onEdit={hostActions.edit} onCancel={hostActions.cancel} /> : null}
+          </>
         ) : null
       }
       hideMobileNewMatch
@@ -333,6 +343,7 @@ const MatchPage = () => {
         onManageInvites={handleManageInvites}
         openSuggestTime={Boolean(location.state?.suggestTime)}
         onShareAvailable={setShare}
+        onHostActions={setHostActions}
         focusPlayers={location.state?.focus === "players"}
         layout="page"
       />

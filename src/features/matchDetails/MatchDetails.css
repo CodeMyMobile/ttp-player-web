@@ -1,26 +1,230 @@
-/* The match page's weather row, drawn like home's Up next forecast (icon, amber when sunny). */
-.match-weather {
-  margin: 6px 0 0;
-  font-size: 14px;
-  color: #475467;
+/* The match details page (host view first): top, chips, the ••• menu, confirmation. */
+.md-top {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
 }
 
-.match-weather--later {
-  color: #667085;
+.md-title {
+  margin: 0;
+  font-size: 28px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: #111827;
 }
 
-.match-weather__wx {
+.md-when {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 500;
+  color: #111827;
+}
+
+.md-when__length {
+  font-weight: 400;
+  color: #6b7280;
+}
+
+.md-venue {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  font-weight: 600;
-  color: #374151;
+  gap: 4px;
+  align-self: flex-start;
+  min-height: 32px;
+  margin: -4px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: #4b5563;
+  text-align: left;
+  cursor: pointer;
 }
 
-.match-weather__wx--warm {
+.md-venue:hover {
+  color: #5b21b6;
+}
+
+.md-host-line {
+  margin: 0;
+  font-size: 14px;
+  color: #4b5563;
+}
+
+.md-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+.md-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid #e5e7eb;
+  border-radius: 999px;
+  background: #fff;
+  font-size: 13px;
+  color: #374151;
+  white-space: nowrap;
+}
+
+.md-chip--weather {
+  border-color: transparent;
+  background: #f3f4f6;
+  font-weight: 600;
+}
+
+.md-chip--warm {
+  background: #fffbeb;
   color: #92400e;
 }
 
-.match-weather__wx .home-v3-wx__icon {
+.md-chip .home-v3-wx__icon {
   flex: none;
+}
+
+/* Header and desktop actions. */
+.md-icon-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: #374151;
+  cursor: pointer;
+}
+
+.md-icon-btn:hover {
+  background: #f3f4f6;
+}
+
+.md-more {
+  position: relative;
+}
+
+.md-more__menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 60;
+  min-width: 180px;
+  overflow: hidden;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 8px 24px rgba(16, 24, 40, 0.14);
+}
+
+.md-more__item {
+  display: block;
+  width: 100%;
+  padding: 13px 16px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 500;
+  color: #111827;
+  text-align: left;
+  cursor: pointer;
+}
+
+.md-more__item + .md-more__item {
+  border-top: 1px solid #f2f4f7;
+}
+
+.md-more__item:hover,
+.md-more__item:focus-visible {
+  background: #f9fafb;
+  outline: none;
+}
+
+.md-more__item--danger {
+  color: #b42318;
+}
+
+.md-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 1500;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  background: rgba(16, 24, 40, 0.45);
+}
+
+@media (min-width: 640px) {
+  .md-confirm {
+    align-items: center;
+  }
+}
+
+.md-confirm__sheet {
+  width: 100%;
+  max-width: 420px;
+  padding: 20px 16px max(20px, env(safe-area-inset-bottom));
+  border-radius: 18px 18px 0 0;
+  background: #fff;
+}
+
+@media (min-width: 640px) {
+  .md-confirm__sheet {
+    border-radius: 18px;
+  }
+}
+
+.md-confirm__title {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.md-confirm__body {
+  margin: 6px 0 16px;
+  font-size: 15px;
+  line-height: 1.45;
+  color: #475467;
+}
+
+.md-confirm__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.md-confirm__danger,
+.md-confirm__keep {
+  min-height: 48px;
+  border-radius: 12px;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.md-confirm__danger {
+  border: 0;
+  background: #d92d20;
+  color: #fff;
+}
+
+.md-confirm__keep {
+  border: 1px solid #d0d5dd;
+  background: #fff;
+  color: #344054;
+}
+
+.md-confirm__danger:disabled,
+.md-confirm__keep:disabled {
+  opacity: 0.6;
 }
