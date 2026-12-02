@@ -1,9 +1,13 @@
 // "Who do you want to play?" (League match on the + sheet): the league opponents the player
-// still has to play, best bets first (most free times shared this week), then the rest, each
-// opening Arrange when there's a fixture to arrange, else a match with them. Pure, so it's tested.
+// still has to play, best bets first (most free times shared this week), then the rest. The
+// player ticks one or more, picks a time and court, and that creates a league match with them
+// all invited; then come the league players looking at around the same time and place. Pure, so
+// it's tested.
 
 import { bestBetLine, bestBetsWithTimes } from "../../utils/availabilityGrid";
 import type { BestBet } from "../../api/availability";
+import type { LeagueMatchSuggestion } from "../../api/leagues";
+import { courtTitle, timeChipLabel, type PlaceChoice, type TimeChoice } from "../createMatch/createMatchModel";
 
 export interface PickerOpponent {
   playerId: string;
@@ -20,8 +24,6 @@ export interface PickerRow {
   initials: string;
   photo: string | null;
   line: string;
-  /** Arrange (propose times for the fixture) or a match with them (no fixture between you). */
-  action: "arrange" | "propose";
 }
 
 /** "2–1 this season", "No results yet". */
@@ -35,9 +37,7 @@ export const recordLine = (player: Pick<PickerOpponent, "wins" | "losses">) =>
 export const pickerRows = (
   stillToPlay: PickerOpponent[],
   bestBets: BestBet[] | null,
-  arrangeableIds: string[],
 ): { best: PickerRow[]; rest: PickerRow[] } => {
-  const arrangeable = new Set(arrangeableIds.map(String));
   const byId = new Map(stillToPlay.map((player) => [String(player.playerId), player]));
   const row = (player: PickerOpponent, line: string): PickerRow => ({
     playerId: String(player.playerId),
@@ -45,7 +45,6 @@ export const pickerRows = (
     initials: player.initials,
     photo: player.profileImageUrl ?? null,
     line,
-    action: arrangeable.has(String(player.playerId)) ? "arrange" : "propose",
   });
   const best = bestBetsWithTimes(bestBets ?? [])
     .map((bet) => {
@@ -56,4 +55,73 @@ export const pickerRows = (
   const shown = new Set(best.map((value) => value.playerId));
   const rest = stillToPlay.filter((player) => !shown.has(String(player.playerId))).map((player) => row(player, recordLine(player)));
   return { best, rest };
+};
+
+/** Ticks or unticks one player. */
+export const toggleId = (picked: string[], id: string) =>
+  picked.includes(id) ? picked.filter((value) => value !== id) : [...picked, id];
+
+/** "Next · 3 players", or a prompt while nobody's ticked. */
+export const pickButtonLabel = (count: number) =>
+  count === 0 ? "Pick who to invite" : `Next · ${count} player${count === 1 ? "" : "s"}`;
+
+/**
+ * POST /leagues/:id/match-needs for the time and court: the day and time as the player's wall
+ * clock plus their zone (the API reads them in that zone), and the court with where it is.
+ */
+export const matchNeedBody = (choice: TimeChoice, place: PlaceChoice, timezone?: string) => ({
+  date: choice.date,
+  time: choice.time,
+  location: place.location_text,
+  latitude: place.latitude ?? null,
+  longitude: place.longitude ?? null,
+  visibility: "league" as const,
+  ...(timezone ? { timezone } : {}),
+});
+
+/** "Invites sent to Danny" / "to Danny and Kai" / "to Danny, Kai and 2 others". */
+export const invitedLine = (names: string[]) => {
+  const first = names.map((name) => name.split(" ")[0] || name);
+  if (first.length <= 1) return `Invite sent to ${first[0] ?? "1 player"}`;
+  if (first.length === 2) return `Invites sent to ${first[0]} and ${first[1]}`;
+  if (first.length === 3) return `Invites sent to ${first[0]}, ${first[1]} and ${first[2]}`;
+  return `Invites sent to ${first[0]}, ${first[1]} and ${first.length - 2} others`;
+};
+
+export interface LookingRow {
+  suggestionId: string;
+  playerId: string;
+  name: string;
+  line: string;
+}
+
+/**
+ * League players with an open match around the same time and place ("Also looking around
+ * then"), closest in time first as the API sends them: only ones still open, one per player,
+ * never the player themself or anyone they've just invited (they're already asked).
+ */
+export const lookingRows = (
+  suggestions: LeagueMatchSuggestion[],
+  viewerId: string | null,
+  invitedIds: string[],
+): LookingRow[] => {
+  const skip = new Set([...invitedIds.map(String), ...(viewerId ? [String(viewerId)] : [])]);
+  const seen = new Set<string>();
+  const rows: LookingRow[] = [];
+  for (const suggestion of suggestions) {
+    const playerId = suggestion.suggested_player_id != null ? String(suggestion.suggested_player_id) : "";
+    if (!playerId || skip.has(playerId) || seen.has(playerId)) continue;
+    if (suggestion.is_available === false || (suggestion.status && suggestion.status !== "open")) continue;
+    seen.add(playerId);
+    const when =
+      suggestion.match_date && suggestion.match_time ? timeChipLabel({ date: suggestion.match_date, time: suggestion.match_time }) : null;
+    const where = suggestion.match_location ? courtTitle(String(suggestion.match_location)) : null;
+    rows.push({
+      suggestionId: String(suggestion.id),
+      playerId,
+      name: suggestion.player_name || "A league player",
+      line: [when, where].filter(Boolean).join(" · "),
+    });
+  }
+  return rows;
 };

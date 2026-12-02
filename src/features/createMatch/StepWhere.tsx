@@ -70,6 +70,7 @@ export function StepWhere({
   picking,
   onPicking,
   onPick,
+  single = false,
 }: {
   context: MatchCreateContext | null;
   places: PlaceChoice[];
@@ -77,6 +78,8 @@ export function StepWhere({
   picking: boolean;
   onPicking: (picking: boolean) => void;
   onPick: (place: PlaceChoice) => void;
+  /** One court only (a league match): no "+ Add another place option". */
+  single?: boolean;
 }) {
   const full = places.length >= MAX_PLACE_OPTIONS;
   const isPicked = (place: PlaceChoice) => places.some((existing) => samePlace(existing, place));
@@ -193,7 +196,7 @@ export function StepWhere({
 
       {context && !yours.length && !nearby.length ? <p className="nm-muted">Search for a court or an address above.</p> : null}
 
-      {picking ? null : (
+      {picking || single ? null : (
         <button type="button" className="nm-chip-add nm-when__add" onClick={() => onPicking(true)}>
           + Add another place option
         </button>

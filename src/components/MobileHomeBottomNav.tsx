@@ -403,7 +403,7 @@ const MobileHomeBottomNav = () => {
       track(ANALYTICS_EVENTS.newMatchType, { type: option.type });
       // Friendly opens the New match sheet when it's on (VITE_CREATE_V2); else the full page.
       if (option.type === "friendly" && openNewMatchSheet()) return;
-      // League match: "Who do you want to play?" for that league, then straight to Arrange.
+      // League match: "Who do you want to play?" for that league (tick players, then a time and court).
       if (option.type === "league" && option.leagueId && openLeagueOpponentSheet({ leagueId: option.leagueId, leagueName: option.subtitle })) return;
       navigate(option.path);
     },

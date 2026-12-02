@@ -84,6 +84,12 @@
   color: #4b5563;
 }
 
+/* League match's "Play them instead?": the question above its two buttons. */
+.inv-confirm {
+  display: grid;
+  gap: 10px;
+}
+
 .inv-note--done {
   background: #ecfdf3;
   color: #067647;
