@@ -18,6 +18,10 @@ export const listVendors = ({ lat = null, lng = null } = {}) =>
 export const getVendorProfile = (vendorId) =>
   unwrap(api(`/restringing/vendors/${vendorId}`)).then((data) => data.vendor);
 
+// The rackets players can buy at the shop (listed for players): never cost or coach earnings.
+export const listVendorRackets = (vendorId) =>
+  unwrap(api(`/restringing/vendors/${vendorId}/rackets`)).then((data) => (Array.isArray(data?.rackets) ? data.rackets : []));
+
 export const listVendorStrings = ({ vendorId, serviceTierId }) =>
   unwrap(api(`/restringing/vendors/${vendorId}/catalog${qs({ service_tier_id: serviceTierId })}`));
 
