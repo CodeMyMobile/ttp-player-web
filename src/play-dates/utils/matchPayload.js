@@ -98,9 +98,11 @@ const buildMatchUpdatePayload = ({
     } else if (trimmedPreviousSkill) {
       payload.skill_level_min = null;
     }
-    if (typeof notes === "string") {
-      payload.notes = notes;
-    }
+  }
+
+  // Notes for players (courts, parking) on every match, open or private.
+  if (typeof notes === "string") {
+    payload.notes = notes;
   }
 
   if (playerLimit !== undefined || previousPlayerLimit !== undefined) {

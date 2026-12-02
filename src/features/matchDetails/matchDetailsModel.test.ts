@@ -8,6 +8,8 @@ import {
   matchWeatherLine,
   matchWeatherPlan,
   ballsLabel,
+  directionLinks,
+  matchStreetAddress,
   fillLabel,
   spotsSummary,
   matchFormatTitle,
@@ -99,4 +101,17 @@ test("the status card: the count, spots left or full, and the fill button", () =
   assert.deepEqual(spotsSummary(3, null, 0), { count: "3", rest: " in" });
   assert.equal(fillLabel(1), "Fill the last spot");
   assert.equal(fillLabel(3), "Fill 3 spots");
+});
+
+test("where: the street address without the venue or country, and directions to the point or the address", () => {
+  assert.equal(matchStreetAddress(match()), "1341 Lake St, Venice, CA 90291");
+  assert.equal(matchStreetAddress(match({ location_text: "Penmar Rec Center" })), null);
+  const links = directionLinks(match());
+  assert.equal(links?.apple, "https://maps.apple.com/?daddr=33.9969%2C-118.4559");
+  assert.equal(links?.google, "https://www.google.com/maps/dir/?api=1&destination=33.9969%2C-118.4559");
+  assert.equal(links?.waze, "https://waze.com/ul?ll=33.9969%2C-118.4559&navigate=yes");
+  const byAddress = directionLinks(match({ latitude: null, longitude: null }));
+  assert.match(byAddress?.google ?? "", /destination=Penmar%20Rec%20Center%2C%201341%20Lake%20St/);
+  assert.match(byAddress?.waze ?? "", /^https:\/\/waze\.com\/ul\?q=Penmar/);
+  assert.equal(directionLinks(match({ latitude: null, longitude: null, location_text: null })), null);
 });

@@ -85,7 +85,11 @@
 # ~320KB) and rendered into a 48px slot, so they are resized at the edge instead of
 # shipped whole. Remote sources must be allow-listed here or the transform 404s.
 [images]
-  remote_images = ["https://ttp-avatars-production\\.s3\\.amazonaws\\.com/.*"]
+  # Avatars, and the match page's venue maps (ttp-api /maps, Google Static Maps behind our key).
+  remote_images = [
+    "https://ttp-avatars-production\\.s3\\.amazonaws\\.com/.*",
+    "https://api\\.thetennisplan\\.com/api/maps/.*",
+  ]
 
 # Permanent (301) redirects from the long-form legal URLs to the canonical
 # short URLs. These MUST come before the SPA catch-all below — Netlify applies
