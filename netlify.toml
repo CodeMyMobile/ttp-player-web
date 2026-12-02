@@ -73,6 +73,10 @@
   # the racket page at /<shop>/rackets/<model>, and buying one in the app. Reviews, hours,
   # address and about become short rows. Roll back: delete this line and redeploy.
   VITE_SHOP_RACKETS = "true"
+  # Our own tip videos (uploaded in the admin's Tip Videos page): a Tips row on home v3, and
+  # in My Week they replace YouTube's tip of the day. The /tips pages work either way.
+  # Roll back: delete this line and redeploy.
+  VITE_TIPS = "true"
   # Not a flag: the coach accounts whose classes home v3 tags "Tennis Plan class" (Paul's).
   VITE_TENNIS_PLAN_COACH_IDS = "26"
 
