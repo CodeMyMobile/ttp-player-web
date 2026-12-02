@@ -42,3 +42,30 @@ test("counter, waitlist wording and the post button", () => {
   assert.equal(postLabel(1), "Post and send 1 invite");
   assert.equal(postLabel(0), "Post match");
 });
+
+import { partnerDetail, partnerRows } from "./inviteModel";
+
+test("suggestions: played with most, then hit with", () => {
+  const player = (id: number, name: string) => ({ kind: "player" as const, id, name, avatarUrl: null, ntrp: null });
+  const rows = partnerRows(
+    [
+      { invitee: player(1, "Danny Eide"), together: 3 },
+      { invitee: player(2, "Liam Ortiz"), together: 10 },
+    ],
+    [
+      { id: 2, full_name: "Liam Ortiz", profile_picture: null, hit_connected: true },
+      { id: 1, full_name: "Danny Eide", profile_picture: null, hit_connected: false },
+      { id: 5, full_name: "Nina Park", profile_picture: "p.jpg", hit_connected: true },
+    ],
+  );
+  assert.deepEqual(
+    rows.map((row) => [row.invitee.name, partnerDetail(row)]),
+    [
+      ["Liam Ortiz", "10 matches together · Hit together"],
+      ["Danny Eide", "3 matches together"],
+      ["Nina Park", "Hit together"],
+    ],
+  );
+  assert.equal(rows[2].invitee.avatarUrl, "p.jpg");
+  assert.equal(partnerDetail({ ...rows[1], together: 1 }), "1 match together");
+});

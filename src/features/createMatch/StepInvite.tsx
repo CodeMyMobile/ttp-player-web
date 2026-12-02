@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, MessageSquare, Search, Users, X } from "lucide-react";
 
-import { getPlayedWith } from "../../api/playerHistory";
+import { getMyConnections, getPlayedWith } from "../../api/playerHistory";
 import { Avatar } from "../../components/Avatar";
 import { getMatchGroup, listMatchGroups } from "../../play-dates/services/matchGroups";
 import { searchPlayers } from "../../play-dates/services/matches";
@@ -19,6 +19,9 @@ import {
   looksLikePhone,
   normalizePhone,
   openSpots,
+  partnerDetail,
+  partnerRows,
+  type PartnerRow,
   readFailedTexts,
   toggleInvitee,
   waitlistLine,
@@ -76,31 +79,37 @@ export function useInviteGroups(refresh = 0) {
   return groups;
 }
 
-/** People the host has played with, most matches first (GET /players/:id/played-with). */
-function usePlayedWith(viewerId: number | null) {
-  const [rows, setRows] = useState<{ invitee: Invitee; together: number }[] | null>(null);
+/**
+ * People the host has played with (GET /players/:id/played-with, with match counts) and hit
+ * with (GET /players/me/connections): played with most first, then hit with.
+ */
+function usePlayPartners(viewerId: number | null) {
+  const [rows, setRows] = useState<PartnerRow[] | null>(null);
   useEffect(() => {
     if (!viewerId) {
       setRows([]);
       return undefined;
     }
     const controller = new AbortController();
-    getPlayedWith(viewerId, { signal: controller.signal, token: getStoredAuthToken() })
-      .then((response) =>
-        setRows(
+    const token = getStoredAuthToken();
+    Promise.all([
+      getPlayedWith(viewerId, { signal: controller.signal, token })
+        .then((response) =>
           response.playedWith
             .filter((player) => player.userId !== viewerId)
-            .sort((a, b) => b.matchCount - a.matchCount)
-            .slice(0, 8)
             .map((player) => ({
-              invitee: { kind: "player", id: player.userId, name: player.name, avatarUrl: player.avatarUrl, ntrp: player.ntrp } as Invitee,
+              invitee: { kind: "player" as const, id: player.userId, name: player.name, avatarUrl: player.avatarUrl, ntrp: player.ntrp },
               together: player.matchCount,
             })),
-        ),
-      )
-      .catch(() => {
-        if (!controller.signal.aborted) setRows([]);
-      });
+        )
+        .catch(() => []),
+      // Before ttp-api #511 is live this 404s: played-with alone, as before.
+      getMyConnections({ signal: controller.signal, token })
+        .then((list) => list.filter((row) => row.id !== viewerId))
+        .catch(() => []),
+    ]).then(([played, connections]) => {
+      if (!controller.signal.aborted) setRows(partnerRows(played, connections));
+    });
     return () => controller.abort();
   }, [viewerId]);
   return rows;
@@ -162,7 +171,7 @@ export function StepInvite({
   const [firstName, setFirstName] = useState("");
   const [results, setResults] = useState<Invitee[] | null>(null);
   const [failed, setFailed] = useState<FailedText[]>(() => readFailedTexts());
-  const playedWith = usePlayedWith(viewerId);
+  const partners = usePlayPartners(viewerId);
   const phoneMode = looksLikePhone(query);
   const phone = phoneMode ? normalizePhone(query) : "";
   const isPicked = (invitee: Invitee) => invites.some((existing) => inviteeKey(existing) === inviteeKey(invitee));
@@ -206,7 +215,7 @@ export function StepInvite({
 
   return (
     <div className="nm-when">
-      <label className="nm-search">
+      <label className="nm-search nm-search--pinned">
         <Search size={18} className="nm-search__icon" aria-hidden="true" />
         <input
           className="nm-search__input"
@@ -358,20 +367,18 @@ export function StepInvite({
             ) : null}
           </div>
 
-          {playedWith?.length ? (
+          {partners?.length ? (
             <div className="nm-group">
-              <p className="nm-group__label">You play with</p>
-              {playedWith.map(({ invitee, together }) =>
-                invitee.kind === "player" ? (
-                  <PersonRow
-                    key={invitee.id}
-                    invitee={invitee}
-                    detail={[`${together} match${together === 1 ? "" : "es"} together`, levelDetail(invitee)].filter(Boolean).join(" · ")}
-                    picked={isPicked(invitee)}
-                    onToggle={() => toggle(invitee)}
-                  />
-                ) : null,
-              )}
+              <p className="nm-group__label">{partners.some((row) => row.hit) ? "Played or hit with" : "You play with"}</p>
+              {partners.map((row) => (
+                <PersonRow
+                  key={row.invitee.id}
+                  invitee={row.invitee}
+                  detail={[partnerDetail(row), levelDetail(row.invitee)].filter(Boolean).join(" · ")}
+                  picked={isPicked(row.invitee)}
+                  onToggle={() => toggle(row.invitee)}
+                />
+              ))}
             </div>
           ) : null}
         </>

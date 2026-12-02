@@ -120,3 +120,45 @@ export const rememberFailedText = (phone: string, firstName: string, now = Date.
   writeFailedTexts([{ phone, firstName, at: now }, ...readFailedTexts(now).filter((row) => row.phone !== phone)]);
 
 export const forgetFailedText = (phone: string) => writeFailedTexts(readFailedTexts().filter((row) => row.phone !== phone));
+
+// ---- Who to suggest: people played or hit with ----
+
+export interface PartnerRow {
+  invitee: Invitee & { kind: "player" };
+  /** Matches played together; 0 for someone only hit with. */
+  together: number;
+  hit: boolean;
+}
+
+const PLAYED_SHOWN = 8;
+const HIT_SHOWN = 6;
+
+/**
+ * The invite step's suggestions: the people played with most (top 8), then people only hit
+ * with (an accepted hit request), most recent first (top 6). Someone both played and hit with
+ * is listed once, with both.
+ */
+export const partnerRows = (
+  played: { invitee: Invitee & { kind: "player" }; together: number }[],
+  connections: { id: number; full_name: string; profile_picture: string | null; hit_connected: boolean }[],
+): PartnerRow[] => {
+  const hitIds = new Set(connections.filter((row) => row.hit_connected).map((row) => row.id));
+  const top = [...played].sort((a, b) => b.together - a.together).slice(0, PLAYED_SHOWN);
+  const shown = new Set(top.map((row) => row.invitee.id));
+  const playedIds = new Set(played.map((row) => row.invitee.id));
+  const hitOnly = connections
+    .filter((row) => row.hit_connected && !playedIds.has(row.id) && !shown.has(row.id))
+    .slice(0, HIT_SHOWN)
+    .map((row) => ({
+      invitee: { kind: "player" as const, id: row.id, name: row.full_name || "Player", avatarUrl: row.profile_picture, ntrp: null },
+      together: 0,
+      hit: true,
+    }));
+  return [...top.map((row) => ({ ...row, hit: hitIds.has(row.invitee.id) })), ...hitOnly];
+};
+
+/** "10 matches together · Hit together", "1 match together", "Hit together". */
+export const partnerDetail = (row: PartnerRow) =>
+  [row.together ? `${row.together} match${row.together === 1 ? "" : "es"} together` : null, row.hit ? "Hit together" : null]
+    .filter(Boolean)
+    .join(" · ");

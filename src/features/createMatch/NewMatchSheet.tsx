@@ -79,13 +79,21 @@ interface PostJob {
   label: string;
 }
 
-/** The keyboard's height on phones (visualViewport), so the footer stays above it. */
+/**
+ * The keyboard on phones (visualViewport): its height, and how far the browser has panned the
+ * page up for it (iPhones do), so the sheet can fit what's still visible: the footer above the
+ * keyboard, the title still on screen.
+ */
 export function useKeyboardInset() {
-  const [inset, setInset] = useState(0);
+  const [state, setState] = useState({ inset: 0, top: 0 });
   useEffect(() => {
     const viewport = typeof window !== "undefined" ? window.visualViewport : null;
     if (!viewport) return undefined;
-    const update = () => setInset(Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop)));
+    const update = () => {
+      const inset = Math.max(0, Math.round(window.innerHeight - viewport.height - viewport.offsetTop));
+      const top = Math.max(0, Math.round(viewport.offsetTop));
+      setState((current) => (current.inset === inset && current.top === top ? current : { inset, top }));
+    };
     update();
     viewport.addEventListener("resize", update);
     viewport.addEventListener("scroll", update);
@@ -94,8 +102,18 @@ export function useKeyboardInset() {
       viewport.removeEventListener("scroll", update);
     };
   }, []);
-  return inset;
+  return state;
 }
+
+/**
+ * The sheet's position while the keyboard is up: from just below the visible top to just above
+ * the keyboard. A small inset (a browser bar, not a keyboard) only lifts the bottom.
+ */
+export const keyboardSheetStyle = (keyboard: { inset: number; top: number }) => {
+  if (keyboard.inset >= 120) return { top: keyboard.top + 8, bottom: keyboard.inset, height: "auto", maxHeight: "none" };
+  if (keyboard.inset > 0) return { bottom: keyboard.inset, maxHeight: `calc(92dvh - ${keyboard.inset}px)` };
+  return {};
+};
 
 function useCreateContext() {
   const [context, setContext] = useState<MatchCreateContext | null>(null);
@@ -756,8 +774,7 @@ export function NewMatchSheet({ onClose, prefill = null }: { onClose: () => void
         tabIndex={-1}
         style={{
           transform: drag ? `translateY(${drag}px)` : undefined,
-          bottom: keyboard || undefined,
-          maxHeight: keyboard ? `calc(92dvh - ${keyboard}px)` : undefined,
+          ...keyboardSheetStyle(keyboard),
         }}
       >
         <div className="nm-drag" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
