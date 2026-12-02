@@ -145,11 +145,14 @@ export function StepWhen({
   editing,
   onEditing,
   onChange,
+  single = false,
 }: {
   draft: MatchDraft;
   editing: number;
   onEditing: (index: number) => void;
   onChange: (patch: Partial<MatchDraft>) => void;
+  /** One time and no length (a league match): no "+ Add another time option", no How long. */
+  single?: boolean;
 }) {
   const times = draft.times;
   const current = times[editing] ?? times[0];
@@ -241,24 +244,26 @@ export function StepWhen({
         <TimeWheel value={current.time} label={multi ? `Start time for option ${editing + 1}` : "Start time"} onChange={(time) => setCurrent({ time })} />
       </div>
 
-      <div className="nm-group">
-        <p className="nm-group__label">How long?</p>
-        <div className="nm-seg" role="group" aria-label="How long">
-          {DURATIONS.map((minutes) => (
-            <button
-              key={minutes}
-              type="button"
-              className={`nm-seg__btn${draft.durationMinutes === minutes ? " nm-seg__btn--on" : ""}`}
-              aria-pressed={draft.durationMinutes === minutes}
-              onClick={() => onChange({ durationMinutes: minutes })}
-            >
-              {durationLabel(minutes)}
-            </button>
-          ))}
+      {single ? null : (
+        <div className="nm-group">
+          <p className="nm-group__label">How long?</p>
+          <div className="nm-seg" role="group" aria-label="How long">
+            {DURATIONS.map((minutes) => (
+              <button
+                key={minutes}
+                type="button"
+                className={`nm-seg__btn${draft.durationMinutes === minutes ? " nm-seg__btn--on" : ""}`}
+                aria-pressed={draft.durationMinutes === minutes}
+                onClick={() => onChange({ durationMinutes: minutes })}
+              >
+                {durationLabel(minutes)}
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {multi ? null : (
+      {multi || single ? null : (
         <button type="button" className="nm-chip-add nm-when__add" onClick={addOption}>
           + Add another time option
         </button>
