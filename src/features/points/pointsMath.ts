@@ -205,3 +205,21 @@ export const howToEarn = (summary: MatchPointsSummary | null | undefined, shopNa
   });
   return ways;
 };
+
+/**
+ * The full rules for match points, as ttp-api's matchPoints service applies them (the hourly
+ * sweep): only while a shop funds them.
+ */
+export const matchPointsRules = (summary: MatchPointsSummary | null | undefined): string[] => {
+  if (!summary?.enabled) return [];
+  const cap = num(summary.monthly_cap) || POINTS_CONFIG.monthlyMatchCap;
+  return [
+    "A match counts 24 hours after it starts, unless it was cancelled. No score is needed.",
+    "Singles needs at least 1 other player; doubles and group matches need at least 3.",
+    "Those players need their own account with a phone number, made at least 7 days before the match.",
+    "If anyone answers no to the \"Still on?\" text, the match doesn't count.",
+    "League matches don't earn match points.",
+    `Up to ${cap} matches a month earn points for hosting, and up to ${cap} for playing.`,
+    "We'll text you when your points land. A match cancelled later takes them back.",
+  ];
+};
