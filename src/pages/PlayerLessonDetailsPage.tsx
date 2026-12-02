@@ -49,6 +49,7 @@ import { getStoredAuthToken } from "../services/authToken";
 import { packageAllowsLessonCreditType, type LessonCreditType } from "../utils/lessonPricing";
 
 import "./PlayerLessonDetailsPage.css";
+import { Avatar } from "../components/Avatar";
 
 const normalizeLesson = (payload: Lesson | { lesson?: Lesson } | null | undefined): Lesson | null => {
   if (!payload) return null;
@@ -155,16 +156,6 @@ const getCoachProfileAvatarUrl = (profile: CoachProfileRecord | null) => {
   };
   const value = record.profilePicture ?? record.profile_picture ?? record.avatarUrl;
   return typeof value === "string" && value.trim() ? value.trim() : null;
-};
-
-const getInitials = (name: string) => {
-  const parts = name
-    .split(" ")
-    .map((part) => part.trim())
-    .filter(Boolean);
-  if (parts.length >= 2) return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
-  if (parts[0]) return parts[0].slice(0, 2).toUpperCase();
-  return "CO";
 };
 
 const getLocationTitle = (lesson: Lesson | null) => {
@@ -1388,13 +1379,7 @@ const PlayerLessonDetailsPage = () => {
                   <h2 className="player-lesson-details__section-label">Your coach</h2>
                   <div className="player-lesson-details__card">
                     <div className="player-lesson-details__coach-panel">
-                      {coachAvatarUrl ? (
-                        <img className="player-lesson-details__coach-avatar" src={coachAvatarUrl} alt="" />
-                      ) : (
-                        <span className="player-lesson-details__coach-avatar player-lesson-details__coach-avatar--placeholder" aria-hidden>
-                          {getInitials(coachName)}
-                        </span>
-                      )}
+                      <Avatar name={coachName} src={coachAvatarUrl} id={coachId} size={56} className="player-lesson-details__coach-avatar" decorative />
                       <div className="player-lesson-details__coach-meta">
                         <p className="player-lesson-details__coach-name">{coachName}</p>
                         <div className="player-lesson-details__coach-cert-list">

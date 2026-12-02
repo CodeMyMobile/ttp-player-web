@@ -39,6 +39,7 @@ import {
   type PackagePurchase,
 } from "../api/playerPackages";
 import { getPlayerStripePaymentMethods, type PlayerStripePaymentMethod } from "../api/playerStripe";
+import { Avatar } from "../components/Avatar";
 import MainLayout from "../components/MainLayout";
 import { colors, typography } from "../lib/theme";
 import { useAuth } from "../context/AuthContext";
@@ -1414,13 +1415,14 @@ const GroupLessonDetailsPage = () => {
                         <ul className="group-lesson-details__participants-list">
                           {participantRows.map((participant) => (
                             <li key={participant.id} className="group-lesson-details__participant">
-                              <span className="group-lesson-details__participant-avatar" aria-hidden>
-                                {participant.avatarUrl ? (
-                                  <img src={participant.avatarUrl} alt="" />
-                                ) : (
-                                  buildInitials(participant.name)
-                                )}
-                              </span>
+                              <Avatar
+                                className="group-lesson-details__participant-avatar"
+                                name={participant.name}
+                                src={participant.avatarUrl}
+                                id={participant.id}
+                                size={32}
+                                decorative
+                              />
                               <div className="group-lesson-details__participant-body">
                                 <span className="group-lesson-details__participant-name">{participant.name}</span>
                                 {participant.skillLevel || participant.focusArea ? (
@@ -1485,17 +1487,14 @@ const GroupLessonDetailsPage = () => {
                   <h2 className="group-lesson-details__section-label">Your coach</h2>
                   <div className="group-lesson-details__card">
                     <div className="group-lesson-details__coach-panel">
-                      {coachAvatar ? (
-                        <img
-                          className="group-lesson-details__coach-avatar"
-                          src={coachAvatar}
-                          alt=""
-                        />
-                      ) : (
-                        <span className="group-lesson-details__coach-avatar--placeholder" aria-hidden>
-                          {buildInitials(coachName)}
-                        </span>
-                      )}
+                      <Avatar
+                        className="group-lesson-details__coach-avatar"
+                        name={coachName}
+                        src={coachAvatar}
+                        id={lesson.coachId}
+                        size={52}
+                        decorative
+                      />
                       <div className="group-lesson-details__coach-meta">
                         <p className="group-lesson-details__coach-name">{coachName}</p>
                         <div className="group-lesson-details__coach-cert-list">
