@@ -624,6 +624,25 @@
   box-shadow: 0 0 0 2px #8b5cf6;
 }
 
+/*
+ * The invite steps' search stays at the top of the list while it scrolls (on a phone the
+ * keyboard can scroll the list, which used to slide the box up under the title). The white
+ * ring hides what scrolls past it.
+ */
+.nm-search--pinned {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  flex: none;
+  box-shadow: 0 0 0 8px #fff;
+}
+
+.nm-search--pinned:focus-within {
+  box-shadow:
+    0 0 0 2px #8b5cf6,
+    0 0 0 8px #fff;
+}
+
 .nm-search__icon {
   flex: none;
   color: #9ca3af;

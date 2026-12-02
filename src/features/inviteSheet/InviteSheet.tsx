@@ -33,7 +33,7 @@ import {
   toggleInvitee,
   type Invitee,
 } from "../createMatch/inviteModel";
-import { useKeyboardInset } from "../createMatch/NewMatchSheet";
+import { keyboardSheetStyle, useKeyboardInset } from "../createMatch/NewMatchSheet";
 import { GroupPicker, asPlayer, useInviteGroups, type InviteGroup } from "../createMatch/StepInvite";
 import {
   bundleOf,
@@ -568,7 +568,7 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
   } else {
     body = (
       <div className="nm-when">
-        <label className="nm-search">
+        <label className="nm-search nm-search--pinned">
           <Search size={18} className="nm-search__icon" aria-hidden="true" />
           <input
             className="nm-search__input"
@@ -720,8 +720,7 @@ export function InviteSheet({ matchId, onClose }: { matchId: number; onClose: ()
         tabIndex={-1}
         style={{
           transform: drag ? `translateY(${drag}px)` : undefined,
-          bottom: keyboard || undefined,
-          maxHeight: keyboard ? `calc(92dvh - ${keyboard}px)` : undefined,
+          ...keyboardSheetStyle(keyboard),
         }}
       >
         <div className="nm-drag" onTouchStart={onTouchStart} onTouchMove={onTouchMove} onTouchEnd={onTouchEnd}>
