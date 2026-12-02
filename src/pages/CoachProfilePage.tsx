@@ -121,6 +121,7 @@ import {
 import { isAppleMobileBrowser } from "../utils/homeScreenApp";
 import "./CoachProfilePage.css";
 import "../components/coaches/coaches.css";
+import { Avatar } from "../components/Avatar";
 
 const stripePublishableKey =
   import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ??
@@ -3645,11 +3646,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
 
                 <div className="coach-payment-modal__summary">
                   <div className="coach-payment-modal__summary-coach">
-                    {coachAvatar ? (
-                      <img src={coachAvatar} alt={coachName} className="coach-payment-modal__summary-avatar" />
-                    ) : (
-                      <span className="coach-payment-modal__summary-avatar coach-payment-modal__summary-avatar--fallback">{buildInitials(coachName)}</span>
-                    )}
+                    <Avatar name={coachName} src={coachAvatar} id={id} size={44} className="coach-payment-modal__summary-avatar" />
                     <div>
                       <div className="coach-payment-modal__summary-name">{coachName}</div>
                       <div className="coach-payment-modal__summary-title">{coachTitle}</div>
@@ -4097,11 +4094,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
               </button>
               <div className="coach-auth-sheet__handle" />
               <div className="coach-auth-sheet__coach">
-                {coachAvatar ? (
-                  <img src={coachAvatar} alt="" />
-                ) : (
-                  <span>{buildInitials(coachName)}</span>
-                )}
+                <Avatar name={coachName} src={coachAvatar} id={id} size={46} decorative />
                 <div>
                   <small>{authPromptIntent === "message" ? "You’re messaging" : "You’re booking with"}</small>
                   <strong>{coachName}</strong>
@@ -4314,13 +4307,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
                 <div className="coach-profile-compact-bar">
                   <div className="coach-profile-compact-bar__identity">
                     <div className="coach-profile-compact-bar__avatar-wrap">
-                      {coachAvatar ? (
-                        <img src={coachAvatar} alt={coachName} className="coach-profile-compact-bar__avatar" />
-                      ) : (
-                        <div className="coach-profile-compact-bar__avatar coach-profile-compact-bar__avatar--fallback">
-                          {buildInitials(coachName)}
-                        </div>
-                      )}
+                      <Avatar name={coachName} src={coachAvatar} id={id} size={40} className="coach-profile-compact-bar__avatar" />
                       <span className="coach-profile-compact-bar__verified-badge" aria-label="Verified coach">
                         <CheckCircle2 size={8} />
                       </span>
@@ -4367,11 +4354,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
               <section className="coach-hero-m" aria-label="Coach overview">
                 <div className="coach-hero-m__row">
                   <div className="coach-hero-m__avatar">
-                    {coachAvatar ? (
-                      <img src={coachAvatar} alt={coachName} />
-                    ) : (
-                      <span className="coach-hero-m__avatar-fallback">{buildInitials(coachName)}</span>
-                    )}
+                    <Avatar name={coachName} src={coachAvatar} id={id} size={78} />
                   </div>
                   <div className="coach-hero-m__id">
                     <div className="coach-hero-name-row">
@@ -4436,11 +4419,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
               <section className="coach-profile-hero-v2">
                 <div className="coach-profile-hero-v2__identity">
                   <div className="coach-profile-hero-v2__avatar-wrap">
-                    {coachAvatar ? (
-                      <img src={coachAvatar} alt={coachName} className="coach-profile-hero-v2__avatar" />
-                    ) : (
-                      <div className="coach-profile-hero-v2__avatar coach-profile-hero-v2__avatar--fallback">{buildInitials(coachName)}</div>
-                    )}
+                    <Avatar name={coachName} src={coachAvatar} id={id} size={96} className="coach-profile-hero-v2__avatar" />
                     <span className="coach-profile-verified-badge" aria-label="Verified coach">
                       <CheckCircle2 size={18} />
                     </span>
@@ -4767,7 +4746,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
               ) : (
                 <div className="coach-booking-step">
                   <div className="coach-booking-step__coach-card">
-                    {coachAvatar ? <img src={coachAvatar} alt="" /> : <span>{buildInitials(coachName)}</span>}
+                    <Avatar name={coachName} src={coachAvatar} id={id} size={56} decorative />
                     <div>
                       <p>Request lessons with {coachName}</p>
                       <strong>A few questions so {coachFirstName} knows what you're looking for</strong>
@@ -4904,7 +4883,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
               {bookingStep === "about" ? (
                 <div className="coach-booking-step">
                   <div className="coach-booking-step__coach-card">
-                    {coachAvatar ? <img src={coachAvatar} alt="" /> : <span>{buildInitials(coachName)}</span>}
+                    <Avatar name={coachName} src={coachAvatar} id={id} size={56} decorative />
                     <div>
                       <p>Your first lesson with {coachName}</p>
                       <strong>Help {coachFirstName} prepare for your session</strong>
@@ -5029,7 +5008,7 @@ const CoachProfilePage = ({ bookMode = false }: { bookMode?: boolean } = {}) => 
                     return (
                       <>
                   <div className="coach-booking-step__coach-card">
-                    {coachAvatar ? <img src={coachAvatar} alt="" /> : <span>{buildInitials(coachName)}</span>}
+                    <Avatar name={coachName} src={coachAvatar} id={id} size={56} decorative />
                     <div>
                       <strong>{coachName}</strong>
                       <p>{certifications[0] ?? coachTitle}</p>

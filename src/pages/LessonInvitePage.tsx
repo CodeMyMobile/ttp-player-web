@@ -28,6 +28,7 @@ import { decideInviteNextAction, extractInviteTokenFromRoute } from "../utils/le
 import { useLessonInviteStepMachine } from "../hooks/useLessonInviteStepMachine";
 
 import "./LessonInvitePage.css";
+import { Avatar } from "../components/Avatar";
 
 type InviteStatusCode =
   | "expired"
@@ -1064,8 +1065,8 @@ const LessonInvitePage = () => {
 
         <div className="lesson-invite-content">
           <section className="lesson-invite-coach-card">
-            <div className={`lesson-invite-coach-avatar${preview.coachProfilePicture ? " lesson-invite-coach-avatar--image" : ""}`}>
-              {preview.coachProfilePicture ? <img src={preview.coachProfilePicture} alt={`${preview.coachName} profile`} /> : preview.coachInitials}
+            <div className="lesson-invite-coach-avatar lesson-invite-coach-avatar--image">
+              <Avatar name={preview.coachName} src={preview.coachProfilePicture} size={54} style={{ borderRadius: 14 }} alt={`${preview.coachName} profile`} />
             </div>
             <div className="lesson-invite-coach-info">
               <div className="lesson-invite-coach-label">Your Coach</div>
