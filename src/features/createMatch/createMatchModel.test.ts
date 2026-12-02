@@ -74,3 +74,54 @@ test("steps: private adds the invite step; a blank draft isn't worth asking abou
   assert.equal(draftTouched(blankDraft()), false);
   assert.equal(draftTouched({ ...blankDraft(), format: "singles" }), true);
 });
+
+import {
+  dayStrip,
+  defaultPlayers,
+  defaultTime,
+  hasDuplicateTimes,
+  isAhead,
+  playersLabel,
+  timeChipLabel,
+  timeRange,
+  timeSlots,
+  whenLine,
+} from "./createMatchModel";
+
+test("players: fixed for singles and doubles; dingles and round robin from the last one of that format, else 8, kept to 3–16", () => {
+  assert.equal(defaultPlayers("singles", { singles: 6 }), 2);
+  assert.equal(defaultPlayers("doubles"), 4);
+  assert.equal(defaultPlayers("dingles"), 8);
+  assert.equal(defaultPlayers("dingles", { dingles: 10 }), 10);
+  assert.equal(defaultPlayers("round_robin", { round_robin: 40 }), 16);
+  assert.equal(defaultPlayers("round_robin", { round_robin: 2 }), 3);
+  assert.equal(playersLabel(8), "8 players (you + 7)");
+});
+
+test("when: the day strip, the 30-minute slots, and where the time starts", () => {
+  const now = new Date(2026, 11, 1, 9, 20); // Tue Dec 1, 9:20 AM
+  const strip = dayStrip(now);
+  assert.equal(strip.length, 7);
+  assert.deepEqual(strip[0], { date: "2026-12-01", label: "Today", day: 1 });
+  assert.equal(strip[4].label, "Sat");
+  const slots = timeSlots();
+  assert.equal(slots[0], "06:00");
+  assert.equal(slots.at(-1), "22:00");
+  assert.equal(slots.length, 33);
+  assert.deepEqual(defaultTime(null, now), { date: "2026-12-01", time: "10:00" });
+  assert.deepEqual(defaultTime("18:00", now), { date: "2026-12-01", time: "18:00" });
+  assert.deepEqual(defaultTime("08:00", now), { date: "2026-12-02", time: "08:00" });
+  assert.deepEqual(defaultTime(null, new Date(2026, 11, 1, 22, 30)), { date: "2026-12-02", time: "18:00" });
+  assert.equal(isAhead({ date: "2026-12-01", time: "09:00" }, now), false);
+  assert.equal(isAhead({ date: "2026-12-01", time: "09:30" }, now), true);
+});
+
+test("when: labels, ranges and duplicate options", () => {
+  assert.equal(timeChipLabel({ date: "2026-12-05", time: "15:00" }), "Sat 5 · 3:00 PM");
+  assert.equal(timeChipLabel({ date: "2026-12-06", time: "10:30" }), "Sun 6 · 10:30 AM");
+  assert.equal(timeRange("15:00", 120), "3:00–5:00 PM");
+  assert.equal(timeRange("11:00", 120), "11:00 AM–1:00 PM");
+  assert.equal(whenLine({ date: "2026-12-05", time: "15:00" }, 120), "Sat, Dec 5 · 3:00–5:00 PM");
+  assert.equal(hasDuplicateTimes([{ date: "2026-12-05", time: "15:00" }, { date: "2026-12-05", time: "15:00" }]), true);
+  assert.equal(hasDuplicateTimes([{ date: "2026-12-05", time: "15:00" }, { date: "2026-12-06", time: "15:00" }]), false);
+});

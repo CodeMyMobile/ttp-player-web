@@ -38,10 +38,12 @@ export interface MatchCreateContext {
   nearby: NearbyCourt[];
   /** "15:00" on the venue's clock, or null. */
   usual_start: string | null;
+  /** Per format ("dingles", "round_robin"), the players in the host's last match of it. */
+  player_limits: Record<string, number>;
   points: MatchPointsSummary;
 }
 
-export const EMPTY_CREATE_CONTEXT: MatchCreateContext = { play_again: [], your_courts: [], nearby: [], usual_start: null, points: { enabled: false } };
+export const EMPTY_CREATE_CONTEXT: MatchCreateContext = { play_again: [], your_courts: [], nearby: [], usual_start: null, player_limits: {}, points: { enabled: false } };
 
 export const getMatchCreateContext = (position: { latitude: number; longitude: number } | null, signal?: AbortSignal) =>
   request<MatchCreateContext>("/player/match-create-context", {

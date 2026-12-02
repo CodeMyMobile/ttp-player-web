@@ -20,8 +20,8 @@ export interface FormatOption {
 export const FORMATS: FormatOption[] = [
   { key: "singles", label: "Singles", badge: "1v1", sub: "2 players", players: 2, apiFormat: "Singles" },
   { key: "doubles", label: "Doubles", badge: "2v2", sub: "4 players", players: 4, apiFormat: "Doubles" },
-  { key: "dingles", label: "Dingles", badge: "3+", sub: "Group rotation", players: 4, apiFormat: "Dingles" },
-  { key: "round_robin", label: "Round robin", badge: "RR", sub: "Group, switch partners", players: 6, apiFormat: "Round Robin" },
+  { key: "dingles", label: "Dingles", badge: "3+", sub: "Group rotation", players: 8, apiFormat: "Dingles" },
+  { key: "round_robin", label: "Round robin", badge: "RR", sub: "Group, switch partners", players: 8, apiFormat: "Round Robin" },
 ];
 
 export const formatOption = (key: FormatKey | null | undefined) => FORMATS.find((format) => format.key === key) ?? null;
@@ -197,3 +197,112 @@ export const playAgainLabels = (match: PlayAgainMatch): { title: string; detail:
 export type StepKey = "what" | "when" | "where" | "who" | "invite" | "review";
 export const stepsFor = (draft: MatchDraft): StepKey[] =>
   draft.type === "private" ? ["what", "when", "where", "who", "invite", "review"] : ["what", "when", "where", "who", "review"];
+
+/** Dingles and round robins take 3 to 16 players (the host included); singles and doubles are fixed. */
+export const PLAYER_RANGE = { min: 3, max: 16 } as const;
+export const hasPlayerChoice = (format: FormatKey | null) => format === "dingles" || format === "round_robin";
+
+/**
+ * The starting player count for a format: fixed for singles (2) and doubles (4); for dingles and
+ * round robins, the host's last match of that format (the create context's player_limits),
+ * kept to 3–16, else 8.
+ */
+export const defaultPlayers = (format: FormatKey, lastLimits: Record<string, number> = {}): number => {
+  const option = formatOption(format);
+  if (!hasPlayerChoice(format)) return option?.players ?? 4;
+  const last = Number(lastLimits[format]);
+  return Number.isInteger(last) && last > 0 ? Math.min(PLAYER_RANGE.max, Math.max(PLAYER_RANGE.min, last)) : option?.players ?? 8;
+};
+
+/** "8 players (you + 7)". */
+export const playersLabel = (count: number) => `${count} players (you + ${count - 1})`;
+
+// ---- When ----
+
+export const MAX_TIME_OPTIONS = 3;
+export const DURATIONS = [60, 90, 120, 180] as const;
+export const FIRST_SLOT = "06:00";
+export const LAST_SLOT = "22:00";
+
+export const toDateKey = dateKey;
+
+export const parseDateKey = (key: string) => {
+  const [year, month, day] = key.split("-").map(Number);
+  return new Date(year, (month || 1) - 1, day || 1);
+};
+
+/** Today and the next 6 days: { date, label ("Today", "Wed"), day (5) }. */
+export const dayStrip = (now = new Date()) =>
+  Array.from({ length: 7 }, (_, add) => {
+    const day = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add);
+    return {
+      date: dateKey(day),
+      label: add === 0 ? "Today" : day.toLocaleDateString("en-US", { weekday: "short" }),
+      day: day.getDate(),
+    };
+  });
+
+/** 6:00 AM to 10:00 PM in 30-minute steps, as "HH:MM". */
+export const timeSlots = (): string[] => {
+  const slots: string[] = [];
+  for (let minutes = 6 * 60; minutes <= 22 * 60; minutes += 30) slots.push(`${pad(Math.floor(minutes / 60))}:${pad(minutes % 60)}`);
+  return slots;
+};
+
+const minutesOf = (time: string) => {
+  const [hour, minute] = time.split(":").map(Number);
+  return (hour || 0) * 60 + (minute || 0);
+};
+
+/** Whether a date and time is still ahead of now (the browser's clock). */
+export const isAhead = (choice: TimeChoice, now = new Date()) => {
+  const day = parseDateKey(choice.date);
+  day.setMinutes(minutesOf(choice.time));
+  return day.getTime() > now.getTime();
+};
+
+/**
+ * Where the first time starts: the host's usual start time when it's still ahead today (else
+ * tomorrow at it), otherwise the next whole hour today (tomorrow at 6 PM once it's past 10 PM).
+ */
+export const defaultTime = (usualStart: string | null, now = new Date()): TimeChoice => {
+  const today = dateKey(now);
+  const tomorrow = dateKey(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1));
+  const slots = timeSlots();
+  if (usualStart && slots.includes(usualStart)) {
+    return isAhead({ date: today, time: usualStart }, now) ? { date: today, time: usualStart } : { date: tomorrow, time: usualStart };
+  }
+  const nextHour = now.getHours() + 1;
+  if (nextHour < 6) return { date: today, time: FIRST_SLOT };
+  if (nextHour > 22) return { date: tomorrow, time: "18:00" };
+  return { date: today, time: `${pad(nextHour)}:00` };
+};
+
+/** "Sat 5 · 3:00 PM", for an option's chip. */
+export const timeChipLabel = (choice: TimeChoice) => {
+  const day = parseDateKey(choice.date);
+  return `${day.toLocaleDateString("en-US", { weekday: "short" })} ${day.getDate()} · ${shortClock(choice.time).replace(/^(\d+) /, "$1:00 ")}`;
+};
+
+/** "3:00–5:00 PM", or "11:00 AM–1:00 PM". */
+export const timeRange = (time: string, minutes: number) => {
+  const end = minutesOf(time) + minutes;
+  const endTime = `${pad(Math.floor(end / 60) % 24)}:${pad(end % 60)}`;
+  const full = (value: string) => shortClock(value).replace(/^(\d+) /, "$1:00 ");
+  const [startClock, startPeriod] = full(time).split(" ");
+  const [endClock, endPeriod] = full(endTime).split(" ");
+  return startPeriod === endPeriod ? `${startClock}–${endClock} ${endPeriod}` : `${startClock} ${startPeriod}–${endClock} ${endPeriod}`;
+};
+
+/** "Sat, Dec 5 · 3:00–5:00 PM". */
+export const whenLine = (choice: TimeChoice, minutes: number) => {
+  const day = parseDateKey(choice.date).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return `${day} · ${timeRange(choice.time, minutes)}`;
+};
+
+/** The same day and time twice can't be two options. */
+export const hasDuplicateTimes = (times: TimeChoice[]) =>
+  new Set(times.map((choice) => `${choice.date} ${choice.time}`)).size !== times.length;
+
+/** "1h", "1.5h", "2h", "3h". */
+export const durationLabel = (minutes: number) => shortLength(minutes);
