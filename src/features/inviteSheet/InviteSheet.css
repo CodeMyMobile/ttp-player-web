@@ -228,3 +228,95 @@
 .inv-menu__item .nm-option__sub {
   white-space: normal;
 }
+
+/* Invite players | Text a group */
+.inv-tabs {
+  display: flex;
+  flex: none;
+  margin: 0 20px 14px;
+  padding: 3px;
+  border-radius: 12px;
+  background: #eef0f4;
+}
+
+.inv-tab {
+  flex: 1;
+  min-height: 44px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 500;
+  color: #4b5563;
+  cursor: pointer;
+}
+
+.inv-tab--on {
+  background: #fff;
+  font-weight: 600;
+  color: #111827;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.08);
+}
+
+.inv-lead {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #374151;
+}
+
+.inv-radio {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 8px;
+  padding: 10px 14px;
+  border: 1px solid #e5e7eb;
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.inv-radio--on {
+  border-color: #6d28d9;
+  background: #f5f3ff;
+}
+
+.inv-radio:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.inv-radio__dot {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border: 2px solid #d1d5db;
+  border-radius: 50%;
+}
+
+.inv-radio__dot--on {
+  border: 7px solid #6d28d9;
+}
+
+.inv-message {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f4f5f8;
+  font-size: 14px;
+  line-height: 1.45;
+  color: #111827;
+}
+
+.inv-tab:focus-visible,
+.inv-radio:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}

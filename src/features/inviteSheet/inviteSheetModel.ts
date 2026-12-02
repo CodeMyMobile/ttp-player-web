@@ -48,18 +48,41 @@ const inviteeId = (row: Row) => {
 
 const LEFT = /^(left|removed|cancel+ed|withdrawn|expired)$/i;
 
-/**
- * Who isn't offered again: the host, everyone in the match, and everyone already invited,
- * whatever they answered (a "no" isn't asked twice).
- */
-export const excludedIds = (bundle: MatchBundle): Set<number> => {
+const DECLINED = /declin|reject/i;
+
+/** The host and everyone in the match now. */
+export const inMatchIds = (bundle: MatchBundle): Set<number> => {
   const ids = new Set<number>();
   const host = positiveId(bundle.match.host_id) ?? positiveId(bundle.match.hostId);
   if (host) ids.add(host);
   for (const row of bundle.participants) {
     const status = String(row.status ?? "");
     const id = participantId(row);
-    if (id && !LEFT.test(status)) ids.add(id);
+    if (id && !LEFT.test(status) && !/^(pending|invited)$/i.test(status) && !DECLINED.test(status)) ids.add(id);
+  }
+  return ids;
+};
+
+/** Everyone who said no to an invite to this match. */
+export const declinedIds = (bundle: MatchBundle): Set<number> => {
+  const ids = new Set<number>();
+  for (const row of bundle.invitees) {
+    const id = inviteeId(row);
+    const status = String(row.status ?? row.invite_status ?? row.state ?? "");
+    if (id && (DECLINED.test(status) || row.rejected === true)) ids.add(id);
+  }
+  return ids;
+};
+
+/**
+ * Who isn't offered again: the host, everyone in the match, and everyone already invited,
+ * whatever they answered (a "no" isn't asked twice).
+ */
+export const excludedIds = (bundle: MatchBundle): Set<number> => {
+  const ids = inMatchIds(bundle);
+  for (const row of bundle.participants) {
+    const id = participantId(row);
+    if (id && !LEFT.test(String(row.status ?? ""))) ids.add(id);
   }
   for (const row of bundle.invitees) {
     const id = inviteeId(row);
@@ -112,3 +135,67 @@ export const sendLabel = (count: number) => (count ? `Send ${count} invite${coun
 
 /** The toast on the match page after sending. */
 export const sentToast = (count: number) => `${count} invite${count === 1 ? "" : "s"} sent. We'll let you know when someone says yes.`;
+
+// ---- Text a group (docs/Invite2) ----
+
+/**
+ * Who in a group gets the heads-up: not the host, not anyone in, not anyone who said no
+ * (POST /notify doesn't skip them, so the sheet sends ids rather than the group), and not
+ * anyone already texted about this match (the API never texts twice).
+ */
+export const groupRecipients = (
+  members: number[],
+  bundle: MatchBundle,
+  texted: ReadonlySet<number>,
+): { total: number; alreadyIn: number; saidNo: number; texted: number; ids: number[] } => {
+  const inMatch = inMatchIds(bundle);
+  const declined = declinedIds(bundle);
+  const unique = [...new Set(members)];
+  const ids = unique.filter((id) => !inMatch.has(id) && !declined.has(id) && !texted.has(id));
+  return {
+    total: unique.length,
+    alreadyIn: unique.filter((id) => inMatch.has(id)).length,
+    saidNo: unique.filter((id) => !inMatch.has(id) && declined.has(id)).length,
+    texted: unique.filter((id) => !inMatch.has(id) && !declined.has(id) && texted.has(id)).length,
+    ids,
+  };
+};
+
+/** "10 players · 2 already in", plus who said no or was already texted when there are any. */
+export const groupOptionLine = (counts: { total: number; alreadyIn: number; saidNo: number; texted: number }) =>
+  [
+    `${counts.total} player${counts.total === 1 ? "" : "s"}`,
+    counts.alreadyIn ? `${counts.alreadyIn} already in` : null,
+    counts.saidNo ? `${counts.saidNo} said no` : null,
+    counts.texted ? `${counts.texted} already texted` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+/** The API sends at most 30 heads-ups per match. */
+export const NOTIFY_LIMIT = 30;
+
+/** "Text 8 players", "Text 1 player". */
+export const textLabel = (count: number) => (count ? `Text ${count} player${count === 1 ? "" : "s"}` : "Nobody new to text");
+
+const startForText = (match: Row): string | null => {
+  const start = matchStart(match);
+  if (!start) return null;
+  const zone = matchTimeZone(match);
+  const options = zone ? { timeZone: zone } : {};
+  const day = new Intl.DateTimeFormat("en-US", { month: "short", day: "numeric", ...options }).format(start);
+  const clock = new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", ...options }).format(start);
+  return `${day}, ${clock}`;
+};
+
+/**
+ * The heads-up as the API writes it (ttp-api routes/matches.js POST /:id/notify): "Paul
+ * thought you might want to join this match: Dingles, Dec 5, 3:00 PM at Penmar. Tap to view:
+ * {link}". Each person's link is their own.
+ */
+export const notifyPreview = (match: Row, hostFirstName: string | null, link: string) => {
+  const when = startForText(match);
+  const format = String(match.match_format ?? "") || "Match";
+  const place = String(match.location_text ?? "");
+  return `${hostFirstName || "A player"} thought you might want to join this match: ${format}${when ? `, ${when}` : ""} at ${place}. Tap to view: ${link}`;
+};
