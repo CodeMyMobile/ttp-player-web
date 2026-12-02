@@ -39,6 +39,8 @@ import LessonInvitePage from "./pages/LessonInvitePage";
 import CoachProfilePage from "./pages/CoachProfilePage";
 import TipsPage from "./pages/TipsPage";
 import TipPage from "./pages/TipPage";
+import TipPlayerRoute from "./features/tips/TipPlayerRoute";
+import { tipOverlayBackground } from "./features/tips/tipOverlay";
 import PlayerProfilePage from "./pages/PlayerProfilePage";
 import PublicProfilePage from "./pages/PublicProfilePage";
 import HitRequestPage from "./pages/HitRequestPage";
@@ -363,8 +365,25 @@ const LogResultProtectedPageRoute = ({ children }) => (
   </ProtectedRoute>
 );
 
-const AppRoutes = () => (
-  <Routes>
+// A tip opened from a page plays full screen over it: the page keeps rendering from the
+// location it came from (features/tips/tipOverlay) while the URL is /tips/:slug.
+const AppRoutes = () => {
+  const location = useLocation();
+  const background = tipOverlayBackground(location);
+  return (
+    <>
+      <AppPageRoutes location={background ?? location} />
+      {background ? (
+        <Routes>
+          <Route path="/tips/:slug" element={<TipPlayerRoute />} />
+        </Routes>
+      ) : null}
+    </>
+  );
+};
+
+const AppPageRoutes = ({ location }) => (
+  <Routes location={location}>
     <Route
       path="/login"
       element={(
@@ -910,7 +929,8 @@ const AppRoutes = () => (
 
 const ScrollToTop = () => {
   const location = useLocation();
-  const scrollResetKey = getScrollResetKey(location);
+  // Opening or closing a tip over a page isn't a new page: no jump to the top.
+  const scrollResetKey = getScrollResetKey(tipOverlayBackground(location) ?? location);
   const previousScrollResetKey = useRef(scrollResetKey);
 
   useEffect(() => {

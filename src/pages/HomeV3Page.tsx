@@ -5,6 +5,7 @@ import { ShortcutRow } from "../components/homeV3/ShortcutRow";
 import { UpNextCard } from "../components/homeV3/UpNextCard";
 import { ComingUp, useComingUp } from "../components/homeV3/ComingUp";
 import { TipsRow, useHomeTips } from "../components/homeV3/TipsRow";
+import { tipTeaser } from "../features/tips/tipsModel";
 import { LessonsAndCoaches } from "../components/homeV3/LessonsAndCoaches";
 import { homeCoachRows, homeLessonRows, tennisPlanCoachIds } from "../components/homeV3/lessonsModel";
 import { useHomeCoaches } from "../components/homeV3/useHomeCoaches";
@@ -115,6 +116,20 @@ export default function HomeV3Page() {
   const comingUp = useComingUp(Boolean(viewerId));
   // Tips: our own tip videos (VITE_TIPS), once any are published.
   const tips = useHomeTips(isTipsEnabled());
+  // Up next's tip before a match: one that suits its format, not yet watched.
+  const hero = upNextEntries.hero;
+  const teaser = useMemo(() => {
+    if (!hero) return null;
+    const raw = (hero.item.raw && typeof hero.item.raw === "object" ? hero.item.raw : {}) as Record<string, unknown>;
+    return tipTeaser(
+      {
+        source: hero.item.source,
+        startsAt: hero.item.time.kind === "fixed" ? hero.item.time.startsAt : null,
+        matchFormat: raw.match_format ?? raw.format,
+      },
+      tips,
+    );
+  }, [hero, tips]);
 
   return (
     <div className="player-home home-v3">
@@ -123,7 +138,7 @@ export default function HomeV3Page() {
       <ShortcutRow shopPath={points.shopPath} />
 
       <main className="home-v3__main" aria-label="Home">
-        <UpNextCard card={upNext} loading={week.loading} />
+        <UpNextCard card={upNext} loading={week.loading} teaser={teaser} />
         <YourLeague rows={leagueRows} loading={seasonsLoading} latest={latest} />
         <YourRacket racket={racket} pointsOff={pointsOff} />
         <YourCircle
