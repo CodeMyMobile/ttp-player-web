@@ -22,6 +22,7 @@ const FLAG_OVERRIDES = {
   homev3: "ttp_flag_home_v3",
   shoprackets: "ttp_flag_shop_rackets",
   tips: "ttp_flag_tips",
+  createv2: "ttp_flag_create_v2",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -95,6 +96,11 @@ export const isHomePointsEnabled = () =>
 // booking at /<shop>/restring. Default OFF; ?shopbooking=1 turns it on for one browser.
 export const isShopBookingV2Enabled = () =>
   truthy(import.meta.env?.VITE_SHOP_BOOKING_V2) || isOverridden(FLAG_OVERRIDES.shopbooking);
+
+// VITE_CREATE_V2 gates the New match bottom sheet (features/createMatch): one question per step
+// over the current page, opened by the + button and AppNav's New match. Off: the full-page
+// flow (/create). Default OFF; ?createv2=1 turns it on for one browser.
+export const isCreateV2Enabled = () => truthy(import.meta.env?.VITE_CREATE_V2) || isOverridden(FLAG_OVERRIDES.createv2);
 
 // VITE_TIPS gates our own tip videos (ttp-api /tips, uploaded in the admin) on home v3 (a
 // row of thumbnails) and in My Week (they replace YouTube's tip of the day once any are
