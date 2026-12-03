@@ -6,6 +6,8 @@ import {
   amountDueCents,
   checkoutErrorText,
   checkoutItems,
+  expressElementsOptions,
+  expressPayState,
   choiceComplete,
   chooseString,
   clampTension,
@@ -18,6 +20,7 @@ import {
   stringOptions,
   summaryRows,
   tensionRange,
+  walletReturnUrl,
   type ShopQuote,
 } from "./shopCheckoutModel";
 
@@ -223,4 +226,56 @@ test("Unstrung in the link: s=unstrung, no gauge or tension; dropped where it is
   assert.deepEqual(resolveChoice([hyperG], UNSTRUNG, true), UNSTRUNG);
   assert.deepEqual(resolveChoice([hyperG], UNSTRUNG, false), NO_STRING);
   assert.equal(checkoutErrorText({ status: 400, data: { detail: "unstrung_with_string" } }), "Choose a string or Unstrung, not both.");
+});
+
+// ---- Apple Pay / Google Pay (ttp-api #535's quote.payment) ----
+
+const payable: ShopQuote = { ...quote, payment: { on_behalf_of: "acct_shop123", payment_method_types: ["card", "link"] } };
+
+test("wallet Elements options: the amount due after points, USD, the payment intent's method types and shop account", () => {
+  assert.deepEqual(expressElementsOptions(payable), {
+    mode: "payment",
+    amount: 28250,
+    currency: "usd",
+    paymentMethodTypes: ["card", "link"],
+    onBehalfOf: "acct_shop123",
+  });
+  // Points come off: the wallet is charged what's left.
+  const withPoints: ShopQuote = { ...payable, pricing: { ...payable.pricing, wallet_points_used: 100, wallet_points_cents: 500, amount_due_cents: 27750 } };
+  assert.equal(expressElementsOptions(withPoints)?.amount, 27750);
+  // The shop is the platform: no onBehalfOf at all (not an empty string).
+  const platform = expressElementsOptions({ ...payable, payment: { on_behalf_of: null, payment_method_types: ["card", "link"] } });
+  assert.equal(platform && "onBehalfOf" in platform, false);
+});
+
+test("wallet Elements options: none for an older API, no method types, or nothing to pay", () => {
+  assert.equal(expressElementsOptions(null), null);
+  assert.equal(expressElementsOptions(quote), null);
+  assert.equal(expressElementsOptions({ ...payable, payment: { on_behalf_of: "acct_shop123", payment_method_types: [] } }), null);
+  assert.equal(expressElementsOptions({ ...payable, payment: { on_behalf_of: "acct_shop123" } }), null);
+  const allPoints: ShopQuote = { ...payable, pricing: { ...payable.pricing, amount_due_cents: 0 } };
+  assert.equal(expressElementsOptions(allPoints), null);
+});
+
+test("wallet button: shown only signed in, with a complete choice, a payable quote and the card step closed", () => {
+  const base = { signedIn: true, quote: payable, complete: true, quoting: false, busy: false, cardStepOpen: false };
+  assert.equal(expressPayState(base), "ready");
+  assert.equal(expressPayState({ ...base, signedIn: false }), "hidden");
+  assert.equal(expressPayState({ ...base, quote: null }), "hidden");
+  assert.equal(expressPayState({ ...base, complete: false }), "hidden");
+  assert.equal(expressPayState({ ...base, cardStepOpen: true }), "hidden");
+  // An older API (no quote.payment) → no button.
+  assert.equal(expressPayState({ ...base, quote }), "hidden");
+  // Points pay it all → the existing no-card path, no wallet.
+  assert.equal(expressPayState({ ...base, quote: { ...payable, pricing: { ...payable.pricing, amount_due_cents: 0 } } }), "hidden");
+  // Re-quoting or paying: stays in place, can't be tapped.
+  assert.equal(expressPayState({ ...base, quoting: true }), "waiting");
+  assert.equal(expressPayState({ ...base, busy: true }), "waiting");
+});
+
+test("a wallet payment's bank redirect comes back to the order, like the card step", () => {
+  assert.equal(
+    walletReturnUrl({ origin: "https://app.thetennisplan.com", pathname: "/", search: "" }, "#/shop/orders/41"),
+    "https://app.thetennisplan.com/#/shop/orders/41",
+  );
 });

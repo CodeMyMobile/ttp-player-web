@@ -10,6 +10,7 @@ import { createCheckoutOrder, listSavedPaymentMethods, quoteCheckout } from "../
 import { normalizePaymentMethods } from "../../restringing/playerFlow.js";
 import { StripePaymentForm } from "../../restringing/stripeCheckout.jsx";
 import { stripePromise } from "../../restringing/stripeClient.js";
+import ShopExpressPay, { type ExpressConfirm } from "./ShopExpressPay";
 import { shopOrderPath } from "./shopPaths";
 import { weightLabel } from "./shopProductModel";
 import {
@@ -25,6 +26,8 @@ import {
   chooseString,
   clampTension,
   errorCode,
+  expressElementsOptions,
+  expressPayState,
   findString,
   money,
   payLabel,
@@ -37,6 +40,7 @@ import {
   summaryRows,
   tensionRange,
   unstrungAvailable,
+  walletReturnUrl,
   type ShopQuote,
   type StringChoice,
 } from "./shopCheckoutModel";
@@ -70,7 +74,8 @@ interface Props {
  * the summary and "Pay $X". Every amount comes from the API: the product's prices before sign-in, then POST /player/restringing/quote, which runs
  * the same pricing as the charge, so Pay shows exactly what the card is charged. Paying uses the
  * restring checkout's path: POST /player/restringing/checkout, then Stripe (a saved card, or the
- * Payment Element for a new one).
+ * Payment Element for a new one). Apple Pay / Google Pay sit on top (ShopExpressPay, ttp-api #535):
+ * the wallet sheet shows the quote's amount, and the order is placed only when the player confirms.
  */
 export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoice, onClose }: Props) {
   const navigate = useNavigate();
@@ -95,6 +100,8 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
   const [cards, setCards] = useState<SavedCard[]>([]);
   const [cardId, setCardId] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  // Set synchronously, so a double tap (or the wallet and card Pay together) can't place two orders.
+  const busyRef = useRef(false);
   const [payError, setPayError] = useState("");
   // An order placed for a new card, waiting for the card details.
   const [placed, setPlaced] = useState<PlacedOrder | null>(null);
@@ -217,7 +224,8 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
 
   // Pay: place the order (the API prices it again, the same way as the quote), then pay it.
   const pay = async (withSavedCard: boolean) => {
-    if (!quote || !items || busy || quoting) return;
+    if (!quote || !items || busyRef.current || quoting) return;
+    busyRef.current = true;
     setBusy(true);
     setPayError("");
     try {
@@ -248,6 +256,57 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
     } catch (error) {
       handleCheckoutError(error);
     } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  };
+
+  // Apple Pay / Google Pay: the player has confirmed in the wallet sheet. Place the order exactly
+  // as card Pay does (no saved card), then confirm its payment intent with the wallet's card.
+  const payWithWallet: ExpressConfirm = async (stripe, elements, event) => {
+    if (!quote || !items || busyRef.current || quoting) {
+      event.paymentFailed({ reason: "fail" });
+      return;
+    }
+    busyRef.current = true;
+    setBusy(true);
+    setPayError("");
+    let confirming = false;
+    try {
+      const submitted = await elements.submit();
+      if (submitted.error) {
+        event.paymentFailed({ reason: "fail" });
+        setPayError(submitted.error.message || "Payment couldn't be completed.");
+        return;
+      }
+      const result = (await createCheckoutOrder({
+        vendorId: seller.id,
+        items,
+        paymentMethodId: null,
+        points: Number(quote.pricing.wallet_points_used || 0),
+      })) as PlacedOrder;
+      if (result.comp || !result.client_secret) {
+        paid(result.order);
+        return;
+      }
+      confirming = true;
+      const confirmation = await stripe.confirmPayment({
+        elements,
+        clientSecret: result.client_secret,
+        confirmParams: { return_url: walletReturnUrl(window.location, `#${shopOrderPath(result.order.id)}`) },
+        redirect: "if_required",
+      });
+      if (confirmation.error) {
+        setPayError(confirmation.error.message || "Payment couldn't be completed.");
+        return;
+      }
+      paid(result.order);
+    } catch (error) {
+      // Closes the wallet sheet when it failed before Stripe took over the confirmation.
+      if (!confirming) event.paymentFailed({ reason: "fail" });
+      handleCheckoutError(error);
+    } finally {
+      busyRef.current = false;
       setBusy(false);
     }
   };
@@ -256,6 +315,8 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
   const trust = sellerTrustParts(seller);
   const canPay = Boolean(quote) && !quoting && !busy && complete;
   const useSaved = cards.length > 0 && cardId !== "new";
+  const expressState = expressPayState({ signedIn: isAuthenticated, quote, complete, quoting, busy, cardStepOpen: Boolean(placed) });
+  const expressOptions = expressState === "hidden" ? null : expressElementsOptions(quote);
 
   return (
     <div className="scd-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
@@ -426,6 +487,9 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
             )
           ) : (
             <>
+              {expressOptions ? (
+                <ShopExpressPay options={expressOptions} waiting={expressState === "waiting"} onConfirm={payWithWallet} />
+              ) : null}
               {quote && due > 0 && cards.length ? (
                 <div className="scd-cards" role="radiogroup" aria-label="Pay with">
                   {cards.map((card) => (
