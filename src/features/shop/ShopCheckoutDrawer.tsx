@@ -284,7 +284,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
           <section className="scd-block">
             <div className="scd-block__head">
               <h3>Your string</h3>
-              <span className="scd-free">Free stringing labor</span>
+              {unstrung ? null : <span className="scd-free">Free stringing labor</span>}
             </div>
             {!options.length && !canBuyUnstrung ? (
               <p className="scd-note">The shop has no strings listed right now. Text the shop to ask.</p>
