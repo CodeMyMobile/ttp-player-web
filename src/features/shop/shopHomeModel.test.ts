@@ -127,3 +127,12 @@ test("card photos: url_400 first, then url_800, the original, then image_url", a
   assert.equal(shopImageUrl(undefined, "card", null), null);
   assert.equal(racketCardView(card({ image: { url_400: "c-400.jpg", url_800: null, original_url: "c.jpg" }, image_url: "c.jpg" })).imageUrl, "c-400.jpg");
 });
+
+test("card photos with a srcset: the card's image, else the old image_url", () => {
+  const withImage = racketCardView(card({ image: { url_400: "c-400.jpg", url_800: "c-800.jpg", url_1600: "c-1600.jpg", original_url: null, alt: null, width: 800, height: 800 } }));
+  assert.equal(withImage.image?.srcSet, "c-400.jpg 400w, c-800.jpg 800w");
+  assert.deepEqual([withImage.image?.width, withImage.image?.height], [800, 800]);
+  assert.equal(racketCardView(card({ image_url: "old.jpg" })).image?.src, "old.jpg");
+  assert.equal(racketCardView(card({ image_url: "old.jpg" })).image?.srcSet, undefined);
+  assert.equal(racketCardView(card()).image, null);
+});
