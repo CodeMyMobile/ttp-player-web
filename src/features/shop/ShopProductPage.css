@@ -1,0 +1,202 @@
+/* One racket in the Tennis Plan shop (/shop/p/:slug, VITE_SHOP_V1). Builds on ShopHomePage.css. */
+.sp-page {
+  padding-bottom: 112px; /* room for the buy bar */
+}
+
+.sp-back {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  align-self: flex-start;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--sh-primary-dark);
+  text-decoration: none;
+}
+
+.sp-skel { height: 420px; }
+
+.sp-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.sp-image {
+  position: relative;
+  display: grid;
+  place-items: center;
+  aspect-ratio: 1 / 1;
+  border-radius: 16px;
+  background: #fff;
+  border: 1px solid var(--sh-line);
+  overflow: hidden;
+}
+
+.sp-image img { width: 100%; height: 100%; object-fit: contain; }
+
+@media (max-width: 859px) {
+  .sp-image { aspect-ratio: 4 / 3; max-height: 320px; }
+}
+.sp-image .sh-pick { left: 12px; top: 12px; font-size: 12px; padding: 4px 10px; }
+
+.sp-info {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  min-width: 0;
+}
+
+.sp-head h1 { margin: 2px 0 0; font-size: 26px; line-height: 1.2; font-weight: 700; }
+.sp-price { margin: 6px 0 0; font-size: 22px; font-weight: 700; }
+.sp-points { margin: 2px 0 0; font-size: 14px; font-weight: 600; color: var(--sh-primary-dark); }
+
+.sp-perks {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.sp-perks li {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--sh-primary-soft);
+}
+
+.sp-perks b { font-size: 14px; }
+.sp-perks span { font-size: 13px; color: var(--sh-body); }
+
+.sp-desc { margin: 0; font-size: 15px; line-height: 1.5; color: var(--sh-body); }
+
+.sp-choose h2,
+.sp-specs h2,
+.sp-note h2 {
+  margin: 0 0 8px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.sp-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.sp-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-width: 76px;
+  min-height: 44px;
+  padding: 6px 14px;
+  border: 1px solid #d0d5dd;
+  border-radius: 12px;
+  background: #fff;
+  color: var(--sh-ink);
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sp-chip small { font-size: 11px; font-weight: 600; color: var(--sh-muted); }
+.sp-chip.is-low small { color: #b54708; }
+.sp-chip:hover:not(:disabled) { border-color: #b692f6; }
+
+.sp-chip.is-on {
+  border-color: var(--sh-primary);
+  background: var(--sh-primary-soft);
+  box-shadow: inset 0 0 0 1px var(--sh-primary);
+  color: var(--sh-primary-dark);
+}
+
+.sp-chip:disabled {
+  border-style: dashed;
+  background: #f9fafb;
+  color: #98a2b3;
+  cursor: not-allowed;
+}
+
+.sp-chip:focus-visible,
+.sp-back:focus-visible,
+.sp-buy:focus-visible {
+  outline: 2px solid var(--sh-primary);
+  outline-offset: 2px;
+}
+
+.sp-help { margin: 8px 0 0; font-size: 14px; color: var(--sh-body); }
+.sp-help a { color: var(--sh-primary-dark); font-weight: 600; text-decoration: none; }
+
+.sp-note { padding: 14px 16px; }
+.sp-note p { margin: 0; font-size: 15px; line-height: 1.5; color: var(--sh-body); }
+.sp-note__by { display: block; margin-top: 6px; font-size: 13px; font-weight: 600; color: var(--sh-muted); }
+
+.sp-specs dl { margin: 0; border-top: 1px solid var(--sh-line); }
+
+.sp-specs dl > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 0;
+  border-bottom: 1px solid var(--sh-line);
+  font-size: 14px;
+}
+
+.sp-specs dt { color: var(--sh-muted); }
+.sp-specs dd { margin: 0; font-weight: 600; text-align: right; }
+
+.sp-policy { font-size: 13px !important; color: var(--sh-muted) !important; }
+
+/* The buy bar: fixed at the bottom on phones, part of the page from tablet up. */
+.sp-buybar {
+  --sh-primary: #8b5cf6;
+  --sh-primary-dark: #7c3aed;
+  --sh-ink: #101828;
+  --sh-line: #eaecf0;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 30;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom, 0px));
+  background: #fff;
+  border-top: 1px solid #eaecf0;
+  box-shadow: 0 -4px 16px rgba(16, 24, 40, 0.06);
+}
+
+.sp-buybar__inner {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  max-width: 960px;
+  margin: 0 auto;
+}
+
+.sp-buybar__text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-buybar__text b { font-size: 18px; color: #101828; }
+.sp-buybar__text span { font-size: 13px; color: #667085; }
+
+.sp-buy { min-height: 48px; padding: 0 22px; font-size: 16px; }
+.sp-buy:disabled { background: #d0d5dd; cursor: not-allowed; }
+
+@media (min-width: 860px) {
+  .sp-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+  }
+
+  .sp-media { position: sticky; top: 96px; }
+}
