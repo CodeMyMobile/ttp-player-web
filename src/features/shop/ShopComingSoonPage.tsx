@@ -2,7 +2,7 @@ import { Link, useParams } from "react-router-dom";
 import MainLayout from "../../components/MainLayout";
 
 // A stand-in for the shop's pages (VITE_SHOP_V1) until each is built: the home (W2), a
-// racket (W3), the confirmation (W5) and your orders (W6). Only reachable with the flag on.
+// racket (W3) and the confirmation (W5) were; now only your orders (W6). Only reachable with the flag on.
 export default function ShopComingSoonPage({ title }: { title: string }) {
   const { slug, id } = useParams();
   const detail = slug || id || null;
