@@ -11,7 +11,6 @@ import { sellerLine } from "./shopHomeModel";
 import {
   boughtLines,
   keepChecking,
-  orderEstimate,
   orderFromDetail,
   orderView,
   pointsLine,
@@ -19,6 +18,7 @@ import {
   receiptRows,
   redirectStatusFrom,
   shopContact,
+  statusEstimate,
   statusText,
   type OrderView,
   type ShopOrder,
@@ -46,6 +46,8 @@ export default function ShopOrderPage() {
   const [order, setOrder] = useState<ShopOrder | null>(null);
   const [vendor, setVendor] = useState<ShopOrderVendor | null>(null);
   const [pointsToEarn, setPointsToEarn] = useState<number | null>(null);
+  // The order's ready_estimate (ttp-api #536); undefined when an older API doesn't send it.
+  const [readyEstimate, setReadyEstimate] = useState<ShopOrderDetail["ready_estimate"]>(undefined);
   const [seller, setSeller] = useState<ShopSeller | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [checksLeft, setChecksLeft] = useState(CHECKS);
@@ -66,6 +68,7 @@ export default function ShopOrderPage() {
         setOrder(found);
         setVendor(detail?.vendor || null);
         setPointsToEarn(detail?.points_to_earn ?? null);
+        setReadyEstimate(detail && Object.prototype.hasOwnProperty.call(detail, "ready_estimate") ? detail.ready_estimate ?? null : undefined);
         setStatus(found ? "ready" : "missing");
       })
       .catch((error: unknown) => {
@@ -123,7 +126,7 @@ export default function ShopOrderPage() {
         ) : null}
 
         {status === "ready" && order && view ? (
-          <OrderBody order={order} vendor={vendor} pointsToEarn={pointsToEarn} view={view} seller={seller} onRetry={retry} />
+          <OrderBody order={order} vendor={vendor} pointsToEarn={pointsToEarn} readyEstimate={readyEstimate} view={view} seller={seller} onRetry={retry} />
         ) : null}
       </div>
     </MainLayout>
@@ -145,6 +148,7 @@ export function OrderBody({
   order,
   vendor = null,
   pointsToEarn = null,
+  readyEstimate,
   view,
   seller,
   onRetry,
@@ -152,6 +156,8 @@ export function OrderBody({
   order: ShopOrder;
   vendor?: ShopOrderVendor | null;
   pointsToEarn?: number | null;
+  /** The order's ready_estimate from the API; undefined when it wasn't sent (an older API). */
+  readyEstimate?: ShopOrderDetail["ready_estimate"];
   view: OrderView;
   seller: ShopSeller | null;
   onRetry: () => void;
@@ -160,7 +166,7 @@ export function OrderBody({
   const shop = seller && Number(seller.id) === Number(order.vendor_id) ? seller : null;
   const shopName = order.vendor_name || vendor?.name || shop?.name || "the shop";
   const address = order.vendor_address || vendor?.address || shop?.address || null;
-  const estimate = orderEstimate(order, shop?.ready_estimate);
+  const estimate = statusEstimate(readyEstimate, order, shop?.ready_estimate);
   const text = statusText(view, estimate, shopName);
   const lines = boughtLines(order.items);
   const receipt = receiptRows(order, view);

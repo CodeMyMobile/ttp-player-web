@@ -6,15 +6,17 @@ import MainLayout from "../../components/MainLayout";
 import { getShopHome, type ShopHome } from "../../api/shop";
 import { RacketPlaceholder } from "../../restringing/rackets/RacketPlaceholder.jsx";
 import { shopProductPath } from "./shopPaths";
-import { racketCards, restringService, sellerLine, serviceLine } from "./shopHomeModel";
+import ShopHeader, { useIsPhone } from "./ShopHeader";
+import { pickupChip, racketCards, restringService, serviceLine } from "./shopHomeModel";
 import "./ShopHomePage.css";
 
 type Status = "loading" | "ready" | "error";
 
 /**
- * The Tennis Plan shop's home (/shop, VITE_SHOP_V1; docs/ShopHome.dc.html). Phase 1 sells from
- * one shop, named as the seller: its rackets (one card per racket, all weights) and its
- * restringing service, nothing else. Public: no sign-in needed to browse.
+ * The Tennis Plan shop's home (/shop, VITE_SHOP_V1; docs/ShopHome.dc.html). A shop that happens to
+ * be local: the rackets (one card per racket, all weights), where you pick up, and a slim row into
+ * restringing. Phase 1 sells from one shop, named as the seller at the bottom. Public: no sign-in
+ * needed to browse. On phones its own header replaces the app's.
  */
 export default function ShopHomePage() {
   const [home, setHome] = useState<ShopHome | null>(null);
@@ -40,15 +42,18 @@ export default function ShopHomePage() {
   const seller = home?.seller || null;
   const rackets = useMemo(() => racketCards(home?.rackets), [home]);
   const restring = restringService(home?.services);
-  const where = seller ? sellerLine(seller) : "";
+  const chip = seller ? pickupChip(seller) : "";
+  const isPhone = useIsPhone();
 
   return (
-    <MainLayout>
+    <MainLayout showDesktopNav={!isPhone} pageClassName="shop-chrome">
+      <ShopHeader title="Shop" fallback="/" />
       <div className="sh-page">
         <header className="sh-head">
-          <p className="sh-eyebrow">Shop</p>
-          <h1>{seller ? `Rackets and restringing from ${seller.name}` : "Rackets and restringing"}</h1>
-          {where ? <p className="sh-where"><MapPin size={14} aria-hidden="true" />{where}</p> : null}
+          <h1>Shop</h1>
+          <p className="sh-sub">Rackets picked and strung by local stringers</p>
+          {/* Later a store picker; for now it only says where and when. */}
+          {chip ? <p className="sh-pickup"><MapPin size={14} aria-hidden="true" />{chip}</p> : null}
         </header>
 
         {status === "loading" ? <ShopHomeSkeleton /> : null}
@@ -65,21 +70,9 @@ export default function ShopHomePage() {
 
         {status === "ready" && seller ? (
           <>
-            {restring ? (
-              <Link className="sh-card sh-service" to={restring.path}>
-                <span className="sh-service__icon" aria-hidden="true"><RestringIcon /></span>
-                <span className="sh-service__text">
-                  <b>{restring.name}</b>
-                  {serviceLine(restring, seller) ? <span>{serviceLine(restring, seller)}</span> : null}
-                </span>
-                <span className="sh-service__cta">Book <ChevronRight size={16} aria-hidden="true" /></span>
-              </Link>
-            ) : null}
-
             <section className="sh-rackets" aria-labelledby="sh-rackets-title">
               <div className="sh-section-head">
                 <h2 id="sh-rackets-title">Rackets</h2>
-                <span>Pay in the app, collect at {seller.name}</span>
               </div>
 
               {rackets.length ? (
@@ -113,10 +106,21 @@ export default function ShopHomePage() {
               )}
             </section>
 
+            {restring ? (
+              <Link className="sh-restring" to={restring.path}>
+                <span className="sh-restring__icon" aria-hidden="true"><RestringIcon /></span>
+                <span className="sh-restring__text">
+                  <b>Need a restring?</b>
+                  {serviceLine(restring, seller) ? <span>{serviceLine(restring, seller)}</span> : null}
+                </span>
+                <span className="sh-restring__cta">Book <ChevronRight size={16} aria-hidden="true" /></span>
+              </Link>
+            ) : null}
+
             <section className="sh-card sh-seller" aria-labelledby="sh-seller-title">
               <span className="sh-seller__icon" aria-hidden="true"><Store size={20} /></span>
               <div className="sh-seller__text">
-                <h2 id="sh-seller-title">You're buying from {seller.name}</h2>
+                <h2 id="sh-seller-title">Sold by {seller.name}</h2>
                 {seller.address ? <p>{seller.address}</p> : null}
                 <Link className="sh-link" to={seller.profile_path}>See the shop's page</Link>
               </div>
@@ -137,7 +141,6 @@ export default function ShopHomePage() {
 function ShopHomeSkeleton() {
   return (
     <div className="sh-skeleton" aria-busy="true" aria-label="Loading the shop">
-      <div className="sh-card sh-skel sh-skel--service" />
       <div className="sh-grid">
         {[0, 1, 2, 3].map((key) => <div key={key} className="sh-skel sh-skel--card" />)}
       </div>

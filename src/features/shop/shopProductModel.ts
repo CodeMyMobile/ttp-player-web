@@ -2,9 +2,10 @@
 // so it can be tested: which weight and grip are chosen (and kept in the link), what's out of
 // stock, the specs, points and the Buy button. Phase 1: the shop is named as the seller, the only
 // social proof is Stringer's pick, and stringing labor is free (the string is chosen at checkout).
-import type { ShopGrip, ShopProduct, ShopSeller, ShopWeight } from "../../api/shop";
-import { unstrungAvailable } from "./shopCheckoutModel";
-import { formatShopPrice } from "./shopHomeModel";
+import type { ShopGrip, ShopProduct, ShopSeller, ShopStringOption, ShopWeight } from "../../api/shop";
+import { parseVendorHours, vendorOpenStatus } from "../../restringing/vendorPage.js";
+import { NO_STRING, UNSTRUNG, chooseString, findString, unstrungAvailable, type StringChoice } from "./shopCheckoutModel";
+import { formatShopPrice, shopImageUrl } from "./shopHomeModel";
 
 export interface ShopSelection {
   /** racket_product_id of the chosen weight. */
@@ -109,10 +110,149 @@ export function pointsLabel(points: number | null | undefined, seller: Pick<Shop
   return `Earn ${count} points${about}`;
 }
 
-/** "Collect at The Tennis Garage · ready tomorrow". */
-export function collectLine(seller: Pick<ShopSeller, "name" | "ready_estimate">): string {
-  const ready = clean(seller.ready_estimate?.label);
-  return ready ? `Collect at ${seller.name} · ${ready}` : `Collect at ${seller.name}`;
+// ---- Shop V1 mobile polish (ttp-api #536) ----
+
+/** The racket's photo on its page: the first gallery photo (url_800 first), else the old image_url. */
+export function productImageUrl(data: Pick<ShopProduct, "product"> | null | undefined, weight: Pick<ShopWeight, "image_url"> | null): string | null {
+  const first = Array.isArray(data?.product?.images) ? data!.product.images[0] : null;
+  return shopImageUrl(first, "page", weight?.image_url || data?.product?.image_url || null);
+}
+
+/**
+ * The string the drawer starts on when the player hasn't chosen one: the weight's
+ * preselect_string_id when it's one of the strings on offer, Unstrung when the API says null (and
+ * the racket can be bought unstrung), otherwise nothing (the picker asks).
+ */
+export function preselectChoice(
+  weight: Pick<ShopWeight, "preselect_string_id"> | null,
+  options: ShopStringOption[],
+  canBuyUnstrung: boolean,
+): StringChoice {
+  const id = weight?.preselect_string_id;
+  const option = id === null || id === undefined ? null : findString(options, Number(id));
+  if (option) return chooseString(option);
+  if ((id === null || id === undefined) && canBuyUnstrung) return { ...UNSTRUNG };
+  return { ...NO_STRING };
+}
+
+/** A choice the player made (or the link carried): a string or Unstrung. Otherwise it's the preselect's to fill. */
+export function hasChoice(choice: StringChoice): boolean {
+  return Boolean(choice.unstrung) || Boolean(choice.stringId);
+}
+
+/** The choice to use: the player's (or the link's) when there is one, else the weight's preselect. */
+export function effectiveChoice(
+  chosen: StringChoice,
+  weight: Pick<ShopWeight, "preselect_string_id"> | null,
+  options: ShopStringOption[],
+  canBuyUnstrung: boolean,
+): StringChoice {
+  return hasChoice(chosen) ? chosen : preselectChoice(weight, options, canBuyUnstrung);
+}
+
+/**
+ * When it's ready, as the API words it (never worked out here): strung → product.ready.strung;
+ * unstrung → the chosen grip's own label, else product.ready.unstrung. Null when the API has none.
+ */
+export function readyLabel(
+  product: Pick<ShopProduct["product"], "ready"> | null | undefined,
+  grip: Pick<ShopGrip, "ready"> | null | undefined,
+  strung: boolean,
+): string | null {
+  if (strung) return clean(product?.ready?.strung) || null;
+  return clean(grip?.ready) || clean(product?.ready?.unstrung) || null;
+}
+
+/** The chosen grip of the chosen weight, or null. */
+export function findGrip(weight: Pick<ShopWeight, "grips"> | null, grip: string | null): ShopGrip | null {
+  if (!weight || !grip) return null;
+  return (weight.grips || []).find((row) => row.grip_size === grip) || null;
+}
+
+export interface StockLine {
+  text: string;
+  tone: "ok" | "low" | "out";
+}
+
+/** "In stock in 4 1/4", "Only 1–2 left in 4 1/4", or "Not in this grip — choose another". Null with no grip chosen. */
+export function stockLine(grip: Pick<ShopGrip, "grip_size" | "in_stock" | "low_stock"> | null | undefined): StockLine | null {
+  if (!grip) return null;
+  if (!grip.in_stock) return { text: "Not in this grip — choose another", tone: "out" };
+  if (grip.low_stock) return { text: `Only 1–2 left in ${grip.grip_size}`, tone: "low" };
+  return { text: `In stock in ${grip.grip_size}`, tone: "ok" };
+}
+
+export interface LatLng {
+  lat: number;
+  lng: number;
+}
+
+const coordinate = (value: unknown, limit: number): number | null => {
+  if (value === null || value === undefined || value === "") return null;
+  const parsed = Number(value);
+  return Number.isFinite(parsed) && Math.abs(parsed) <= limit ? parsed : null;
+};
+
+/** { lat, lng } when both are real coordinates, else null. */
+export function toLatLng(value: { lat?: unknown; lng?: unknown } | null | undefined): LatLng | null {
+  const lat = coordinate(value?.lat, 90);
+  const lng = coordinate(value?.lng, 180);
+  return lat === null || lng === null ? null : { lat, lng };
+}
+
+/** The key match play keeps the player's chosen location under (src/play-dates/TennisMatchApp.jsx). */
+export const PLAYER_LOCATION_KEY = "matchLocationFilter";
+
+/** The player's stored location ({ label, lat, lng } JSON), or null when there's none or it's unreadable. */
+export function storedPlayerLocation(storage: Pick<Storage, "getItem"> | null | undefined): LatLng | null {
+  try {
+    const raw = storage?.getItem(PLAYER_LOCATION_KEY);
+    return raw ? toLatLng(JSON.parse(raw)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Great-circle distance in miles. */
+export function distanceMiles(from: LatLng, to: LatLng): number {
+  const rad = (deg: number) => (deg * Math.PI) / 180;
+  const dLat = rad(to.lat - from.lat);
+  const dLng = rad(to.lng - from.lng);
+  const a = Math.sin(dLat / 2) ** 2 + Math.cos(rad(from.lat)) * Math.cos(rad(to.lat)) * Math.sin(dLng / 2) ** 2;
+  return 3958.8 * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+}
+
+/** "2.3 mi" (one decimal under 10, whole miles from 10); null when either end is unknown. */
+export function distanceLabel(from: LatLng | null, to: LatLng | null): string | null {
+  if (!from || !to) return null;
+  const miles = distanceMiles(from, to);
+  if (!Number.isFinite(miles)) return null;
+  if (miles < 10) return `${Math.max(0.1, Math.round(miles * 10) / 10).toFixed(1)} mi`;
+  return `${Math.round(miles)} mi`;
+}
+
+/** "The Tennis Garage · Mar Vista · 2.3 mi", parts left out when unknown. */
+export function pickupPlaceLine(seller: Pick<ShopSeller, "name" | "neighborhood">, distance: string | null): string {
+  return [clean(seller.name), clean(seller.neighborhood), clean(distance)].filter(Boolean).join(" · ");
+}
+
+/** Today's hours on the shop's clock: "Open today 8 AM – 8 PM", "Closed today"; null with no hours. */
+export function todayHoursLine(seller: Pick<ShopSeller, "hours" | "timezone">, now: Date = new Date()): string | null {
+  const status = seller.timezone ? vendorOpenStatus(seller.hours, now, seller.timezone) : vendorOpenStatus(seller.hours, now);
+  const days = parseVendorHours(seller.hours);
+  if (!status || !days) return null;
+  const today = days.find((day: { key: string }) => day.key === status.todayKey);
+  if (!today) return null;
+  return today.closed ? "Closed today" : `Open today ${today.text}`;
+}
+
+/** The buy bar's line: "Ready tomorrow · pick up in Mar Vista"; parts left out when unknown. */
+export function buyBarLine(ready: string | null, neighborhood: string | null | undefined): string {
+  const place = clean(neighborhood);
+  const where = place ? `pick up in ${place}` : "";
+  if (ready && where) return `${ready} · ${where}`;
+  if (ready) return ready;
+  return where ? `${where.charAt(0).toUpperCase()}${where.slice(1)}` : "";
 }
 
 /**
@@ -124,13 +264,6 @@ export function stringingPerk(stringing: ShopProduct["stringing"]): { title: str
     return { title: "Free stringing labor", detail: "Choose your string at checkout, or buy it unstrung" };
   }
   return { title: "Free stringing labor", detail: "You choose the string at checkout" };
-}
-
-/** Under the price in the buy bar: what's added at checkout. Unstrung adds tax only. */
-export function buyBarNote(stringing: ShopProduct["stringing"]): string {
-  return unstrungAvailable(stringing)
-    ? "Plus tax, and your string if you want it strung"
-    : "Plus your string and tax at checkout";
 }
 
 export interface BuyButton {

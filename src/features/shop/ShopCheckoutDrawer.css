@@ -18,6 +18,7 @@
 }
 
 .scd-sheet {
+  position: relative;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -147,8 +148,41 @@
   color: var(--sh-body);
 }
 
-.scd-collect .scd-ready {
+.scd-ready {
+  margin: 10px 0 0;
+  font-size: 13px;
   color: var(--sh-primary-dark);
+  font-weight: 600;
+}
+
+.scd-collect__text {
+  flex: 1;
+  min-width: 0;
+}
+
+.scd-directions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid var(--sh-line);
+  border-radius: 9999px;
+  background: #fff;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sh-primary-dark);
+  text-decoration: none;
+}
+
+.scd-directions:focus-visible {
+  outline: 2px solid var(--sh-primary);
+  outline-offset: 2px;
+}
+
+.scd-labor {
+  color: #067647;
   font-weight: 600;
 }
 
@@ -480,33 +514,6 @@
   margin: 0;
 }
 
-.scd-cards {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
-}
-
-.scd-card {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  min-height: 34px;
-  padding: 0 12px;
-  border: 1px solid var(--sh-line);
-  border-radius: 9999px;
-  background: #fff;
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
-}
-
-.scd-card.is-selected {
-  border-color: var(--sh-primary);
-  background: var(--sh-primary-soft);
-  color: var(--sh-primary-dark);
-  font-weight: 600;
-}
-
 .scd-pay {
   width: 100%;
   min-height: 48px;
@@ -568,8 +575,13 @@
   gap: 10px;
 }
 
-.scd-express[hidden] {
-  display: none;
+/* Mounted out of sight over the skeleton while Stripe says whether there's a wallet. */
+.scd-express.is-measuring {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  overflow: hidden;
 }
 
 .scd-express.is-waiting {
@@ -577,19 +589,207 @@
   pointer-events: none;
 }
 
-.scd-or {
+
+/* ----- The payment footer's two rows (Shop V1 polish) ----- */
+.scd-main {
+  position: relative;
+  min-height: 48px;
+}
+
+.scd-skel-btn {
+  height: 48px;
+  border-radius: 9999px;
+  background: linear-gradient(90deg, #f2f4f7 0%, #e9ecf1 50%, #f2f4f7 100%);
+  background-size: 200% 100%;
+  animation: scd-shimmer 1.4s ease-in-out infinite;
+}
+
+@keyframes scd-shimmer {
+  from { background-position: 200% 0; }
+  to { background-position: -200% 0; }
+}
+
+.scd-alt {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 28px;
+  font-size: 14px;
+  color: var(--sh-muted);
+}
+
+.scd-alt__pay,
+.scd-alt__change {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 0 4px;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.scd-alt__pay { color: var(--sh-ink); font-weight: 600; }
+.scd-alt__change { color: var(--sh-primary-dark); font-weight: 700; }
+.scd-alt__card { display: inline-flex; align-items: center; gap: 6px; color: var(--sh-body); font-weight: 600; }
+
+.scd-alt__pay:disabled,
+.scd-alt__change:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.scd-alt__pay:focus-visible,
+.scd-alt__change:focus-visible,
+.scd-total-toggle:focus-visible,
+.scd-subsheet__row:focus-visible {
+  outline: 2px solid var(--sh-primary);
+  outline-offset: 2px;
+}
+
+.scd-pay {
+  gap: 8px;
+}
+
+.scd-spin {
+  animation: scd-spin 0.9s linear infinite;
+}
+
+@keyframes scd-spin {
+  to { transform: rotate(360deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scd-skel-btn,
+  .scd-spin { animation: none; }
+}
+
+.scd-string__price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.scd-string__price small {
+  font-size: 11px;
+  font-weight: 600;
+  color: #067647;
+}
+
+/* "Total $X · details" when the summary is folded. */
+.scd-total-toggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  color: var(--sh-ink);
+  cursor: pointer;
+}
+
+.scd-total-toggle.is-stale { opacity: 0.55; }
+.scd-total-toggle__label { font-size: 16px; font-weight: 700; }
+.scd-total-toggle__label b { margin-left: 6px; }
+
+.scd-total-toggle__more,
+.scd-total-hide {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--sh-primary-dark);
+}
+
+.scd-total-hide {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+.scd-total-hide .is-up { transform: rotate(180deg); }
+
+/* The Change sub-sheet: the saved cards and New card, over the drawer. */
+.scd-subsheet {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  background: rgba(16, 24, 40, 0.35);
+}
+
+.scd-subsheet__panel {
+  box-sizing: border-box;
+  width: 100%;
+  padding: 14px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  border-radius: 20px 20px 0 0;
+  background: #fff;
+  box-shadow: 0 -8px 24px rgba(16, 24, 40, 0.12);
+}
+
+.scd-subsheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 8px;
+}
+
+.scd-subsheet__head h3 { margin: 0; font-size: 16px; font-weight: 700; }
+
+.scd-subsheet__list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.scd-subsheet__row {
+  position: relative;
   display: flex;
   align-items: center;
   gap: 10px;
-  margin: 0;
-  color: var(--sh-muted);
-  font-size: 12px;
+  width: 100%;
+  min-height: 52px;
+  padding: 0 40px 0 14px;
+  border: 1px solid var(--sh-line);
+  border-radius: 14px;
+  background: #fff;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--sh-ink);
+  text-align: left;
+  cursor: pointer;
 }
 
-.scd-or::before,
-.scd-or::after {
-  content: "";
-  flex: 1;
-  height: 1px;
-  background: var(--sh-line);
+.scd-subsheet__row span { display: flex; flex-direction: column; }
+.scd-subsheet__row small { font-size: 12px; font-weight: 500; color: var(--sh-muted); }
+.scd-subsheet__row svg:first-child { color: var(--sh-body); }
+
+.scd-subsheet__row.is-selected {
+  border-color: var(--sh-primary);
+  background: var(--sh-primary-soft);
+}
+
+.scd-subsheet__row:disabled { opacity: 0.55; cursor: default; }
+
+.scd-subsheet__check {
+  position: absolute;
+  top: 50%;
+  right: 14px;
+  transform: translateY(-50%);
+  color: var(--sh-primary-dark);
 }

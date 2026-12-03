@@ -1,27 +1,37 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router-dom";
-import { ChevronLeft, MessageCircle, Phone, RefreshCw, Store } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, MapPin, MessageCircle, Phone, RefreshCw, Store, XCircle } from "lucide-react";
 
 import MainLayout from "../../components/MainLayout";
 import { getShopProduct, type ShopProduct } from "../../api/shop";
 import { RacketPlaceholder } from "../../restringing/rackets/RacketPlaceholder.jsx";
 import { SHOP_HOME_PATH } from "./shopPaths";
 import ShopCheckoutDrawer from "./ShopCheckoutDrawer";
+import ShopHeader, { useIsPhone, useScrolledPast } from "./ShopHeader";
 import { parseDrawerState, resolveChoice, stringOptions, unstrungAvailable, writeDrawerState, type StringChoice } from "./shopCheckoutModel";
-import { formatShopPrice, sellerLine } from "./shopHomeModel";
+import { formatShopPrice } from "./shopHomeModel";
 import {
-  buyBarNote,
+  buyBarLine,
   buyButton,
-  collectLine,
+  distanceLabel,
+  effectiveChoice,
+  findGrip,
   findWeight,
   gripNote,
   isNotFound,
   parseSelection,
+  pickupPlaceLine,
   pointsLabel,
+  productImageUrl,
+  readyLabel,
   resolveSelection,
   serializeSelection,
   specRows,
+  stockLine,
+  storedPlayerLocation,
   stringingPerk,
+  toLatLng,
+  todayHoursLine,
   weightLabel,
   type ShopSelection,
 } from "./shopProductModel";
@@ -70,14 +80,24 @@ export default function ShopProductPage() {
   );
 
   const weight = findWeight(data?.weights, selection.weightId);
+  const gripRow = findGrip(weight, selection.grip);
   const buy = buyButton(data, selection);
   // The checkout drawer (W4): open, and the string chosen in it, are kept in the link too
   // (?buy=1&s=&ga=&t=, or s=unstrung), so a reload or a sign-in that leaves the page comes back to it.
   const drawer = useMemo(() => parseDrawerState(searchParams), [searchParams]);
-  const stringChoice = useMemo(
-    () => resolveChoice(stringOptions(data?.stringing), drawer.choice, unstrungAvailable(data?.stringing)),
-    [data, drawer.choice],
-  );
+  // The player's choice (or the link's); with none, the weight's preselect (ttp-api #536): its
+  // string, or Unstrung when the API says null. A choice already made is never replaced.
+  const stringChoice = useMemo(() => {
+    const options = stringOptions(data?.stringing);
+    const canBuyUnstrung = unstrungAvailable(data?.stringing);
+    return effectiveChoice(resolveChoice(options, drawer.choice, canBuyUnstrung), weight, options, canBuyUnstrung);
+  }, [data, drawer.choice, weight]);
+  // When it's ready, as the API words it, for the choice the drawer would open on.
+  const ready = data ? readyLabel(data.product, gripRow, !stringChoice.unstrung) : null;
+  const isPhone = useIsPhone();
+  const [titleEl, setTitleEl] = useState<HTMLElement | null>(null);
+  const titleShown = useScrolledPast(titleEl);
+  const racketName = data ? `${data.product.brand} ${data.product.name}`.trim() : "";
   const setDrawer = useCallback(
     (open: boolean, choice: StringChoice) =>
       setSearchParams((current) => writeDrawerState(current, { open, choice }), { replace: true }),
@@ -89,11 +109,9 @@ export default function ShopProductPage() {
   const drawerOpen = drawer.open && status === "ready" && Boolean(data) && Boolean(weight) && buy.enabled && Boolean(selection.grip);
 
   return (
-    <MainLayout>
+    <MainLayout showDesktopNav={!isPhone} pageClassName="shop-chrome">
+      <ShopHeader title={racketName} showTitle={Boolean(racketName) && titleShown} fallback={SHOP_HOME_PATH} />
       <div className="sh-page sp-page">
-        <Link className="sp-back" to={SHOP_HOME_PATH}>
-          <ChevronLeft size={16} aria-hidden="true" /> Shop
-        </Link>
 
         {status === "loading" ? <div className="sh-skel sp-skel" aria-busy="true" aria-label="Loading the racket" /> : null}
 
@@ -117,7 +135,7 @@ export default function ShopProductPage() {
         ) : null}
 
         {status === "ready" && data ? (
-          <ProductBody data={data} selection={selection} choose={choose} />
+          <ProductBody data={data} selection={selection} choose={choose} ready={ready} titleRef={setTitleEl} />
         ) : null}
       </div>
 
@@ -125,8 +143,7 @@ export default function ShopProductPage() {
         <div className="sp-buybar">
           <div className="sp-buybar__inner">
             <div className="sp-buybar__text">
-              <b>{weight ? formatShopPrice(weight.price_cents) : formatShopPrice(data.product.from_price_cents)}</b>
-              <span>{buy.hint || buyBarNote(data.stringing)}</span>
+              <span>{buy.hint || buyBarLine(ready, data.seller.neighborhood)}</span>
             </div>
             <button type="button" className="sh-btn sh-btn--primary sp-buy" disabled={!buy.enabled} onClick={onBuy}>
               {buy.label}
@@ -152,18 +169,30 @@ function ProductBody({
   data,
   selection,
   choose,
+  ready,
+  titleRef,
 }: {
   data: ShopProduct;
   selection: ShopSelection;
   choose: (next: ShopSelection) => void;
+  /** The API's ready label for the choice the drawer opens on. */
+  ready: string | null;
+  titleRef: (element: HTMLElement | null) => void;
 }) {
   const { product, seller, weights } = data;
   const weight = findWeight(weights, selection.weightId);
-  const image = weight?.image_url || product.image_url;
+  const image = productImageUrl(data, weight);
+  const stock = stockLine(findGrip(weight, selection.grip));
+  // The player's stored location (match play's), read once; no location → no distance.
+  const distance = useMemo(() => {
+    let storage: Storage | null = null;
+    try { storage = window.localStorage; } catch { storage = null; }
+    return distanceLabel(storedPlayerLocation(storage), toLatLng(seller));
+  }, [seller]);
+  const todayHours = todayHoursLine(seller);
   const pickedBy = weight ? weight.picked_by : product.picked_by;
   const points = pointsLabel(weight?.points_to_earn, seller);
   const specs = specRows(product.specs, weight);
-  const where = sellerLine(seller);
   const ask = seller.sms_href || seller.phone_href;
   const perk = stringingPerk(data.stringing);
 
@@ -179,16 +208,28 @@ function ProductBody({
       <div className="sp-info">
         <header className="sp-head">
           <p className="sh-racket__brand">{product.brand}</p>
-          <h1>{product.name}</h1>
+          <h1 ref={titleRef}>{product.name}</h1>
           <p className="sp-price">
             {weight ? formatShopPrice(weight.price_cents) : `from ${formatShopPrice(product.from_price_cents)}`}
           </p>
           {points ? <p className="sp-points">{points}</p> : null}
         </header>
 
+        <section className="sh-card sp-pickup" aria-labelledby="sp-pickup-title" aria-live="polite">
+          <h2 id="sp-pickup-title">Available for pickup</h2>
+          <p className="sp-pickup__place"><MapPin size={16} aria-hidden="true" />{pickupPlaceLine(seller, distance)}</p>
+          {stock ? (
+            <p className={`sp-pickup__row is-${stock.tone}`}>
+              {stock.tone === "ok" ? <CheckCircle2 size={16} aria-hidden="true" /> : stock.tone === "low" ? <AlertCircle size={16} aria-hidden="true" /> : <XCircle size={16} aria-hidden="true" />}
+              {stock.text}
+            </p>
+          ) : null}
+          {ready ? <p className="sp-pickup__row"><Clock size={16} aria-hidden="true" />{ready}</p> : null}
+          {todayHours ? <p className="sp-pickup__hours">{todayHours}</p> : null}
+        </section>
+
         <ul className="sp-perks">
           <li><b>{perk.title}</b><span>{perk.detail}</span></li>
-          <li><b>{collectLine(seller)}</b><span>Pay in the app, collect in the shop</span></li>
         </ul>
 
         {product.description ? <p className="sp-desc">{product.description}</p> : null}
@@ -274,9 +315,8 @@ function ProductBody({
         <section className="sh-card sh-seller" aria-labelledby="sp-seller-title">
           <span className="sh-seller__icon" aria-hidden="true"><Store size={20} /></span>
           <div className="sh-seller__text">
-            <h2 id="sp-seller-title">You're buying from {seller.name}</h2>
+            <h2 id="sp-seller-title">Sold by {seller.name}</h2>
             {seller.address ? <p>{seller.address}</p> : null}
-            {where ? <p>{where}</p> : null}
             {seller.exchange_policy ? <p className="sp-policy">{seller.exchange_policy}</p> : null}
             <Link className="sh-link" to={seller.profile_path}>See the shop's page</Link>
           </div>

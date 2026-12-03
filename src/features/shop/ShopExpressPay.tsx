@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef } from "react";
 import { Elements, ExpressCheckoutElement, useElements, useStripe } from "@stripe/react-stripe-js";
 import type {
   Stripe,
@@ -24,6 +24,13 @@ interface Props {
   waiting: boolean;
   /** Places the order and confirms the payment; the drawer owns that, next to card Pay. */
   onConfirm: ExpressConfirm;
+  /** Stripe's answer: whether this device has Apple Pay / Google Pay (false when Stripe isn't set up). */
+  onAvailability: (available: boolean) => void;
+  /**
+   * Shown: the drawer has settled on the wallet. Until then the button is mounted out of sight
+   * (over the skeleton) so Stripe can say whether there's a wallet at all.
+   */
+  visible: boolean;
 }
 
 // Wallets only: Link already shows in the card step, and the rest aren't on the payment intent.
@@ -38,23 +45,29 @@ const ELEMENT_OPTIONS: StripeExpressCheckoutElementOptions = {
 const APPEARANCE: StripeElementsOptions["appearance"] = { theme: "stripe", variables: { borderRadius: "24px" } };
 
 /**
- * Apple Pay / Google Pay on top of the shop's checkout drawer (Stripe's Express Checkout Element
- * with a deferred intent): the button shows the quote's amount due before any order exists, and
- * the order is placed only when the player confirms in the wallet sheet. Shows nothing when the
- * device has no wallet (or Stripe isn't set up), so the saved cards and Pay stand alone as before.
+ * Apple Pay / Google Pay, the main button of the shop's checkout drawer when the device has a
+ * wallet (Stripe's Express Checkout Element with a deferred intent): the button shows the quote's
+ * amount due before any order exists, and the order is placed only when the player confirms in the
+ * wallet sheet. The drawer decides what to show (shopCheckoutModel footerState) from onAvailability.
  */
-export default function ShopExpressPay({ options, waiting, onConfirm }: Props) {
-  const [available, setAvailable] = useState<boolean | null>(null);
+export default function ShopExpressPay({ options, waiting, onConfirm, onAvailability, visible }: Props) {
+  // No Stripe here: no wallet, straight away (the drawer doesn't wait for an answer that won't come).
+  useEffect(() => {
+    if (!stripePromise) onAvailability(false);
+  }, [onAvailability]);
   if (!stripePromise) return null;
   // The amount follows the quote in place (react-stripe-js calls elements.update); the shop's
   // account and the method types can't be updated, so a change there starts a new Elements.
   const key = `${options.onBehalfOf || ""}|${options.paymentMethodTypes.join(",")}`;
   return (
-    <div className={`scd-express${waiting ? " is-waiting" : ""}`} hidden={available === false} aria-busy={waiting || undefined}>
+    <div
+      className={`scd-express${waiting ? " is-waiting" : ""}${visible ? "" : " is-measuring"}`}
+      aria-hidden={visible ? undefined : true}
+      aria-busy={waiting || undefined}
+    >
       <Elements key={key} stripe={stripePromise} options={{ ...options, appearance: APPEARANCE }}>
-        <ExpressButton waiting={waiting} onConfirm={onConfirm} onAvailable={setAvailable} />
+        <ExpressButton waiting={waiting || !visible} onConfirm={onConfirm} onAvailable={onAvailability} />
       </Elements>
-      {available ? <p className="scd-or"><span>or pay with card</span></p> : null}
     </div>
   );
 }

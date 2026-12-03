@@ -195,3 +195,15 @@ test("an unstrung racket says Unstrung, with no labor line", () => {
     { label: "Total paid", value: "$262.79", kind: "total" },
   ]);
 });
+
+test("the status line uses the order's own ready_estimate from the API", async () => {
+  const { statusEstimate, paidLine } = await import("./shopOrderModel");
+  const order = { id: 1, vendor_turnaround_days: 3 };
+  assert.equal(paidLine(statusEstimate({ label: "Ready to collect now", kind: "now" }, order, null)), "Paid · ready to collect now · we'll text you when it's ready");
+  assert.equal(paidLine(statusEstimate({ label: "Ready tomorrow", kind: "days" }, order, null)), "Paid · ready tomorrow · we'll text you when it's ready");
+  assert.equal(paidLine(statusEstimate({ label: "Ready Monday", kind: "day" }, order, null)), "Paid · ready Monday · we'll text you when it's ready");
+  // The API says none: no estimate, not the turnaround's.
+  assert.equal(statusEstimate(null, order, null), null);
+  // An older API without the field: the turnaround, as before.
+  assert.equal(statusEstimate(undefined, order, null)!.label, "ready in about 3 days");
+});

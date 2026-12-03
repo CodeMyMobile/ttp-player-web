@@ -82,8 +82,9 @@ test("the restringing line", () => {
   const service = { kind: "restring", name: "Restringing", from_price_cents: 2999, turnaround_days: 1, path: "/thetennisgarage/restring" };
   assert.equal(restringService([service])?.path, "/thetennisgarage/restring");
   assert.equal(restringService([]), null);
-  assert.equal(serviceLine(service, seller()), "from $29.99 · ready tomorrow");
-  assert.equal(serviceLine(service, seller({ ready_estimate: { days: 3, label: "ready in about 3 days" } })), "from $29.99 · ready in about 3 days");
+  assert.equal(serviceLine(service, seller()), "From $29.99 · ready tomorrow");
+  assert.equal(serviceLine(service, seller({ ready_estimate: { days: 3, label: "ready in about 3 days" } })), "From $29.99 · ready in about 3 days");
+  assert.equal(serviceLine(service, seller({ ready_estimate: null })), "From $29.99");
   assert.equal(serviceLine({ ...service, from_price_cents: null }, seller({ ready_estimate: null })), "");
 });
 
@@ -101,4 +102,28 @@ test("which shop page gets the link to the shop", () => {
   assert.equal(isShopSeller(s, null, "TheTennisGarage"), true);
   assert.equal(isShopSeller(s, { id: 2 }, "otherstringer"), false);
   assert.equal(isShopSeller(null, { id: 1 }, "thetennisgarage"), false);
+});
+
+test("the pickup chip: the neighbourhood and whether it's open, on the shop's clock", async () => {
+  const { pickupChip } = await import("./shopHomeModel");
+  const la = { timezone: "America/Los_Angeles" };
+  // Wednesday 10:00, Wednesday 06:30, Wednesday 21:00 and Sunday 18:00 in Los Angeles.
+  assert.equal(pickupChip(seller(la), new Date("2026-12-02T18:00:00Z")), "Pick up in Mar Vista · Open until 8 PM");
+  assert.equal(pickupChip(seller(la), new Date("2026-12-02T14:30:00Z")), "Pick up in Mar Vista · Opens 8 AM");
+  assert.equal(pickupChip(seller(la), new Date("2026-12-03T05:00:00Z")), "Pick up in Mar Vista · Opens tomorrow 8 AM");
+  assert.equal(pickupChip(seller(la), new Date("2026-12-07T02:00:00Z")), "Pick up in Mar Vista · Opens tomorrow 8 AM");
+  assert.equal(pickupChip(seller({ ...la, hours: null })), "Pick up in Mar Vista");
+  assert.equal(pickupChip(seller({ ...la, neighborhood: null, hours: null })), "Pick up at The Tennis Garage");
+});
+
+test("card photos: url_400 first, then url_800, the original, then image_url", async () => {
+  const { shopImageUrl } = await import("./shopHomeModel");
+  const image = { url_400: "a-400.jpg", url_800: "a-800.jpg", original_url: "a.jpg" };
+  assert.equal(shopImageUrl(image, "card"), "a-400.jpg");
+  assert.equal(shopImageUrl(image, "page"), "a-800.jpg");
+  assert.equal(shopImageUrl({ ...image, url_400: null }, "card"), "a-800.jpg");
+  assert.equal(shopImageUrl({ url_400: null, url_800: null, original_url: "a.jpg" }, "card", "old.jpg"), "a.jpg");
+  assert.equal(shopImageUrl(null, "card", "old.jpg"), "old.jpg");
+  assert.equal(shopImageUrl(undefined, "card", null), null);
+  assert.equal(racketCardView(card({ image: { url_400: "c-400.jpg", url_800: null, original_url: "c.jpg" }, image_url: "c.jpg" })).imageUrl, "c-400.jpg");
 });

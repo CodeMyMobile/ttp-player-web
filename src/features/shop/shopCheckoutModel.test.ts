@@ -118,10 +118,10 @@ test("seller line: the policy segment only when the shop has one", () => {
   const policy = "Unused rackets can be exchanged within 14 days with receipt. Strung rackets are final sale once strung.";
   assert.equal(
     sellerTrustLine({ name: "The Tennis Garage", exchange_policy: policy }),
-    "You're buying from The Tennis Garage · Unused rackets can be exchanged within 14 days with receipt. Strung rackets are final sale once strung · Questions? Text the shop.",
+    "Sold by The Tennis Garage · Unused rackets can be exchanged within 14 days with receipt. Strung rackets are final sale once strung · Questions? Text the shop.",
   );
-  assert.equal(sellerTrustLine({ name: "The Tennis Garage", exchange_policy: null }), "You're buying from The Tennis Garage · Questions? Text the shop.");
-  assert.deepEqual(sellerTrustParts({ name: "The Tennis Garage", exchange_policy: "  " }), ["You're buying from The Tennis Garage", "Questions? Text the shop"]);
+  assert.equal(sellerTrustLine({ name: "The Tennis Garage", exchange_policy: null }), "Sold by The Tennis Garage · Questions? Text the shop.");
+  assert.deepEqual(sellerTrustParts({ name: "The Tennis Garage", exchange_policy: "  " }), ["Sold by The Tennis Garage", "Questions? Text the shop"]);
 });
 
 test("API error codes in plain words", () => {
@@ -141,6 +141,8 @@ test("the drawer's state lives in the link next to ?w=&g=", async () => {
   assert.equal(open.toString(), "w=12&g=4+3%2F8&buy=1&s=7&ga=17&t=54");
   assert.deepEqual(parseDrawerState(open), { open: true, choice: { stringId: 7, gauge: "17", tensionLbs: 54 } });
   assert.equal(writeDrawerState(open, { open: false, choice: NO_STRING }).toString(), "w=12&g=4+3%2F8");
+  // Closing keeps the player's choice, so reopening doesn't fall back to the preselect.
+  assert.equal(writeDrawerState(open, { open: false, choice: { stringId: 7, gauge: "17", tensionLbs: 54 } }).toString(), "w=12&g=4+3%2F8&s=7&ga=17&t=54");
   assert.deepEqual(parseDrawerState("buy=1&s=abc&t=99").choice, { stringId: null, gauge: null, tensionLbs: null });
   // Checked against what's on offer: an unknown string → none; a gauge it doesn't come in → its first.
   assert.deepEqual(resolveChoice([hyperG, synGut], { stringId: 3, gauge: null, tensionLbs: 50 }), NO_STRING);
@@ -209,11 +211,13 @@ test("before sign-in: Unstrung shows the racket only; a string shows the string 
   assert.deepEqual(previewRows("Blackout V2 · 285 g", 23999, null, NO_STRING).map((row) => row.label), ["Blackout V2 · 285 g", "Stringing labor"]);
 });
 
-test("the ready line doesn't promise stringing for an unstrung racket", async () => {
-  const { UNSTRUNG, readyLine } = await import("./shopCheckoutModel");
-  assert.equal(readyLine("ready tomorrow", chooseString(hyperG)), "Strung and ready tomorrow · we'll text you when it's ready");
-  assert.equal(readyLine("ready tomorrow", UNSTRUNG), "Ready tomorrow · we'll text you when it's ready");
-  assert.equal(readyLine(null, UNSTRUNG), null);
+test("the ready line shows the API's label as it is, then the text promise", async () => {
+  const { readyLine } = await import("./shopCheckoutModel");
+  assert.equal(readyLine("Ready tomorrow"), "Ready tomorrow · we'll text you when it's ready");
+  assert.equal(readyLine("Ready to collect now"), "Ready to collect now · we'll text you when it's ready");
+  assert.equal(readyLine("ready in about 3 days"), "Ready in about 3 days · we'll text you when it's ready");
+  assert.equal(readyLine(null), null);
+  assert.equal(readyLine("  "), null);
 });
 
 test("Unstrung in the link: s=unstrung, no gauge or tension; dropped where it isn't offered", async () => {
@@ -222,7 +226,7 @@ test("Unstrung in the link: s=unstrung, no gauge or tension; dropped where it is
   const open = writeDrawerState(params, { open: true, choice: UNSTRUNG });
   assert.equal(open.toString(), "w=12&g=4+3%2F8&buy=1&s=unstrung");
   assert.deepEqual(parseDrawerState(open), { open: true, choice: UNSTRUNG });
-  assert.equal(writeDrawerState(open, { open: false, choice: UNSTRUNG }).toString(), "w=12&g=4+3%2F8");
+  assert.equal(writeDrawerState(open, { open: false, choice: UNSTRUNG }).toString(), "w=12&g=4+3%2F8&s=unstrung");
   assert.deepEqual(resolveChoice([hyperG], UNSTRUNG, true), UNSTRUNG);
   assert.deepEqual(resolveChoice([hyperG], UNSTRUNG, false), NO_STRING);
   assert.equal(checkoutErrorText({ status: 400, data: { detail: "unstrung_with_string" } }), "Choose a string or Unstrung, not both.");
@@ -278,4 +282,93 @@ test("a wallet payment's bank redirect comes back to the order, like the card st
     walletReturnUrl({ origin: "https://app.thetennisplan.com", pathname: "/", search: "" }, "#/shop/orders/41"),
     "https://app.thetennisplan.com/#/shop/orders/41",
   );
+});
+
+// ---- Shop V1 mobile polish ----
+
+test("short address: drops the city, state, zip and country, then adds the neighbourhood", async () => {
+  const { shortAddress } = await import("./shopCheckoutModel");
+  const address = "12625 Westminster Ave, Los Angeles, CA 90066, USA";
+  assert.equal(shortAddress(address, "Mar Vista"), "12625 Westminster Ave, Mar Vista");
+  assert.equal(shortAddress(address, null), "12625 Westminster Ave");
+  assert.equal(shortAddress("12625 Westminster Ave, Los Angeles, CA 90066", "Mar Vista"), "12625 Westminster Ave, Mar Vista");
+  assert.equal(shortAddress("12625 Westminster Ave, Los Angeles, CA 90066-1234, United States", ""), "12625 Westminster Ave");
+  // Not the usual shape → kept as it is; the neighbourhood isn't repeated.
+  assert.equal(shortAddress("Unit 4, Mar Vista Plaza", "Mar Vista Plaza"), "Unit 4, Mar Vista Plaza");
+  assert.equal(shortAddress("12625 Westminster Ave", "Mar Vista"), "12625 Westminster Ave, Mar Vista");
+  assert.equal(shortAddress(null, "Mar Vista"), "Mar Vista");
+  assert.equal(shortAddress("", null), "");
+});
+
+test("directions: Apple Maps on iOS, Google Maps elsewhere; lat/lng first, else the address", async () => {
+  const { directionsUrl, isAppleMobile } = await import("./shopCheckoutModel");
+  const seller = { lat: 34.007728, lng: -118.441236, address: "12625 Westminster Ave, Los Angeles, CA 90066, USA" };
+  assert.equal(directionsUrl(seller, true), "https://maps.apple.com/?daddr=34.007728%2C-118.441236");
+  assert.equal(directionsUrl(seller, false), "https://www.google.com/maps/dir/?api=1&destination=34.007728%2C-118.441236");
+  assert.equal(
+    directionsUrl({ ...seller, lat: null }, false),
+    "https://www.google.com/maps/dir/?api=1&destination=12625%20Westminster%20Ave%2C%20Los%20Angeles%2C%20CA%2090066%2C%20USA",
+  );
+  assert.equal(directionsUrl({ lat: null, lng: null, address: null }, true), null);
+  assert.equal(isAppleMobile({ userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X)" }), true);
+  assert.equal(isAppleMobile({ userAgent: "Mozilla/5.0 (Macintosh)", platform: "MacIntel", maxTouchPoints: 5 }), true);
+  assert.equal(isAppleMobile({ userAgent: "Mozilla/5.0 (Macintosh)", platform: "MacIntel", maxTouchPoints: 0 }), false);
+  assert.equal(isAppleMobile({ userAgent: "Mozilla/5.0 (Linux; Android 15)" }), false);
+  assert.equal(isAppleMobile(null), false);
+});
+
+test("the drawer's ready label: the quote's once quoted, the page's before", async () => {
+  const { drawerReadyLabel } = await import("./shopCheckoutModel");
+  assert.equal(drawerReadyLabel(null, "Ready tomorrow"), "Ready tomorrow");
+  assert.equal(drawerReadyLabel({ ready_estimate: { label: "Ready to collect now", kind: "now" } }, "Ready tomorrow"), "Ready to collect now");
+  // The quote says there's no estimate: none, rather than the page's guess.
+  assert.equal(drawerReadyLabel({ ready_estimate: null }, "Ready tomorrow"), null);
+  // An older API's quote without the field: the page's label.
+  assert.equal(drawerReadyLabel({}, "Ready Monday"), "Ready Monday");
+});
+
+test("payment footer: wallet, saved card, neither, and the skeleton while Stripe answers", async () => {
+  const { footerState } = await import("./shopCheckoutModel");
+  const base = { dueCents: 28250, walletOffered: true, wallet: null as boolean | null, hasSavedCard: true };
+  assert.equal(footerState(base), "skeleton");
+  assert.equal(footerState({ ...base, wallet: true }), "wallet-saved");
+  assert.equal(footerState({ ...base, wallet: true, hasSavedCard: false }), "wallet-new");
+  assert.equal(footerState({ ...base, wallet: false }), "saved");
+  assert.equal(footerState({ ...base, wallet: false, hasSavedCard: false }), "new");
+  // No wallet on offer (older API, Stripe not set up): nothing to wait for.
+  assert.equal(footerState({ ...base, walletOffered: false }), "saved");
+  assert.equal(footerState({ ...base, walletOffered: false, hasSavedCard: false }), "new");
+  // Points cover it all: today's no-card path, whatever the wallet.
+  assert.equal(footerState({ ...base, dueCents: 0 }), "points");
+  assert.equal(footerState({ ...base, dueCents: 0, wallet: true }), "points");
+});
+
+test("wallet answer: the first answer sticks; the 1.5 s timeout means no wallet", async () => {
+  const { settleWallet, footerState, WALLET_WAIT_MS } = await import("./shopCheckoutModel");
+  assert.equal(WALLET_WAIT_MS, 1500);
+  assert.equal(settleWallet(null, "available"), true);
+  assert.equal(settleWallet(null, "unavailable"), false);
+  assert.equal(settleWallet(null, "timeout"), false);
+  // Stripe answering after the timeout doesn't move the buttons.
+  assert.equal(settleWallet(settleWallet(null, "timeout"), "available"), false);
+  assert.equal(settleWallet(true, "timeout"), true);
+  const timedOut = settleWallet(null, "timeout");
+  assert.equal(footerState({ dueCents: 100, walletOffered: true, wallet: timedOut, hasSavedCard: true }), "saved");
+  assert.equal(footerState({ dueCents: 100, walletOffered: true, wallet: timedOut, hasSavedCard: false }), "new");
+});
+
+test("card label: brand and last four", async () => {
+  const { cardLabel } = await import("./shopCheckoutModel");
+  assert.equal(cardLabel({ brand: "visa", last4: "4242" }), "Visa •••• 4242");
+  assert.equal(cardLabel({ brand: "amex", last4: "0005" }), "Amex •••• 0005");
+  assert.equal(cardLabel({ brand: "link", last4: "" }), "Link");
+  assert.equal(cardLabel({ brand: null, last4: "1111" }), "Card •••• 1111");
+});
+
+test("summary collapses only when its Total line would be below the visible body", async () => {
+  const { shouldCollapseSummary } = await import("./shopCheckoutModel");
+  assert.equal(shouldCollapseSummary({ totalBottom: 700, visibleBottom: 640 }), true);
+  assert.equal(shouldCollapseSummary({ totalBottom: 600, visibleBottom: 640 }), false);
+  assert.equal(shouldCollapseSummary({ totalBottom: 640.5, visibleBottom: 640 }), false);
+  assert.equal(shouldCollapseSummary({ totalBottom: Number.NaN, visibleBottom: 640 }), false);
 });

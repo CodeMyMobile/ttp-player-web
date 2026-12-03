@@ -3,17 +3,6 @@
   padding-bottom: 112px; /* room for the buy bar */
 }
 
-.sp-back {
-  display: inline-flex;
-  align-items: center;
-  gap: 2px;
-  align-self: flex-start;
-  font-size: 14px;
-  font-weight: 600;
-  color: var(--sh-primary-dark);
-  text-decoration: none;
-}
-
 .sp-skel { height: 420px; }
 
 .sp-layout {
@@ -22,21 +11,29 @@
   gap: 20px;
 }
 
+/* 4:5, the whole racket (grip included) on white, never cropped. */
 .sp-image {
   position: relative;
   display: grid;
   place-items: center;
-  aspect-ratio: 1 / 1;
+  aspect-ratio: 4 / 5;
   border-radius: 16px;
   background: #fff;
   border: 1px solid var(--sh-line);
   overflow: hidden;
 }
 
-.sp-image img { width: 100%; height: 100%; object-fit: contain; }
+.sp-image img {
+  position: absolute;
+  inset: 20px;
+  width: calc(100% - 40px);
+  height: calc(100% - 40px);
+  object-fit: contain;
+}
 
-@media (max-width: 859px) {
-  .sp-image { aspect-ratio: 4 / 3; max-height: 320px; }
+/* Desktop: the photo column can't outgrow the window. */
+@media (min-width: 860px) {
+  .sp-image { max-height: calc(100vh - 140px); margin: 0 auto; width: 100%; }
 }
 .sp-image .sh-pick { left: 12px; top: 12px; font-size: 12px; padding: 4px 10px; }
 
@@ -69,6 +66,35 @@
 
 .sp-perks b { font-size: 14px; }
 .sp-perks span { font-size: 13px; color: var(--sh-body); }
+
+/* "Available for pickup": follows the chosen weight and grip. */
+.sp-pickup {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 16px;
+}
+
+.sp-pickup h2 { margin: 0 0 2px; font-size: 16px; font-weight: 700; }
+
+.sp-pickup p {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: var(--sh-body);
+}
+
+.sp-pickup svg { flex: none; margin-top: 1px; color: var(--sh-muted); }
+.sp-pickup__place { color: var(--sh-ink) !important; font-weight: 600; }
+.sp-pickup__row.is-ok svg { color: #079455; }
+.sp-pickup__row.is-low { color: #b54708 !important; font-weight: 600; }
+.sp-pickup__row.is-low svg { color: #dc6803; }
+.sp-pickup__row.is-out { color: #b42318 !important; font-weight: 600; }
+.sp-pickup__row.is-out svg { color: #d92d20; }
+.sp-pickup__hours { padding-left: 24px; font-size: 13px !important; color: var(--sh-muted) !important; }
 
 .sp-desc { margin: 0; font-size: 15px; line-height: 1.5; color: var(--sh-body); }
 
@@ -123,7 +149,6 @@
 }
 
 .sp-chip:focus-visible,
-.sp-back:focus-visible,
 .sp-buy:focus-visible {
   outline: 2px solid var(--sh-primary);
   outline-offset: 2px;
@@ -184,8 +209,7 @@
   flex-direction: column;
 }
 
-.sp-buybar__text b { font-size: 18px; color: #101828; }
-.sp-buybar__text span { font-size: 13px; color: #667085; }
+.sp-buybar__text span { font-size: 14px; line-height: 1.3; font-weight: 600; color: #344054; }
 
 .sp-buy { min-height: 48px; padding: 0 22px; font-size: 16px; }
 .sp-buy:disabled { background: #d0d5dd; cursor: not-allowed; }

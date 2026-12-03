@@ -85,12 +85,72 @@ export function choiceHeadline(option: ShopStringOption | null, choice: StringCh
   return option ? `strung ${stringLabel(option, choice)}` : null;
 }
 
-/** "Strung and ready tomorrow · …"; unstrung there's no stringing, so just "Ready tomorrow · …". */
-export function readyLine(label: string | null | undefined, choice: StringChoice): string | null {
+/**
+ * "Ready tomorrow · we'll text you when it's ready". The label is the API's, never worked out here:
+ * the quote's ready_estimate once there is one, before that the product page's label for the
+ * choice (strung or unstrung). Null when the API has no estimate.
+ */
+export function readyLine(label: string | null | undefined): string | null {
   const ready = clean(label);
   if (!ready) return null;
-  const when = choice.unstrung ? `${ready.charAt(0).toUpperCase()}${ready.slice(1)}` : `Strung and ${ready}`;
-  return `${when} · we'll text you when it's ready`;
+  return `${ready.charAt(0).toUpperCase()}${ready.slice(1)} · we'll text you when it's ready`;
+}
+
+/** The label the drawer shows: the quote's ready_estimate once quoted, else the page's label. */
+export function drawerReadyLabel(quote: Pick<ShopQuote, "ready_estimate"> | null | undefined, pageLabel: string | null): string | null {
+  if (quote && Object.prototype.hasOwnProperty.call(quote, "ready_estimate")) {
+    return clean(quote.ready_estimate?.label) || null;
+  }
+  return pageLabel;
+}
+
+// ---- Where you'll collect it ----
+
+const COUNTRY = /^(usa|us|united states( of america)?)$/i;
+const STATE_ZIP = /^[A-Z]{2}(\s+\d{5}(-\d{4})?)?$/;
+
+/**
+ * "12625 Westminster Ave, Mar Vista" from "12625 Westminster Ave, Los Angeles, CA 90066, USA" and
+ * the neighbourhood: the country, the state and zip, and the city before them are dropped. An
+ * address that doesn't end that way is kept as it is. Empty when there's no address.
+ */
+export function shortAddress(address: string | null | undefined, neighborhood?: string | null): string {
+  const parts = clean(address).split(",").map((part) => part.trim()).filter(Boolean);
+  if (parts.length && COUNTRY.test(parts[parts.length - 1])) parts.pop();
+  if (parts.length > 1 && STATE_ZIP.test(parts[parts.length - 1])) {
+    parts.pop();
+    if (parts.length > 1) parts.pop();
+  }
+  const place = clean(neighborhood);
+  if (place && !parts.some((part) => part.toLowerCase() === place.toLowerCase())) parts.push(place);
+  return parts.join(", ");
+}
+
+/** iPhone, iPad (including iPadOS, which says it's a Mac with touch) or iPod. */
+export function isAppleMobile(nav: { userAgent?: string; platform?: string; maxTouchPoints?: number } | null | undefined): boolean {
+  if (!nav) return false;
+  const ua = String(nav.userAgent || "");
+  if (/iPad|iPhone|iPod/.test(ua)) return true;
+  return String(nav.platform || "") === "MacIntel" && Number(nav.maxTouchPoints) > 1;
+}
+
+/**
+ * Directions to the shop: Apple Maps on iOS, Google Maps elsewhere; to its lat/lng when both are
+ * known, else its address. Null with neither.
+ */
+export function directionsUrl(
+  seller: { lat?: unknown; lng?: unknown; address?: string | null },
+  appleMaps: boolean,
+): string | null {
+  const lat = Number(seller.lat);
+  const lng = Number(seller.lng);
+  const hasPoint = seller.lat !== null && seller.lat !== undefined && seller.lng !== null && seller.lng !== undefined
+    && Number.isFinite(lat) && Number.isFinite(lng);
+  const destination = hasPoint ? `${lat},${lng}` : clean(seller.address);
+  if (!destination) return null;
+  return appleMaps
+    ? `https://maps.apple.com/?daddr=${encodeURIComponent(destination)}`
+    : `https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`;
 }
 
 /** "Solinco Hyper-G 17 at 52 lbs". */
@@ -142,12 +202,14 @@ export function parseDrawerState(search: string | URLSearchParams | null | undef
   };
 }
 
-/** Writes the drawer's state into params (W3's w and g untouched); closed drops all of it. */
+/**
+ * Writes the drawer's state into params (W3's w and g untouched). Closed keeps the string choice
+ * (no buy=1), so reopening the drawer comes back to what the player chose rather than the preselect.
+ */
 export function writeDrawerState(params: URLSearchParams, state: DrawerState): URLSearchParams {
   const next = new URLSearchParams(params);
   ["buy", "s", "ga", "t"].forEach((key) => next.delete(key));
-  if (!state.open) return next;
-  next.set("buy", "1");
+  if (state.open) next.set("buy", "1");
   if (state.choice.unstrung) {
     next.set("s", UNSTRUNG_PARAM);
     return next;
@@ -228,6 +290,8 @@ export interface QuotePayment {
 }
 
 export interface ShopQuote {
+  /** When this order would be ready (ttp-api #536): the API's label, shown as it is. */
+  ready_estimate?: { label: string; kind?: string } | null;
   wallet?: QuoteWallet | null;
   payment?: QuotePayment | null;
   pricing: {
@@ -398,11 +462,11 @@ export function walletReturnUrl(location: Pick<Location, "origin" | "pathname" |
 }
 
 /**
- * "You're buying from The Tennis Garage · {exchange policy} · Questions? Text the shop", as parts so
+ * "Sold by The Tennis Garage · {exchange policy} · Questions? Text the shop", as parts so
  * "Text the shop" can be a link. No policy → that part is left out.
  */
 export function sellerTrustParts(seller: Pick<ShopSeller, "name" | "exchange_policy">): string[] {
-  const parts = [`You're buying from ${clean(seller.name) || "the shop"}`];
+  const parts = [`Sold by ${clean(seller.name) || "the shop"}`];
   const policy = clean(seller.exchange_policy);
   if (policy) parts.push(policy.replace(/[.\s]+$/, ""));
   parts.push("Questions? Text the shop");
@@ -453,4 +517,77 @@ export function checkoutErrorText(error: unknown, fallback = "Something went wro
   const status = Number((error as { status?: number } | null)?.status);
   if (!status) return "Check your connection and try again.";
   return fallback;
+}
+
+// ---- The payment footer (Shop V1 mobile polish) ----
+
+/** How long the footer holds a skeleton while Stripe works out whether there's a wallet. */
+export const WALLET_WAIT_MS = 1500;
+
+/**
+ * Whether Apple Pay / Google Pay can be shown: null while Stripe hasn't answered. The first
+ * answer sticks, and so does giving up after WALLET_WAIT_MS ("timeout" → no wallet), so the
+ * buttons never move under the player's thumb once shown.
+ */
+export function settleWallet(current: boolean | null, event: "available" | "unavailable" | "timeout"): boolean | null {
+  if (current !== null) return current;
+  return event === "available";
+}
+
+/**
+ * What the footer shows (signed in, priced, the card step not open):
+ * - "points": points cover it all → "Place order · paid with points", no card (today's path);
+ * - "skeleton": Stripe hasn't said whether there's a wallet yet → a neutral block the button's height;
+ * - "wallet-saved": the wallet button, then "Pay with Visa •••• 4242 · Change";
+ * - "wallet-new": the wallet button, then "Pay with a card ›" (to the card step);
+ * - "saved": "Pay $X" with the default saved card, then "Visa •••• 4242 · Change";
+ * - "new": "Add card and pay $X" (to the card step).
+ * wallet: true / false, or null while unknown; walletOffered: the quote can take a wallet at all
+ * (expressElementsOptions); with it off, there's nothing to wait for.
+ */
+export type FooterState = "points" | "skeleton" | "wallet-saved" | "wallet-new" | "saved" | "new";
+
+export function footerState({
+  dueCents,
+  walletOffered,
+  wallet,
+  hasSavedCard,
+}: {
+  dueCents: number;
+  walletOffered: boolean;
+  wallet: boolean | null;
+  hasSavedCard: boolean;
+}): FooterState {
+  if (!(num(dueCents) > 0)) return "points";
+  if (walletOffered && wallet === null) return "skeleton";
+  if (walletOffered && wallet) return hasSavedCard ? "wallet-saved" : "wallet-new";
+  return hasSavedCard ? "saved" : "new";
+}
+
+const BRANDS: Record<string, string> = {
+  visa: "Visa",
+  mastercard: "Mastercard",
+  amex: "Amex",
+  american_express: "Amex",
+  discover: "Discover",
+  diners: "Diners",
+  jcb: "JCB",
+  unionpay: "UnionPay",
+};
+
+/** "Visa •••• 4242"; an unknown brand is capitalised; no last4 → just the brand. */
+export function cardLabel(card: { brand?: string | null; last4?: string | null }): string {
+  const raw = clean(card.brand).toLowerCase();
+  const brand = BRANDS[raw] || (raw ? `${raw.charAt(0).toUpperCase()}${raw.slice(1)}` : "Card");
+  const last4 = clean(card.last4);
+  return last4 ? `${brand} •••• ${last4}` : brand;
+}
+
+/**
+ * Collapse the summary to "Total $X · details ▾" when its Total line would sit below the visible
+ * part of the drawer's body (measured with the rows shown and the body scrolled to the top).
+ */
+export function shouldCollapseSummary({ totalBottom, visibleBottom }: { totalBottom: number; visibleBottom: number }): boolean {
+  if (!Number.isFinite(totalBottom) || !Number.isFinite(visibleBottom)) return false;
+  return totalBottom > visibleBottom + 1;
 }
