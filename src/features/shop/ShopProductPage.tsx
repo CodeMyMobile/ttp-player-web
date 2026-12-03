@@ -7,6 +7,7 @@ import { getShopProduct, type ShopProduct } from "../../api/shop";
 import { RacketPlaceholder } from "../../restringing/rackets/RacketPlaceholder.jsx";
 import { SHOP_HOME_PATH } from "./shopPaths";
 import ShopCheckoutDrawer from "./ShopCheckoutDrawer";
+import ShopProductGallery from "./ShopProductGallery";
 import ShopHeader, { useIsPhone, useScrolledPast } from "./ShopHeader";
 import { parseDrawerState, resolveChoice, stringOptions, unstrungAvailable, writeDrawerState, type StringChoice } from "./shopCheckoutModel";
 import { formatShopPrice } from "./shopHomeModel";
@@ -17,12 +18,12 @@ import {
   effectiveChoice,
   findGrip,
   findWeight,
+  galleryImages,
   gripNote,
   isNotFound,
   parseSelection,
   pickupPlaceLine,
   pointsLabel,
-  productImageUrl,
   readyLabel,
   resolveSelection,
   serializeSelection,
@@ -181,7 +182,8 @@ function ProductBody({
 }) {
   const { product, seller, weights } = data;
   const weight = findWeight(weights, selection.weightId);
-  const image = productImageUrl(data, weight);
+  // The racket's photos stay put when the weight changes (they belong to the racket, not the weight).
+  const images = useMemo(() => galleryImages(data, weight), [data, weight]);
   const stock = stockLine(findGrip(weight, selection.grip));
   // The player's stored location (match play's), read once; no location → no distance.
   const distance = useMemo(() => {
@@ -199,10 +201,11 @@ function ProductBody({
   return (
     <div className="sp-layout">
       <div className="sp-media">
-        <div className="sp-image">
-          {image ? <img src={image} alt={`${product.brand} ${product.name}`} /> : <RacketPlaceholder size={140} />}
-          {pickedBy ? <span className="sh-pick">Picked by {pickedBy}</span> : null}
-        </div>
+        <ShopProductGallery
+          images={images}
+          name={`${product.brand} ${product.name}`.trim()}
+          badge={pickedBy ? <span className="sh-pick">Picked by {pickedBy}</span> : null}
+        />
       </div>
 
       <div className="sp-info">

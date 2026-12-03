@@ -3,6 +3,7 @@
 // Only Stringer's pick is shown as social proof (phase 1); no ratings, no "vs your racket".
 import type { ShopImage, ShopRacketCard, ShopSeller, ShopService } from "../../api/shop";
 import { vendorOpenStatus } from "../../restringing/vendorPage.js";
+import { shopImageView, type ShopImageView } from "./shopImages";
 
 /** 23999 → "$239.99"; whole dollars stay whole: 24000 → "$240". */
 export function formatShopPrice(cents: number | null | undefined): string {
@@ -35,6 +36,8 @@ export interface RacketCardView {
   brand: string;
   name: string;
   imageUrl: string | null;
+  /** The card's photo with its srcset (the API's `image`, else the old image_url); null with none. */
+  image: ShopImageView | null;
   /** "$239.99", or "from $229.99" when there's more than one weight to choose from. */
   priceLabel: string;
   weightsLabel: string | null;
@@ -51,6 +54,7 @@ export function racketCardView(card: ShopRacketCard): RacketCardView {
     brand: card.brand,
     name: card.name,
     imageUrl: shopImageUrl(card.image, "card", card.image_url),
+    image: shopImageView(card.image, "card", `${card.brand || ""} ${card.name || ""}`, card.image_url),
     priceLabel: weights > 1 ? `from ${price}` : price,
     weightsLabel: weights > 1 ? `${weights} weights` : null,
     pickLabel: card.is_stringers_pick ? (picker ? `Picked by ${picker}` : "Stringer's pick") : null,

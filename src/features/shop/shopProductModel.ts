@@ -5,7 +5,8 @@
 import type { ShopGrip, ShopProduct, ShopSeller, ShopStringOption, ShopWeight } from "../../api/shop";
 import { parseVendorHours, vendorOpenStatus } from "../../restringing/vendorPage.js";
 import { NO_STRING, UNSTRUNG, chooseString, findString, unstrungAvailable, type StringChoice } from "./shopCheckoutModel";
-import { formatShopPrice, shopImageUrl } from "./shopHomeModel";
+import { formatShopPrice } from "./shopHomeModel";
+import { hasImageUrl, shopImageView, type ShopImageView } from "./shopImages";
 
 export interface ShopSelection {
   /** racket_product_id of the chosen weight. */
@@ -112,10 +113,23 @@ export function pointsLabel(points: number | null | undefined, seller: Pick<Shop
 
 // ---- Shop V1 mobile polish (ttp-api #536) ----
 
-/** The racket's photo on its page: the first gallery photo (url_800 first), else the old image_url. */
-export function productImageUrl(data: Pick<ShopProduct, "product"> | null | undefined, weight: Pick<ShopWeight, "image_url"> | null): string | null {
-  const first = Array.isArray(data?.product?.images) ? data!.product.images[0] : null;
-  return shopImageUrl(first, "page", weight?.image_url || data?.product?.image_url || null);
+/**
+ * The racket's photos on its page, in the API's order. They belong to the catalogue racket, not the
+ * weight, so choosing another weight keeps them; the weight's own image_url (then the product's)
+ * is used only when the racket has no photos at all. Empty when there's nothing to show.
+ */
+export function galleryImages(
+  data: Pick<ShopProduct, "product"> | null | undefined,
+  weight: Pick<ShopWeight, "image_url"> | null,
+): ShopImageView[] {
+  const product = data?.product;
+  const alt = `${product?.brand || ""} ${product?.name || ""}`;
+  const images = (Array.isArray(product?.images) ? product!.images : []).filter(hasImageUrl);
+  if (images.length) {
+    return images.map((image) => shopImageView(image, "page", alt)).filter((view): view is ShopImageView => Boolean(view));
+  }
+  const single = shopImageView(null, "page", alt, weight?.image_url || product?.image_url || null);
+  return single ? [single] : [];
 }
 
 /**

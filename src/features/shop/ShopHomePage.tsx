@@ -84,7 +84,19 @@ export default function ShopHomePage() {
                       to={shopProductPath(racket.slug)}
                     >
                       <span className="sh-racket__img">
-                        {racket.imageUrl ? <img src={racket.imageUrl} alt="" loading="lazy" /> : <RacketPlaceholder size={80} />}
+                        {/* alt="": the card's own text names the racket. */}
+                        {racket.image ? (
+                          <img
+                            src={racket.image.src}
+                            srcSet={racket.image.srcSet}
+                            sizes={racket.image.sizes}
+                            width={racket.image.width}
+                            height={racket.image.height}
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : <RacketPlaceholder size={80} />}
                         {racket.pickLabel ? <span className="sh-pick">{racket.pickLabel}</span> : null}
                       </span>
                       <span className="sh-racket__brand">{racket.brand}</span>

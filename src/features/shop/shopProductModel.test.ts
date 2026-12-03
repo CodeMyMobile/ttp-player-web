@@ -209,13 +209,19 @@ test("pickup block lines: the place, today's hours, and the buy bar", async () =
   assert.equal(buyBarLine(null, null), "");
 });
 
-test("the product photo: the first gallery photo, url_800 first", async () => {
-  const { productImageUrl } = await import("./shopProductModel");
-  const images = (extra = {}) => [{ url_400: "a-400.jpg", url_800: "a-800.jpg", original_url: "a.jpg", ...extra }, { url_400: "b-400.jpg", url_800: "b-800.jpg", original_url: "b.jpg" }];
-  const data = (product: object) => ({ product: { image_url: "old.jpg", ...product } }) as unknown as ShopProduct;
-  assert.equal(productImageUrl(data({ images: images() }), null), "a-800.jpg");
-  assert.equal(productImageUrl(data({ images: images({ url_800: null }) }), null), "a-400.jpg");
-  assert.equal(productImageUrl(data({ images: images({ url_800: null, url_400: null }) }), null), "a.jpg");
-  assert.equal(productImageUrl(data({ images: [] }), { image_url: "weight.jpg" }), "weight.jpg");
-  assert.equal(productImageUrl(data({}), null), "old.jpg");
+test("the gallery: the racket's photos in order; the weight's image only when there are none", async () => {
+  const { galleryImages } = await import("./shopProductModel");
+  const photo = (name: string, extra = {}) => ({ url_400: `${name}-400.jpg`, url_800: `${name}-800.jpg`, url_1600: `${name}-1600.jpg`, original_url: null, alt: null, width: 2000, height: 2500, ...extra });
+  const data = (product: object) => ({ product: { brand: "Solinco", name: "Blackout V2", image_url: "old.jpg", ...product } }) as unknown as ShopProduct;
+  const three = galleryImages(data({ images: [photo("a"), photo("b", { alt: "The throat" }), photo("c")] }), { image_url: "weight.jpg" });
+  assert.deepEqual(three.map((view) => view.src), ["a-800.jpg", "b-800.jpg", "c-800.jpg"]);
+  assert.deepEqual(three.map((view) => view.alt), ["Solinco Blackout V2", "The throat", "Solinco Blackout V2"]);
+  assert.equal(three[0].srcSet, "a-800.jpg 800w, a-1600.jpg 1600w");
+  // The API's fallback entry (no versions) is the racket's photo; the weight's isn't used.
+  const fallback = galleryImages(data({ images: [{ url_400: null, url_800: null, url_1600: null, original_url: "old.jpg" }] }), { image_url: "weight.jpg" });
+  assert.deepEqual(fallback.map((view) => [view.src, view.srcSet]), [["old.jpg", undefined]]);
+  // No photos at all: the weight's image_url, then the product's.
+  assert.deepEqual(galleryImages(data({ images: [] }), { image_url: "weight.jpg" }).map((view) => view.src), ["weight.jpg"]);
+  assert.deepEqual(galleryImages(data({ images: [{ url_400: null, url_800: null, original_url: null }] }), null).map((view) => view.src), ["old.jpg"]);
+  assert.deepEqual(galleryImages(data({ image_url: null }), null), []);
 });
