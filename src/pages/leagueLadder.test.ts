@@ -5,6 +5,7 @@ import {
   buildLeagueChallengeState,
   buildLeagueLadderRows,
   buildSuggestedChallengeRows,
+  ntrpLabel,
 } from "./leagueLadder";
 
 const players = [
@@ -93,4 +94,11 @@ test("buildLeagueChallengeState opens private match creation with opponent conte
   assert.equal(state.connectIntent.source, "league-ladder");
   assert.equal(state.connectIntent.preferredCourt, "Westwood Rec");
   assert.equal(state.connectIntent.senderLevel, "TPR 7.191");
+});
+
+test("NTRP labels keep quarter steps: 4.75, not 4.8", () => {
+  assert.equal(ntrpLabel(4.75), "4.75");
+  assert.equal(ntrpLabel(4.25), "4.25");
+  assert.equal(ntrpLabel(4.5), "4.5");
+  assert.equal(ntrpLabel(5), "5.0");
 });
