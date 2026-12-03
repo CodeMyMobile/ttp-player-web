@@ -8,6 +8,7 @@ import {
   isMyWeekEnabled,
   isRestringV2Enabled,
   isShopBookingV2Enabled,
+  isShopV1Enabled,
 } from "./featureFlags";
 
 const memoryStorage = () => {
@@ -107,5 +108,20 @@ test("shop booking v2: off by default, on for one browser with ?shopbooking=1", 
     assert.equal(isShopBookingV2Enabled(), true);
     applyFlagOverridesFromUrl({ search: "", hash: "#/?shopbooking=0" }, storage);
     assert.equal(isShopBookingV2Enabled(), false);
+  });
+});
+
+test("the Tennis Plan shop: off by default, on for one browser with ?shop=1, off again with ?shop=0", () => {
+  const storage = memoryStorage();
+  withWindow(storage, () => {
+    assert.equal(isShopV1Enabled(), false);
+    applyFlagOverridesFromUrl({ search: "", hash: "#/?shop=1" }, storage);
+    assert.equal(storage.items.get("ttp_flag_shop_v1"), "1");
+    assert.equal(isShopV1Enabled(), true);
+    // Not mistaken for ?shopbooking= or ?shoprackets=.
+    applyFlagOverridesFromUrl({ search: "?shoprackets=0&shopbooking=0", hash: "" }, storage);
+    assert.equal(isShopV1Enabled(), true);
+    applyFlagOverridesFromUrl({ search: "?shop=0", hash: "" }, storage);
+    assert.equal(isShopV1Enabled(), false);
   });
 });

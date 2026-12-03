@@ -23,6 +23,7 @@ const FLAG_OVERRIDES = {
   shoprackets: "ttp_flag_shop_rackets",
   tips: "ttp_flag_tips",
   createv2: "ttp_flag_create_v2",
+  shop: "ttp_flag_shop_v1",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -115,6 +116,12 @@ export const isTipsEnabled = () => truthy(import.meta.env?.VITE_TIPS) || isOverr
 // layout it goes in). Default OFF; ?shoprackets=1 turns it on for one browser.
 export const isShopRacketsEnabled = () =>
   truthy(import.meta.env?.VITE_SHOP_RACKETS) || isOverridden(FLAG_OVERRIDES.shoprackets);
+
+// VITE_SHOP_V1 gates the Tennis Plan shop: /shop (rackets and restringing from The Tennis
+// Garage), /shop/p/<racket>, /shop/orders and /shop/orders/<id>, and home's Shop shortcut
+// pointing at /shop instead of the shop's own page. With it off those paths aren't routes at
+// all. Default OFF; ?shop=1 turns it on for one browser.
+export const isShopV1Enabled = () => truthy(import.meta.env?.VITE_SHOP_V1) || isOverridden(FLAG_OVERRIDES.shop);
 
 // VITE_VENDOR_PAGE gates the redesigned public vendor page at /:vendorSlug. Default OFF: when
 // unset/false the existing RestringingPlayerFlow renders for vendor links unchanged.

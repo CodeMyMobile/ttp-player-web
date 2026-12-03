@@ -7,7 +7,8 @@ import DashboardPage from "./pages/DashboardPage";
 import LandingPage from "./pages/LandingPage";
 import HomePage from "./pages/HomePage";
 import HomeV3Page from "./pages/HomeV3Page";
-import { isCreateV2Enabled, isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isVendorPageEnabled } from "./utils/featureFlags";
+import { isCreateV2Enabled, isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isShopV1Enabled, isVendorPageEnabled } from "./utils/featureFlags";
+import ShopComingSoonPage from "./features/shop/ShopComingSoonPage";
 import { MY_WEEK_PATH, PLAY_PATH, SCHEDULE_PATH } from "./utils/navTabs";
 import { readDirectPage } from "./utils/directPage";
 import PlayDatesMatchesApp from "./play-dates/TennisMatchApp";
@@ -717,6 +718,32 @@ const AppPageRoutes = ({ location }) => (
       path="/restring"
       element={<RestringingPlayerFlow />}
     />
+    {/* The Tennis Plan shop (VITE_SHOP_V1): not routes at all with the flag off. Paths are in
+        features/shop/shopPaths.ts. /shop and /shop/orders are static, so they win over
+        /:vendorSlug whatever the order. Home and racket pages are public (shareable links);
+        orders need sign-in. Each page is a placeholder until W2/W3/W5/W6. */}
+    {isShopV1Enabled() ? (
+      <>
+        <Route path="/shop" element={<ShopComingSoonPage title="Shop" />} />
+        <Route path="/shop/p/:slug" element={<ShopComingSoonPage title="Racket" />} />
+        <Route
+          path="/shop/orders"
+          element={(
+            <ProtectedRoute>
+              <ShopComingSoonPage title="Your orders" />
+            </ProtectedRoute>
+          )}
+        />
+        <Route
+          path="/shop/orders/:id"
+          element={(
+            <ProtectedRoute>
+              <ShopComingSoonPage title="Order" />
+            </ProtectedRoute>
+          )}
+        />
+      </>
+    ) : null}
     {/* The restring booking screen (VITE_SHOP_BOOKING_V2; it sends the player back to the
         shop page when the flag is off). Before /:vendorSlug, which would otherwise not match. */}
     <Route path="/:vendorSlug/restring" element={<RestringBookingPage />} />
