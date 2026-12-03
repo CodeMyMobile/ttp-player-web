@@ -103,6 +103,15 @@ const requestSessionRefresh = async () => {
   }
 
   if (!response.ok) {
+    // 401: the API rejected the refresh token itself (signed with an old secret, or expired),
+    // so this session can never be refreshed. Sign out, so the app stops looking signed in
+    // while every request fails. Anything else (a 5xx, a proxy hiccup) keeps the session.
+    if (response.status === 401) {
+      clearStoredSession();
+      // They have an account: the landing page should still offer "Log in".
+      setReturningUserHint();
+      window.dispatchEvent(new Event("auth:session-expired"));
+    }
     const error = new Error(
       data?.detail || data?.message || data?.error || response.statusText || "Unable to refresh session",
     );
