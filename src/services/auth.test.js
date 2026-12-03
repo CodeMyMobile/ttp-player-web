@@ -73,3 +73,70 @@ test("isLightweightAccountClaimRequired ignores ordinary auth failures", () => {
     false,
   );
 });
+
+// A refresh token the API rejects (401: signed with an old secret, or expired) can never be
+// refreshed: the session is cleared and the app told, so it stops looking signed in while every
+// request fails. Any other failure keeps the session.
+const withRefreshResponse = async (status, run) => {
+  const saved = {
+    fetch: globalThis.fetch,
+    localStorage: globalThis.localStorage,
+    window: globalThis.window,
+    document: globalThis.document,
+  };
+  const values = new Map([
+    ["authToken", "Token old-access"],
+    ["refreshToken", "old-refresh"],
+    ["user", "{}"],
+  ]);
+  const events = [];
+  const cookies = [];
+  globalThis.localStorage = {
+    getItem: (key) => (values.has(key) ? values.get(key) : null),
+    setItem: (key, value) => values.set(key, value),
+    removeItem: (key) => values.delete(key),
+  };
+  globalThis.window = { dispatchEvent: (event) => events.push(event.type) };
+  globalThis.document = {
+    set cookie(value) {
+      cookies.push(value);
+    },
+  };
+  globalThis.fetch = async () => ({
+    ok: false,
+    status,
+    statusText: "",
+    json: async () => ({ detail: "failed to authenticate token" }),
+  });
+  try {
+    await run({ values, events, cookies });
+  } finally {
+    Object.assign(globalThis, saved);
+  }
+};
+
+const validJwt = tokenWithPayload({ data: [{ id: 1 }] });
+
+test("a refresh token the API rejects signs the player out", async () => {
+  const { refreshSession } = await import("./auth.js");
+  await withRefreshResponse(401, async ({ values, events, cookies }) => {
+    values.set("refreshToken", validJwt);
+    await assert.rejects(refreshSession(), (error) => error.status === 401);
+    assert.equal(values.get("authToken"), undefined);
+    assert.equal(values.get("refreshToken"), undefined);
+    assert.deepEqual(events, ["auth:session-expired"]);
+    // Still a returning user: the last cookie written keeps the "Log in" hint.
+    assert.match(cookies.at(-1), /^tp_returning=1;/);
+  });
+});
+
+test("a refresh that fails any other way keeps the session", async () => {
+  const { refreshSession } = await import("./auth.js");
+  await withRefreshResponse(503, async ({ values, events }) => {
+    values.set("refreshToken", validJwt);
+    await assert.rejects(refreshSession(), (error) => error.status === 503);
+    assert.equal(values.get("authToken"), "Token old-access");
+    assert.equal(values.get("refreshToken"), validJwt);
+    assert.deepEqual(events, []);
+  });
+});
