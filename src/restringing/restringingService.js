@@ -107,6 +107,11 @@ export const addMyRacket = (displayName) =>
 export const listMyOrders = () =>
   unwrap(api("/player/restringing/orders")).then((data) => data.orders || []);
 
+// One of the player's orders: { order, items, vendor, points_to_earn } (ttp-api #530). Payment is
+// checked with Stripe first, as for the list. 404 order_not_found when it isn't theirs.
+export const getMyOrder = (orderId) =>
+  unwrap(api(`/player/restringing/orders/${encodeURIComponent(orderId)}`));
+
 // My strings: every racket strung and collected, with the player's rating, whether they've
 // agreed to ratings being used, and their game profile.
 export const listMyStrings = () =>
