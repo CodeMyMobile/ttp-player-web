@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { homeShortcuts, type ShortcutKey } from "./shortcuts";
+import { isShopV1Enabled } from "../../utils/featureFlags";
 
 // The design's icons (docs/Refined.dc.html), each on its tint.
 const ICONS: Record<ShortcutKey, ReactNode> = {
@@ -40,7 +41,7 @@ const ICONS: Record<ShortcutKey, ReactNode> = {
 export function ShortcutRow({ shopPath }: { shopPath: string | null }) {
   return (
     <nav className="home-v3-shortcuts" aria-label="Shortcuts">
-      {homeShortcuts(shopPath).map((item) => (
+      {homeShortcuts(shopPath, { shopV1: isShopV1Enabled() }).map((item) => (
         <Link key={item.key} to={item.to} className={`home-v3-shortcut home-v3-shortcut--${item.key}`}>
           <span className="home-v3-shortcut__icon">{ICONS[item.key]}</span>
           {item.label}
