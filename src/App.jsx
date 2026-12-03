@@ -751,7 +751,8 @@ const AppPageRoutes = ({ location }) => (
     <Route path="/:vendorSlug/restring" element={<RestringBookingPage />} />
     {/* A racket the shop sells (VITE_SHOP_RACKETS); it sends the player to the shop page when
         the flag is off. */}
-    <Route path="/:vendorSlug/rackets/:modelKey" element={<RacketDetailPage />} />
+    {/* With the Tennis Plan shop on, rackets are bought there (strung, ttp-api #529). */}
+    <Route path="/:vendorSlug/rackets/:modelKey" element={isShopV1Enabled() ? <Navigate to="/shop" replace /> : <RacketDetailPage />} />
     <Route
       path="/:vendorSlug"
       element={isVendorPageEnabled() ? <VendorPublicPage /> : <RestringingPlayerFlow />}

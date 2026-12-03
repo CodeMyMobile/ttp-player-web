@@ -88,6 +88,29 @@ export interface ShopWeight {
   points_to_earn: number | null;
 }
 
+/** One of the shop's strings for a new racket: labor is free, price_cents is the string only (before tax). */
+export interface ShopStringOption {
+  id: number;
+  brand: string;
+  name: string;
+  category: string | null;
+  category_label: string | null;
+  material: string | null;
+  feel_group: string | null;
+  short_description: string | null;
+  gauges: string[];
+  price_cents: number;
+  /** The stringer's recommendation for this kind of string; the API accepts any 40–70 lbs. */
+  tension_default_lbs: number | null;
+  tension_min_lbs: number | null;
+  tension_max_lbs: number | null;
+}
+
+export interface ShopStringing {
+  labor_free: boolean;
+  strings: ShopStringOption[];
+}
+
 export interface ShopProduct {
   product: {
     slug: string;
@@ -103,6 +126,8 @@ export interface ShopProduct {
   };
   seller: ShopSeller;
   weights: ShopWeight[];
+  /** Every racket is strung: labor free, the player picks one of these strings (ttp-api #529). */
+  stringing?: ShopStringing | null;
 }
 
 export const getShopHome = (signal?: AbortSignal) => request<ShopHome>("/shop/home", { signal });

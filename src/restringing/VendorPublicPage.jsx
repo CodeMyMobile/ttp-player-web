@@ -30,7 +30,7 @@ import { findVendorBySlug, vendorBookingPath, vendorSlug } from "./vendorProfile
 import VendorWalletCard from "./VendorWalletCard.jsx";
 import StringQuizSheet from "./StringQuizSheet.jsx";
 import VendorPointsLine from "./VendorPointsLine.jsx";
-import { isShopBookingV2Enabled, isShopRacketsEnabled } from "../utils/featureFlags";
+import { isShopBookingV2Enabled, isShopRacketsEnabled, isShopV1Enabled } from "../utils/featureFlags";
 import ShopRacketsSection from "./rackets/ShopRacketsSection.jsx";
 import ShopLinkCard from "../features/shop/ShopLinkCard";
 import { pointsExplainerRows } from "./pointsExplainer.js";
@@ -732,7 +732,10 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
 
   if (shopBookingV2) {
     const bookPath = vendorBookingPath(vendor) || `/${slug}/restring`;
-    const shopRackets = isShopRacketsEnabled();
+    // With the Tennis Plan shop on (VITE_SHOP_V1), rackets are bought at /shop: the "Shop rackets"
+    // card (ShopLinkCard) stands in for this section, whose unstrung, own-string and hybrid
+    // choices the API no longer takes for a new racket (ttp-api #529).
+    const shopRackets = isShopRacketsEnabled() && !isShopV1Enabled();
     return (
       <div className="dashboard-page vp-page vp-page--v2">
         {/* As on home: no truncated wordmark, and no "New match" on a shop page on phones.
