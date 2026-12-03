@@ -217,8 +217,19 @@ export interface QuoteItem {
   string?: { id: number; name: string; gauge: string | null; tension_lbs: number | null } | null;
 }
 
+/**
+ * What Apple Pay / Google Pay need before the order exists (ttp-api #535, Stripe's deferred
+ * intent): the shop's connected account the payment is on behalf of (null when the shop is the
+ * platform) and the method types the checkout's payment intent takes. An older API doesn't send it.
+ */
+export interface QuotePayment {
+  on_behalf_of?: string | null;
+  payment_method_types?: string[] | null;
+}
+
 export interface ShopQuote {
   wallet?: QuoteWallet | null;
+  payment?: QuotePayment | null;
   pricing: {
     subtotal_cents: number;
     tax_cents: number;
@@ -316,6 +327,74 @@ export function payLabel(quote: ShopQuote | null): string {
   if (!quote) return "Pay";
   const due = amountDueCents(quote);
   return due > 0 ? `Pay ${money(due)}` : "Place order · paid with points";
+}
+
+// ---- Apple Pay / Google Pay (Stripe's Express Checkout Element, deferred intent) ----
+
+/**
+ * Whether the wallet button sits on top of the drawer's payment area, and whether it can be tapped:
+ * - "hidden": signed out, no quote, the choice isn't complete, the card step is open, an older API
+ *   (no quote.payment, or no method types), or nothing to pay (points cover it all, which already
+ *   pays without a card);
+ * - "waiting": shown but not tappable while the total is re-quoted or a payment is under way, so
+ *   the wallet sheet can't open on a stale amount or beside a card payment;
+ * - "ready": tappable, for exactly the quote's amount due.
+ */
+export type ExpressPayState = "hidden" | "waiting" | "ready";
+
+export function expressPayState({
+  signedIn,
+  quote,
+  complete,
+  quoting,
+  busy,
+  cardStepOpen,
+}: {
+  signedIn: boolean;
+  quote: ShopQuote | null;
+  complete: boolean;
+  quoting: boolean;
+  busy: boolean;
+  cardStepOpen: boolean;
+}): ExpressPayState {
+  if (!signedIn || !quote || !complete || cardStepOpen) return "hidden";
+  if (!expressElementsOptions(quote)) return "hidden";
+  return quoting || busy ? "waiting" : "ready";
+}
+
+export interface ExpressElementsOptions {
+  mode: "payment";
+  amount: number;
+  currency: "usd";
+  paymentMethodTypes: string[];
+  onBehalfOf?: string;
+}
+
+/**
+ * The Elements options for the wallet button, from the quote: the amount due after points, in USD,
+ * with the same method types and on_behalf_of as the payment intent the checkout creates (Stripe
+ * requires them to match). Null when there's nothing to pay or the API didn't say how to pay.
+ */
+export function expressElementsOptions(quote: ShopQuote | null): ExpressElementsOptions | null {
+  if (!quote || !quote.payment) return null;
+  const types = Array.isArray(quote.payment.payment_method_types)
+    ? quote.payment.payment_method_types.map(clean).filter(Boolean)
+    : [];
+  if (!types.length) return null;
+  const amount = Math.round(amountDueCents(quote));
+  if (!(amount > 0)) return null;
+  const options: ExpressElementsOptions = { mode: "payment", amount, currency: "usd", paymentMethodTypes: types };
+  const onBehalfOf = clean(quote.payment.on_behalf_of);
+  if (onBehalfOf) options.onBehalfOf = onBehalfOf;
+  return options;
+}
+
+/**
+ * Where a bank redirect comes back to after a wallet payment: the same URL the card step builds
+ * for the shop (this page, with the order's hash route).
+ */
+export function walletReturnUrl(location: Pick<Location, "origin" | "pathname" | "search">, returnHash: string): string {
+  return `${location.origin}${location.pathname}${location.search}${returnHash}`;
 }
 
 /**

@@ -560,3 +560,36 @@
   font-size: 13px;
   color: #b42318;
 }
+
+/* Apple Pay / Google Pay on top of the payment area (ShopExpressPay). */
+.scd-express {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.scd-express[hidden] {
+  display: none;
+}
+
+.scd-express.is-waiting {
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.scd-or {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  color: var(--sh-muted);
+  font-size: 12px;
+}
+
+.scd-or::before,
+.scd-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--sh-line);
+}
