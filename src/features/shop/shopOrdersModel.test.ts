@@ -9,6 +9,7 @@ import {
   orderRow,
   racketName,
   shortStatus,
+  wasPaid,
 } from "./shopOrdersModel";
 import type { ShopOrder } from "./shopOrderModel";
 
@@ -59,6 +60,21 @@ test("grouping drops restring-only orders and sorts each group newest first", ()
   assert.deepEqual(groups.current.map((o) => o.id), [12, 9]);
   assert.deepEqual(groups.past.map((o) => o.id), [10, 7, 3]);
   assert.deepEqual(groupShopOrders(null), { current: [], past: [] });
+});
+
+test("orders never paid are left off: abandoned checkouts, and ones cancelled before paying", () => {
+  assert.equal(wasPaid(order(1, "unpaid", "pending")), false);
+  assert.equal(wasPaid(order(1, "", "pending")), false);
+  assert.equal(wasPaid(order(1, "paid", "pending")), true);
+  assert.equal(wasPaid(order(1, "refunded", "cancelled")), true);
+  const groups = groupShopOrders([
+    order(2, "unpaid", "pending"),
+    order(4, "unpaid", "cancelled"),
+    order(6, "paid", "pending"),
+    order(8, "refunded", "cancelled"),
+  ]);
+  assert.deepEqual(groups.current.map((o) => o.id), [6]);
+  assert.deepEqual(groups.past.map((o) => o.id), [8]);
 });
 
 test("same time: the higher id first", () => {
