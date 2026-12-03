@@ -32,6 +32,7 @@ import StringQuizSheet from "./StringQuizSheet.jsx";
 import VendorPointsLine from "./VendorPointsLine.jsx";
 import { isShopBookingV2Enabled, isShopRacketsEnabled } from "../utils/featureFlags";
 import ShopRacketsSection from "./rackets/ShopRacketsSection.jsx";
+import ShopLinkCard from "../features/shop/ShopLinkCard";
 import { pointsExplainerRows } from "./pointsExplainer.js";
 import "./VendorPublicPage.css";
 
@@ -785,6 +786,7 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
         </section>
 
         <main className="vp-wrap vp-stack">
+          <ShopLinkCard vendor={vendor} slug={slug} />
           {shopRackets ? (
             <>
               <ShopRacketsSection vendor={vendor} slug={slug} />
@@ -857,6 +859,7 @@ export default function VendorPublicPage({ vendorSlug: directVendorSlug = "" }) 
 
       <main className="vp-wrap vp-layout">
         <div className="vp-col">
+          <ShopLinkCard vendor={vendor} slug={slug} />
           {isAuthenticated && vendorId ? <VendorWalletCard vendorId={vendorId} vendorName={vendor.name} /> : null}
           {aboutCard}
 
