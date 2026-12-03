@@ -6,6 +6,8 @@ import MainLayout from "../../components/MainLayout";
 import { getShopProduct, type ShopProduct } from "../../api/shop";
 import { RacketPlaceholder } from "../../restringing/rackets/RacketPlaceholder.jsx";
 import { SHOP_HOME_PATH } from "./shopPaths";
+import ShopCheckoutDrawer from "./ShopCheckoutDrawer";
+import { parseDrawerState, resolveChoice, stringOptions, writeDrawerState, type StringChoice } from "./shopCheckoutModel";
 import { formatShopPrice, sellerLine } from "./shopHomeModel";
 import {
   buyButton,
@@ -67,9 +69,22 @@ export default function ShopProductPage() {
 
   const weight = findWeight(data?.weights, selection.weightId);
   const buy = buyButton(data, selection);
-  const onBuy = useCallback(() => {
-    // The checkout drawer (W4) opens from here with data, weight and selection.grip.
-  }, []);
+  // The checkout drawer (W4): open, and the string chosen in it, are kept in the link too
+  // (?buy=1&s=&ga=&t=), so a reload or a sign-in that leaves the page comes back to it.
+  const drawer = useMemo(() => parseDrawerState(searchParams), [searchParams]);
+  const stringChoice = useMemo(
+    () => resolveChoice(stringOptions(data?.stringing), drawer.choice),
+    [data, drawer.choice],
+  );
+  const setDrawer = useCallback(
+    (open: boolean, choice: StringChoice) =>
+      setSearchParams((current) => writeDrawerState(current, { open, choice }), { replace: true }),
+    [setSearchParams],
+  );
+  const onBuy = useCallback(() => setDrawer(true, stringChoice), [setDrawer, stringChoice]);
+  const closeDrawer = useCallback(() => setDrawer(false, stringChoice), [setDrawer, stringChoice]);
+  const onChoice = useCallback((next: StringChoice) => setDrawer(true, next), [setDrawer]);
+  const drawerOpen = drawer.open && status === "ready" && Boolean(data) && Boolean(weight) && buy.enabled && Boolean(selection.grip);
 
   return (
     <MainLayout>
@@ -116,6 +131,16 @@ export default function ShopProductPage() {
             </button>
           </div>
         </div>
+      ) : null}
+      {drawerOpen && data && weight && selection.grip ? (
+        <ShopCheckoutDrawer
+          data={data}
+          weight={weight}
+          grip={selection.grip}
+          choice={stringChoice}
+          onChoice={onChoice}
+          onClose={closeDrawer}
+        />
       ) : null}
     </MainLayout>
   );

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Elements, ExpressCheckoutElement, PaymentElement, useElements, useStripe } from "@stripe/react-stripe-js";
-import { loadStripe } from "@stripe/stripe-js";
+import { Elements } from "@stripe/react-stripe-js";
+import { StripePaymentForm } from "./stripeCheckout.jsx";
+import { stripePromise } from "./stripeClient.js";
 import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import {
   ArrowRight,
@@ -95,11 +96,6 @@ import { nearbyStringers, reorderPlan } from "./entryV2.js";
 import { DEFAULT_RADIUS_MILES, getStoredLocation, getStoredLocationRadius } from "../utils/userLocation";
 import { isRestringV2Enabled } from "../utils/featureFlags";
 
-const stripePublishableKey =
-  import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY ??
-  import.meta.env.VITE_STRIPE_PUBLISHABLEKEY ??
-  "";
-const stripePromise = stripePublishableKey ? loadStripe(stripePublishableKey) : null;
 
 const defaultTiers = [
   { id: 1, name: "Restringing Only", price_cents: 2999, string_category: null },
@@ -227,59 +223,6 @@ function GoogleReviewsBlock({ vendor }) {
   );
 }
 
-function StripePaymentForm({ clientSecret, totalLabel, onPaid, disabled }) {
-  const stripe = useStripe();
-  const elements = useElements();
-  const [submitting, setSubmitting] = useState(false);
-  const [error, setError] = useState("");
-  const [paymentElementReady, setPaymentElementReady] = useState(false);
-
-  const confirm = useCallback(async () => {
-    if (!stripe || !elements || submitting || disabled) return;
-    if (!paymentElementReady) {
-      setError("Secure payment fields are still loading.");
-      return;
-    }
-    setSubmitting(true);
-    setError("");
-    try {
-      const submitResult = await elements.submit();
-      if (submitResult.error) {
-        setError(submitResult.error.message || "Check your payment details and try again.");
-        return;
-      }
-
-      const result = await stripe.confirmPayment({
-        elements,
-        clientSecret,
-        redirect: "if_required",
-        confirmParams: {
-          return_url: `${window.location.origin}${window.location.pathname}${window.location.search}#/restring`,
-        },
-      });
-      if (result.error) {
-        setError(result.error.message || "Payment could not be completed.");
-        return;
-      }
-      onPaid();
-    } catch (err) {
-      setError(err?.message || "Payment could not be completed.");
-    } finally {
-      setSubmitting(false);
-    }
-  }, [clientSecret, disabled, elements, onPaid, paymentElementReady, stripe, submitting]);
-
-  return (
-    <div className="rsg-payment">
-      <ExpressCheckoutElement onConfirm={() => void confirm()} />
-      <PaymentElement options={{ layout: "tabs" }} onReady={() => setPaymentElementReady(true)} />
-      {error ? <p className="rsg-error">{error}</p> : null}
-      <button type="button" className="rsg-primary" disabled={!stripe || !paymentElementReady || submitting || disabled} onClick={confirm}>
-        {submitting ? "Processing..." : `Pay ${totalLabel}`}
-      </button>
-    </div>
-  );
-}
 
 // checkoutHandoff: an order already chosen on the public vendor page — { vendor, tierId, item,
 // summary, onBack }. The flow opens straight on checkout and submits that item as-is.
