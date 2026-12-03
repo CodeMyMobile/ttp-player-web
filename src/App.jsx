@@ -9,6 +9,7 @@ import HomePage from "./pages/HomePage";
 import HomeV3Page from "./pages/HomeV3Page";
 import { isCreateV2Enabled, isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isShopV1Enabled, isVendorPageEnabled } from "./utils/featureFlags";
 import ShopComingSoonPage from "./features/shop/ShopComingSoonPage";
+import ShopHomePage from "./features/shop/ShopHomePage";
 import { MY_WEEK_PATH, PLAY_PATH, SCHEDULE_PATH } from "./utils/navTabs";
 import { readDirectPage } from "./utils/directPage";
 import PlayDatesMatchesApp from "./play-dates/TennisMatchApp";
@@ -724,7 +725,7 @@ const AppPageRoutes = ({ location }) => (
         orders need sign-in. Each page is a placeholder until W2/W3/W5/W6. */}
     {isShopV1Enabled() ? (
       <>
-        <Route path="/shop" element={<ShopComingSoonPage title="Shop" />} />
+        <Route path="/shop" element={<ShopHomePage />} />
         <Route path="/shop/p/:slug" element={<ShopComingSoonPage title="Racket" />} />
         <Route
           path="/shop/orders"
