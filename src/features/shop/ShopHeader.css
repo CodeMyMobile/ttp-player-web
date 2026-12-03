@@ -1,0 +1,86 @@
+/* The shop's compact header (ShopHeader.tsx). */
+.shop-header {
+  box-sizing: border-box;
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) 44px;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  height: 56px;
+  padding: 0 6px;
+  background: #fff;
+  border-bottom: 1px solid #eaecf0;
+  color: #101828;
+  font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+@media (max-width: 767px) {
+  .shop-header {
+    position: sticky;
+    top: 0;
+    z-index: 40;
+    padding-top: env(safe-area-inset-top, 0px);
+    height: calc(56px + env(safe-area-inset-top, 0px));
+  }
+}
+
+@media (min-width: 768px) {
+  .shop-header {
+    max-width: 960px;
+    margin: 0 auto;
+    border: 1px solid #eaecf0;
+    border-radius: 16px;
+  }
+}
+
+.shop-header__icon {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 9999px;
+  background: none;
+  color: inherit;
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.shop-header__icon:hover { background: #f2f4f7; }
+
+.shop-header__icon:focus-visible {
+  outline: 2px solid #8b5cf6;
+  outline-offset: 2px;
+}
+
+.shop-header__title {
+  overflow: hidden;
+  font-size: 17px;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.shop-header__title.is-shown { opacity: 1; }
+
+@media (prefers-reduced-motion: reduce) {
+  .shop-header__title { transition: none; }
+}
+
+/* The shop's pages (MainLayout pageClassName "shop-chrome"): the header sits right on the page. */
+.dashboard-page.shop-chrome > .main-layout__content { gap: 0; }
+
+/* Phones: no app header (MainLayout showDesktopNav off), and the shop header runs edge to edge
+   over the app shell's 16px padding. */
+@media (max-width: 767px) {
+  .dashboard-page.shop-chrome {
+    max-width: none;
+    gap: 0;
+    width: calc(100% + 32px);
+    margin: -16px -16px 0;
+  }
+}

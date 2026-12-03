@@ -3,7 +3,6 @@ import assert from "node:assert/strict";
 import type { ShopGrip, ShopProduct, ShopWeight } from "../../api/shop";
 import {
   buyButton,
-  collectLine,
   defaultGrip,
   defaultWeight,
   gripNote,
@@ -89,15 +88,13 @@ test("specs: shared first, the weight's own values win, units only on bare numbe
   assert.deepEqual(specRows(null, null), []);
 });
 
-test("points, collect line", () => {
+test("points", () => {
   const seller = { points: { points_per_dollar: 1, point_value_cents: 5, redeem_block_points: 100, redeem_block_cents: 500, points_expiry_months: 12 } };
   assert.equal(pointsLabel(240, seller), "Earn 240 points (about $12)");
   assert.equal(pointsLabel(250, seller), "Earn 250 points (about $12.50)");
   assert.equal(pointsLabel(240, { points: null }), "Earn 240 points");
   assert.equal(pointsLabel(0, seller), null);
   assert.equal(pointsLabel(null, seller), null);
-  assert.equal(collectLine({ name: "The Tennis Garage", ready_estimate: { days: 1, label: "ready tomorrow" } }), "Collect at The Tennis Garage · ready tomorrow");
-  assert.equal(collectLine({ name: "The Tennis Garage", ready_estimate: null }), "Collect at The Tennis Garage");
 });
 
 test("Buy is on only with a weight and a grip", () => {
@@ -115,7 +112,7 @@ test("404 is 'not available', anything else is an error", () => {
 });
 
 test("stringing copy: offers Unstrung only when the API does", async () => {
-  const { buyBarNote, stringingPerk } = await import("./shopProductModel");
+  const { stringingPerk } = await import("./shopProductModel");
   const strung = { labor_free: true, strings: [] };
   assert.deepEqual(stringingPerk({ ...strung, unstrung_available: true }), {
     title: "Free stringing labor",
@@ -123,6 +120,102 @@ test("stringing copy: offers Unstrung only when the API does", async () => {
   });
   assert.deepEqual(stringingPerk(strung), { title: "Free stringing labor", detail: "You choose the string at checkout" });
   assert.deepEqual(stringingPerk(null), { title: "Free stringing labor", detail: "You choose the string at checkout" });
-  assert.equal(buyBarNote({ ...strung, unstrung_available: true }), "Plus tax, and your string if you want it strung");
-  assert.equal(buyBarNote(strung), "Plus your string and tax at checkout");
+});
+
+// ---- Shop V1 mobile polish (ttp-api #536) ----
+
+const option = (id: number) => ({
+  id, brand: "Solinco", name: `String ${id}`, category: "poly", category_label: "Poly", material: null, feel_group: null,
+  short_description: null, gauges: ["17"], price_cents: 1800, tension_default_lbs: 52, tension_min_lbs: 45, tension_max_lbs: 58,
+});
+
+test("ready label: the API's strung label, or the grip's unstrung label, else the product's", async () => {
+  const { readyLabel } = await import("./shopProductModel");
+  const product = { ready: { strung: "Ready tomorrow", unstrung: "Ready to collect now" } };
+  assert.equal(readyLabel(product, { ready: "Ready Monday" }, true), "Ready tomorrow");
+  assert.equal(readyLabel(product, { ready: "Ready Monday" }, false), "Ready Monday");
+  assert.equal(readyLabel(product, { ready: null }, false), "Ready to collect now");
+  assert.equal(readyLabel(product, null, false), "Ready to collect now");
+  assert.equal(readyLabel({ ready: { strung: "Ready in about 3 days", unstrung: null } }, null, true), "Ready in about 3 days");
+  assert.equal(readyLabel({ ready: { strung: null, unstrung: null } }, null, false), null);
+  // An older API with no ready block: nothing, never a guess.
+  assert.equal(readyLabel({}, null, true), null);
+});
+
+test("preselect: the weight's string, Unstrung when null, and never over the player's choice", async () => {
+  const { preselectChoice, effectiveChoice, hasChoice } = await import("./shopProductModel");
+  const { UNSTRUNG, NO_STRING } = await import("./shopCheckoutModel");
+  const options = [option(7), option(9)];
+  assert.deepEqual(preselectChoice({ preselect_string_id: 9 }, options, true), { stringId: 9, gauge: "17", tensionLbs: 52 });
+  assert.deepEqual(preselectChoice({ preselect_string_id: null }, options, true), UNSTRUNG);
+  assert.deepEqual(preselectChoice({}, options, true), UNSTRUNG);
+  // Unstrung not on offer: the picker asks.
+  assert.deepEqual(preselectChoice({ preselect_string_id: null }, options, false), NO_STRING);
+  // A string that isn't on offer any more: the picker asks, rather than Unstrung.
+  assert.deepEqual(preselectChoice({ preselect_string_id: 3 }, options, true), NO_STRING);
+  assert.deepEqual(preselectChoice(null, options, true), UNSTRUNG);
+  // The player's (or the link's) choice wins.
+  assert.equal(hasChoice(NO_STRING), false);
+  assert.deepEqual(effectiveChoice({ stringId: 7, gauge: "17", tensionLbs: 55 }, { preselect_string_id: 9 }, options, true), { stringId: 7, gauge: "17", tensionLbs: 55 });
+  assert.deepEqual(effectiveChoice(UNSTRUNG, { preselect_string_id: 9 }, options, true), UNSTRUNG);
+  assert.deepEqual(effectiveChoice(NO_STRING, { preselect_string_id: 9 }, options, true).stringId, 9);
+});
+
+test("stock line for the chosen grip", async () => {
+  const { stockLine, findGrip } = await import("./shopProductModel");
+  assert.deepEqual(stockLine(grip("4 1/4")), { text: "In stock in 4 1/4", tone: "ok" });
+  assert.deepEqual(stockLine(grip("4 1/4", true, true)), { text: "Only 1–2 left in 4 1/4", tone: "low" });
+  assert.deepEqual(stockLine(grip("4 3/8", false)), { text: "Not in this grip — choose another", tone: "out" });
+  assert.equal(stockLine(null), null);
+  assert.equal(findGrip(W300, "4 1/4")?.low_stock, true);
+  assert.equal(findGrip(W300, null), null);
+  assert.equal(findGrip(null, "4 1/4"), null);
+});
+
+test("distance from the player's stored location", async () => {
+  const { distanceLabel, storedPlayerLocation, toLatLng } = await import("./shopProductModel");
+  const shop = { lat: 34.007728, lng: -118.441236 };
+  // Santa Monica Pier → Mar Vista, about 3 miles.
+  assert.equal(distanceLabel({ lat: 34.0094, lng: -118.4973 }, shop), "3.2 mi");
+  assert.equal(distanceLabel(shop, shop), "0.1 mi");
+  // Downtown San Diego: whole miles.
+  assert.equal(distanceLabel({ lat: 32.7157, lng: -117.1611 }, shop), "116 mi");
+  assert.equal(distanceLabel(null, shop), null);
+  assert.equal(distanceLabel(shop, null), null);
+  const storage = (value: string | null) => ({ getItem: () => value });
+  assert.deepEqual(storedPlayerLocation(storage(JSON.stringify({ label: "Santa Monica", lat: 34.0195, lng: -118.4912 }))), { lat: 34.0195, lng: -118.4912 });
+  assert.equal(storedPlayerLocation(storage(JSON.stringify({ label: "Somewhere", lat: null, lng: null }))), null);
+  assert.equal(storedPlayerLocation(storage("{not json")), null);
+  assert.equal(storedPlayerLocation(storage(null)), null);
+  assert.equal(storedPlayerLocation(null), null);
+  assert.equal(storedPlayerLocation({ getItem: () => { throw new Error("blocked"); } }), null);
+  assert.equal(toLatLng({ lat: 120, lng: 0 }), null);
+  assert.deepEqual(toLatLng({ lat: "34.1", lng: "-118.2" }), { lat: 34.1, lng: -118.2 });
+});
+
+test("pickup block lines: the place, today's hours, and the buy bar", async () => {
+  const { pickupPlaceLine, todayHoursLine, buyBarLine } = await import("./shopProductModel");
+  assert.equal(pickupPlaceLine({ name: "The Tennis Garage", neighborhood: "Mar Vista" }, "2.3 mi"), "The Tennis Garage · Mar Vista · 2.3 mi");
+  assert.equal(pickupPlaceLine({ name: "The Tennis Garage", neighborhood: null }, null), "The Tennis Garage");
+  const hours = { mon: "08:00-20:00", tue: "08:00-20:00", wed: "08:00-20:00", thu: "08:00-20:00", fri: "08:00-20:00", sat: "08:00-20:00", sun: "08:00-17:00" };
+  // Wednesday 10:00 and Sunday 10:00 in Los Angeles, whatever the viewer's timezone.
+  assert.equal(todayHoursLine({ hours, timezone: "America/Los_Angeles" }, new Date("2026-12-02T18:00:00Z")), "Open today 8 AM – 8 PM");
+  assert.equal(todayHoursLine({ hours, timezone: "America/Los_Angeles" }, new Date("2026-12-06T18:00:00Z")), "Open today 8 AM – 5 PM");
+  assert.equal(todayHoursLine({ hours: { ...hours, wed: "closed" }, timezone: "America/Los_Angeles" }, new Date("2026-12-02T18:00:00Z")), "Closed today");
+  assert.equal(todayHoursLine({ hours: null, timezone: "America/Los_Angeles" }), null);
+  assert.equal(buyBarLine("Ready tomorrow", "Mar Vista"), "Ready tomorrow · pick up in Mar Vista");
+  assert.equal(buyBarLine(null, "Mar Vista"), "Pick up in Mar Vista");
+  assert.equal(buyBarLine("Ready today", null), "Ready today");
+  assert.equal(buyBarLine(null, null), "");
+});
+
+test("the product photo: the first gallery photo, url_800 first", async () => {
+  const { productImageUrl } = await import("./shopProductModel");
+  const images = (extra = {}) => [{ url_400: "a-400.jpg", url_800: "a-800.jpg", original_url: "a.jpg", ...extra }, { url_400: "b-400.jpg", url_800: "b-800.jpg", original_url: "b.jpg" }];
+  const data = (product: object) => ({ product: { image_url: "old.jpg", ...product } }) as unknown as ShopProduct;
+  assert.equal(productImageUrl(data({ images: images() }), null), "a-800.jpg");
+  assert.equal(productImageUrl(data({ images: images({ url_800: null }) }), null), "a-400.jpg");
+  assert.equal(productImageUrl(data({ images: images({ url_800: null, url_400: null }) }), null), "a.jpg");
+  assert.equal(productImageUrl(data({ images: [] }), { image_url: "weight.jpg" }), "weight.jpg");
+  assert.equal(productImageUrl(data({}), null), "old.jpg");
 });

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Elements } from "@stripe/react-stripe-js";
-import { Check, ChevronDown, CreditCard, Minus, Plus, Store, X } from "lucide-react";
+import { Check, ChevronDown, ChevronRight, CreditCard, Loader2, Minus, Navigation, Plus, Store, X } from "lucide-react";
 
 import type { ShopProduct, ShopStringOption, ShopWeight } from "../../api/shop";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -12,12 +12,14 @@ import { StripePaymentForm } from "../../restringing/stripeCheckout.jsx";
 import { stripePromise } from "../../restringing/stripeClient.js";
 import ShopExpressPay, { type ExpressConfirm } from "./ShopExpressPay";
 import { shopOrderPath } from "./shopPaths";
-import { weightLabel } from "./shopProductModel";
+import { findGrip, readyLabel, weightLabel } from "./shopProductModel";
 import {
   POINTS_ERRORS,
   UNSTRUNG,
   UNSTRUNG_OPTION,
+  WALLET_WAIT_MS,
   amountDueCents,
+  cardLabel,
   checkoutErrorText,
   checkoutItems,
   choiceComplete,
@@ -25,10 +27,14 @@ import {
   choosePrompt,
   chooseString,
   clampTension,
+  directionsUrl,
+  drawerReadyLabel,
   errorCode,
   expressElementsOptions,
   expressPayState,
   findString,
+  footerState,
+  isAppleMobile,
   money,
   payLabel,
   pointsSwitch,
@@ -36,6 +42,9 @@ import {
   previewRows,
   readyLine,
   sellerTrustParts,
+  settleWallet,
+  shortAddress,
+  shouldCollapseSummary,
   stringOptions,
   summaryRows,
   tensionRange,
@@ -71,7 +80,9 @@ interface Props {
 /**
  * The shop's checkout (W4; docs/ProductSheet.dc.html): where to collect, the string and tension
  * (labor free, the string paid for) or Unstrung when the API offers it (ttp-api #532), points,
- * the summary and "Pay $X". Every amount comes from the API: the product's prices before sign-in, then POST /player/restringing/quote, which runs
+ * the summary and "Pay $X". Shop V1 polish: the string starts on the weight's preselect (the page
+ * passes it in as the choice), the ready line is the API's, and the payment footer is two rows
+ * (shopCheckoutModel footerState): the wallet or Pay, then the saved card and Change. Every amount comes from the API: the product's prices before sign-in, then POST /player/restringing/quote, which runs
  * the same pricing as the charge, so Pay shows exactly what the card is charged. Paying uses the
  * restring checkout's path: POST /player/restringing/checkout, then Stripe (a saved card, or the
  * Payment Element for a new one). Apple Pay / Google Pay sit on top (ShopExpressPay, ttp-api #535):
@@ -100,6 +111,17 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
   const [cards, setCards] = useState<SavedCard[]>([]);
   const [cardId, setCardId] = useState<string>("");
   const [busy, setBusy] = useState(false);
+  // Which payment is running, for the spinner on the saved-card row.
+  const [paying, setPaying] = useState<"card" | "wallet" | null>(null);
+  // Apple Pay / Google Pay: null until Stripe answers or WALLET_WAIT_MS passes; the first answer sticks.
+  const [wallet, setWallet] = useState<boolean | null>(null);
+  const walletTimerRef = useRef<number | null>(null);
+  const [changeOpen, setChangeOpen] = useState(false);
+  // The summary: folded to "Total $X · details" when its Total line wouldn't show without scrolling.
+  const [summaryFolded, setSummaryFolded] = useState(false);
+  const [summaryOpened, setSummaryOpened] = useState(false);
+  const bodyRef = useRef<HTMLDivElement | null>(null);
+  const totalRowRef = useRef<HTMLDivElement | null>(null);
   // Set synchronously, so a double tap (or the wallet and card Pay together) can't place two orders.
   const busyRef = useRef(false);
   const [payError, setPayError] = useState("");
@@ -117,7 +139,9 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
   // Escape closes; the page behind doesn't scroll.
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape" && !busy) onClose();
+      if (event.key !== "Escape") return;
+      if (changeOpen) setChangeOpen(false);
+      else if (!busy) onClose();
     };
     document.addEventListener("keydown", onKey);
     const overflow = document.body.style.overflow;
@@ -126,7 +150,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
       document.removeEventListener("keydown", onKey);
       document.body.style.overflow = overflow;
     };
-  }, [busy, onClose]);
+  }, [busy, changeOpen, onClose]);
 
   // Saved cards, once signed in.
   useEffect(() => {
@@ -227,9 +251,12 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
     if (!quote || !items || busyRef.current || quoting) return;
     busyRef.current = true;
     setBusy(true);
+    setPaying("card");
     setPayError("");
     try {
-      const paymentMethodId = withSavedCard ? cardId : null;
+      const savedCard = cards.find((row) => row.id === cardId) || cards[0] || null;
+      const paymentMethodId = withSavedCard && savedCard ? savedCard.id : null;
+      if (withSavedCard && !paymentMethodId) throw new Error("Choose a card to pay with.");
       const result = (await createCheckoutOrder({
         vendorId: seller.id,
         items,
@@ -258,6 +285,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
     } finally {
       busyRef.current = false;
       setBusy(false);
+      setPaying(null);
     }
   };
 
@@ -270,6 +298,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
     }
     busyRef.current = true;
     setBusy(true);
+    setPaying("wallet");
     setPayError("");
     let confirming = false;
     try {
@@ -308,15 +337,60 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
     } finally {
       busyRef.current = false;
       setBusy(false);
+      setPaying(null);
     }
   };
 
   const due = quote ? amountDueCents(quote) : 0;
   const trust = sellerTrustParts(seller);
   const canPay = Boolean(quote) && !quoting && !busy && complete;
-  const useSaved = cards.length > 0 && cardId !== "new";
+  const card = cards.find((row) => row.id === cardId) || cards[0] || null;
   const expressState = expressPayState({ signedIn: isAuthenticated, quote, complete, quoting, busy, cardStepOpen: Boolean(placed) });
   const expressOptions = expressState === "hidden" ? null : expressElementsOptions(quote);
+  const walletOffered = Boolean(expressOptions);
+  const footer = footerState({ dueCents: due, walletOffered, wallet, hasSavedCard: Boolean(card) });
+
+  // Stripe gets WALLET_WAIT_MS to say whether there's a wallet, from when one is first on offer.
+  const onWalletAvailability = useCallback((available: boolean) => {
+    setWallet((current) => settleWallet(current, available ? "available" : "unavailable"));
+  }, []);
+  useEffect(() => {
+    if (!walletOffered || walletTimerRef.current !== null) return;
+    walletTimerRef.current = window.setTimeout(() => setWallet((current) => settleWallet(current, "timeout")), WALLET_WAIT_MS);
+  }, [walletOffered]);
+  useEffect(() => () => {
+    if (walletTimerRef.current !== null) window.clearTimeout(walletTimerRef.current);
+  }, []);
+
+  // When it's ready: the quote's estimate once quoted (and not being re-quoted), before that the
+  // product page's label for this choice. Always the API's words.
+  const pageReady = readyLabel(data.product, findGrip(weight, grip), !unstrung);
+  const ready = readyLine(quoting ? pageReady : drawerReadyLabel(quote, pageReady));
+  const directions = directionsUrl(seller, isAppleMobile(typeof navigator === "undefined" ? null : navigator));
+  const address = shortAddress(seller.address, seller.neighborhood);
+
+  // Fold the summary when its Total line is below the visible body (measured unfolded, at the top).
+  const rows = quote ? summaryRows(quote, racketName) : null;
+  useLayoutEffect(() => {
+    if (summaryFolded || summaryOpened || !rows) return;
+    const body = bodyRef.current;
+    const total = totalRowRef.current;
+    if (!body || !total || body.scrollTop > 0) return;
+    if (shouldCollapseSummary({ totalBottom: total.getBoundingClientRect().bottom, visibleBottom: body.getBoundingClientRect().bottom })) {
+      setSummaryFolded(true);
+    }
+  });
+  const folded = summaryFolded && !summaryOpened;
+
+  const pickCard = (id: string) => {
+    setCardId(id);
+    setChangeOpen(false);
+  };
+  const payWithNewCard = () => {
+    setChangeOpen(false);
+    void pay(false);
+  };
+  const cardSpinner = busy && paying === "card";
 
   return (
     <div className="scd-overlay" role="presentation" onClick={(event) => { if (event.target === event.currentTarget && !busy) onClose(); }}>
@@ -329,24 +403,26 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
           <button type="button" className="scd-close" aria-label="Close" onClick={onClose} disabled={busy}><X size={20} /></button>
         </header>
 
-        <div className="scd-body">
+        <div className="scd-body" ref={bodyRef}>
           <section className="scd-block">
             <h3>Where you'll collect it</h3>
             <div className="scd-collect">
               <span className="scd-collect__icon" aria-hidden="true"><Store size={18} /></span>
-              <span>
+              <span className="scd-collect__text">
                 <b>{seller.name}</b>
-                {seller.address ? <small>{seller.address}</small> : null}
-                {readyLine(seller.ready_estimate?.label, choice) ? <small className="scd-ready">{readyLine(seller.ready_estimate?.label, choice)}</small> : null}
+                {address ? <small>{address}</small> : null}
               </span>
+              {directions ? (
+                <a className="scd-directions" href={directions} target="_blank" rel="noopener noreferrer">
+                  <Navigation size={14} aria-hidden="true" /> Directions
+                </a>
+              ) : null}
             </div>
+            {ready ? <p className="scd-ready">{ready}</p> : null}
           </section>
 
           <section className="scd-block">
-            <div className="scd-block__head">
-              <h3>Your string</h3>
-              {unstrung ? null : <span className="scd-free">Free stringing labor</span>}
-            </div>
+            <h3>Your string</h3>
             {!options.length && !canBuyUnstrung ? (
               <p className="scd-note">The shop has no strings listed right now. Text the shop to ask.</p>
             ) : (
@@ -354,7 +430,11 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
                 <button type="button" className={`scd-picker${pickerOpen ? " is-open" : ""}`} aria-expanded={pickerOpen} onClick={() => setPickerOpen((value) => !value)} disabled={Boolean(placed)}>
                   <span>
                     <b>{unstrung ? UNSTRUNG_OPTION.label : option ? `${option.brand} ${option.name}` : prompt}</b>
-                    <small>{unstrung ? UNSTRUNG_OPTION.sublabel : option ? [option.category_label, money(option.price_cents)].filter(Boolean).join(" · ") : `${options.length} strings · you pay for the string only`}</small>
+                    {unstrung ? <small>{UNSTRUNG_OPTION.sublabel}</small> : option ? (
+                      <small>
+                        {money(option.price_cents)}{" · "}<span className="scd-labor">Stringing labor free</span>
+                      </small>
+                    ) : <small>{`${options.length} strings · stringing labor free`}</small>}
                   </span>
                   <ChevronDown size={18} aria-hidden="true" />
                 </button>
@@ -372,7 +452,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
                       </li>
                     ) : null}
                     {options.map((row) => {
-                      const selected = Number(row.id) === Number(choice.stringId);
+                      const selected = !unstrung && Number(row.id) === Number(choice.stringId);
                       return (
                         <li key={row.id}>
                           <button type="button" role="option" aria-selected={selected} className={`scd-string${selected ? " is-selected" : ""}`} onClick={() => pickString(row)}>
@@ -381,7 +461,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
                               <small>{[row.category_label, row.feel_group ? `${row.feel_group} feel` : null, row.gauges.length ? `gauge ${row.gauges.join(" / ")}` : null].filter(Boolean).join(" · ")}</small>
                               {row.short_description ? <small className="scd-string__blurb">{row.short_description}</small> : null}
                             </span>
-                            <span className="scd-string__price">{money(row.price_cents)}</span>
+                            <span className="scd-string__price">{money(row.price_cents)}<small>labor free</small></span>
                             {selected ? <Check size={16} aria-hidden="true" className="scd-string__check" /> : null}
                           </button>
                         </li>
@@ -428,7 +508,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
           ) : null}
 
           <section className="scd-block scd-summary" aria-live="polite">
-            <h3>Summary</h3>
+            {folded && quote ? null : <h3>Summary</h3>}
             {!isAuthenticated ? (
               <dl>
                 {previewRows(`${racketName} · ${weightLabel(weight)}`, weight.price_cents, option, choice).map((row) => (
@@ -438,17 +518,31 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
               </dl>
             ) : !complete ? (
               <p className="scd-note">{prompt} to see your total.</p>
-            ) : quote ? (
-              <dl className={quoting ? "is-stale" : ""}>
-                {summaryRows(quote, racketName).map((row) => (
-                  <div key={row.label} className={row.kind ? `is-${row.kind}` : ""}><dt>{row.label}</dt><dd>{row.value}</dd></div>
-                ))}
-              </dl>
+            ) : quote && rows ? (
+              folded ? (
+                <button type="button" className={`scd-total-toggle${quoting ? " is-stale" : ""}`} aria-expanded="false" onClick={() => setSummaryOpened(true)}>
+                  <span className="scd-total-toggle__label">Total <b>{money(due)}</b></span>
+                  <span className="scd-total-toggle__more">details <ChevronDown size={14} aria-hidden="true" /></span>
+                </button>
+              ) : (
+                <>
+                  <dl className={quoting ? "is-stale" : ""}>
+                    {rows.map((row) => (
+                      <div key={row.label} ref={row.kind === "total" ? totalRowRef : undefined} className={row.kind ? `is-${row.kind}` : ""}><dt>{row.label}</dt><dd>{row.value}</dd></div>
+                    ))}
+                  </dl>
+                  {summaryFolded ? (
+                    <button type="button" className="scd-total-hide" aria-expanded="true" onClick={() => setSummaryOpened(false)}>
+                      Hide details <ChevronDown size={14} aria-hidden="true" className="is-up" />
+                    </button>
+                  ) : null}
+                </>
+              )
             ) : quoting ? (
               <p className="scd-note">Working out your total…</p>
             ) : null}
             {quoteError ? <p className="scd-error" role="alert">{quoteError}</p> : null}
-            {quote && Number(quote.pricing.points_to_earn) > 0 ? (
+            {quote && Number(quote.pricing.points_to_earn) > 0 && !folded ? (
               <p className="scd-earn">You'll earn {quote.pricing.points_to_earn} points when you collect it.</p>
             ) : null}
           </section>
@@ -460,7 +554,6 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
                 {index === trust.length - 1 && seller.sms_href ? <a href={seller.sms_href}>{part}</a> : part}
               </span>
             ))}
-            .
           </p>
         </div>
 
@@ -485,29 +578,95 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
             ) : (
               <p className="scd-error">Card payments aren't set up here.</p>
             )
+          ) : !quote || !complete ? (
+            <button type="button" className="sh-btn sh-btn--primary scd-pay" disabled>
+              {quoting ? "Working out your total…" : !complete ? prompt : "Pay"}
+            </button>
           ) : (
             <>
-              {expressOptions ? (
-                <ShopExpressPay options={expressOptions} waiting={expressState === "waiting"} onConfirm={payWithWallet} />
+              <div className="scd-main">
+                {footer === "skeleton" ? <div className="scd-skel-btn" aria-busy="true" aria-label="Loading ways to pay" /> : null}
+                {expressOptions && footer !== "saved" && footer !== "new" && footer !== "points" ? (
+                  <ShopExpressPay
+                    options={expressOptions}
+                    waiting={expressState === "waiting"}
+                    onConfirm={payWithWallet}
+                    onAvailability={onWalletAvailability}
+                    visible={footer === "wallet-saved" || footer === "wallet-new"}
+                  />
+                ) : null}
+                {footer === "saved" || footer === "new" || footer === "points" ? (
+                  <button
+                    type="button"
+                    className="sh-btn sh-btn--primary scd-pay"
+                    disabled={!canPay}
+                    onClick={() => void pay(footer === "saved")}
+                  >
+                    {cardSpinner ? <><Loader2 size={18} aria-hidden="true" className="scd-spin" /> Paying…</>
+                      : quoting ? "Working out your total…"
+                        : footer === "new" ? `Add card and pay ${money(due)}`
+                          : payLabel(quote)}
+                  </button>
+                ) : null}
+              </div>
+              {footer === "wallet-saved" && card ? (
+                <div className="scd-alt">
+                  <button type="button" className="scd-alt__pay" onClick={() => void pay(true)} disabled={!canPay}>
+                    {cardSpinner ? <><Loader2 size={14} aria-hidden="true" className="scd-spin" /> Paying…</> : <><CreditCard size={14} aria-hidden="true" /> Pay with {cardLabel(card)}</>}
+                  </button>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" className="scd-alt__change" onClick={() => setChangeOpen(true)} disabled={busy}>Change</button>
+                </div>
               ) : null}
-              {quote && due > 0 && cards.length ? (
-                <div className="scd-cards" role="radiogroup" aria-label="Pay with">
-                  {cards.map((card) => (
-                    <button key={card.id} type="button" role="radio" aria-checked={cardId === card.id} className={`scd-card${cardId === card.id ? " is-selected" : ""}`} onClick={() => setCardId(card.id)}>
-                      <CreditCard size={16} aria-hidden="true" /> {card.brand.toUpperCase()} {card.last4 ? `•••• ${card.last4}` : ""}
-                    </button>
-                  ))}
-                  <button type="button" role="radio" aria-checked={cardId === "new"} className={`scd-card${cardId === "new" ? " is-selected" : ""}`} onClick={() => setCardId("new")}>
-                    <Plus size={16} aria-hidden="true" /> New card
+              {footer === "saved" && card ? (
+                <div className="scd-alt">
+                  <span className="scd-alt__card"><CreditCard size={14} aria-hidden="true" /> {cardLabel(card)}</span>
+                  <span aria-hidden="true">·</span>
+                  <button type="button" className="scd-alt__change" onClick={() => setChangeOpen(true)} disabled={busy}>Change</button>
+                </div>
+              ) : null}
+              {footer === "wallet-new" ? (
+                <div className="scd-alt">
+                  <button type="button" className="scd-alt__pay" onClick={() => void pay(false)} disabled={!canPay}>
+                    {cardSpinner ? <><Loader2 size={14} aria-hidden="true" className="scd-spin" /> Paying…</> : <>Pay with a card <ChevronRight size={14} aria-hidden="true" /></>}
                   </button>
                 </div>
               ) : null}
-              <button type="button" className="sh-btn sh-btn--primary scd-pay" disabled={!canPay} onClick={() => void pay(due > 0 && useSaved)}>
-                {busy ? "Paying…" : quoting ? "Working out your total…" : !complete ? prompt : due > 0 && !useSaved ? `Continue to card · ${money(due)}` : payLabel(quote)}
-              </button>
             </>
           )}
         </footer>
+
+        {changeOpen ? (
+          <div className="scd-subsheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setChangeOpen(false); }}>
+            <div className="scd-subsheet__panel" role="dialog" aria-modal="true" aria-labelledby="scd-change-title">
+              <div className="scd-subsheet__head">
+                <h3 id="scd-change-title">Pay with</h3>
+                <button type="button" className="scd-close" aria-label="Close" onClick={() => setChangeOpen(false)}><X size={18} /></button>
+              </div>
+              <ul className="scd-subsheet__list" role="radiogroup" aria-label="Saved cards">
+                {cards.map((row) => {
+                  const selected = card?.id === row.id;
+                  return (
+                    <li key={row.id}>
+                      <button type="button" role="radio" aria-checked={selected} className={`scd-subsheet__row${selected ? " is-selected" : ""}`} onClick={() => pickCard(row.id)}>
+                        <CreditCard size={18} aria-hidden="true" />
+                        <span>{cardLabel(row)}{row.isDefault ? <small>Default</small> : null}</span>
+                        {selected ? <Check size={16} aria-hidden="true" className="scd-subsheet__check" /> : null}
+                      </button>
+                    </li>
+                  );
+                })}
+                <li>
+                  <button type="button" className="scd-subsheet__row" onClick={payWithNewCard} disabled={!canPay}>
+                    <Plus size={18} aria-hidden="true" />
+                    <span>New card</span>
+                    <ChevronRight size={16} aria-hidden="true" className="scd-subsheet__check" />
+                  </button>
+                </li>
+              </ul>
+            </div>
+          </div>
+        ) : null}
       </section>
     </div>
   );

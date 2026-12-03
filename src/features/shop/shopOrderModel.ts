@@ -66,10 +66,12 @@ export interface ShopOrderDetail {
   items?: ShopOrderItem[] | null;
   vendor?: ShopOrderVendor | null;
   points_to_earn?: number | null;
+  /** When it's ready (ttp-api #536): the API's label ("Ready tomorrow"), null once ready or done. */
+  ready_estimate?: { label: string; kind?: string } | null;
 }
 
 export interface ReadyEstimate {
-  days: number;
+  days?: number;
   label: string;
 }
 
@@ -90,6 +92,22 @@ export function orderEstimate(order: ShopOrder, sellerEstimate: ReadyEstimate | 
     return readyEstimate(order.vendor_turnaround_days);
   }
   return sellerEstimate && present(sellerEstimate.days) ? readyEstimate(sellerEstimate.days) : null;
+}
+
+/**
+ * The status line's estimate: the order's own ready_estimate from the API (ttp-api #536), in
+ * running text ("ready to collect now"); null when the API says there's none. Only an older API
+ * that doesn't send the field falls back to the turnaround (orderEstimate).
+ * apiEstimate: the detail's ready_estimate, undefined when the field wasn't sent at all.
+ */
+export function statusEstimate(
+  apiEstimate: { label?: string | null; kind?: string } | null | undefined,
+  order: ShopOrder,
+  sellerEstimate: ReadyEstimate | null | undefined,
+): ReadyEstimate | null {
+  if (apiEstimate === undefined) return orderEstimate(order, sellerEstimate);
+  const label = clean(apiEstimate?.label);
+  return label ? { label: `${label.charAt(0).toLowerCase()}${label.slice(1)}` } : null;
 }
 
 /** Paul's copy: "Paid · ready in about 3 days · we'll text you when it's ready". */
