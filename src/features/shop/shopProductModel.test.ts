@@ -113,3 +113,16 @@ test("404 is 'not available', anything else is an error", () => {
   assert.equal(isNotFound(Object.assign(new Error("x"), { status: 500 })), false);
   assert.equal(isNotFound(null), false);
 });
+
+test("stringing copy: offers Unstrung only when the API does", async () => {
+  const { buyBarNote, stringingPerk } = await import("./shopProductModel");
+  const strung = { labor_free: true, strings: [] };
+  assert.deepEqual(stringingPerk({ ...strung, unstrung_available: true }), {
+    title: "Free stringing labor",
+    detail: "Choose your string at checkout, or buy it unstrung",
+  });
+  assert.deepEqual(stringingPerk(strung), { title: "Free stringing labor", detail: "You choose the string at checkout" });
+  assert.deepEqual(stringingPerk(null), { title: "Free stringing labor", detail: "You choose the string at checkout" });
+  assert.equal(buyBarNote({ ...strung, unstrung_available: true }), "Plus tax, and your string if you want it strung");
+  assert.equal(buyBarNote(strung), "Plus your string and tax at checkout");
+});

@@ -14,10 +14,14 @@ import { shopOrderPath } from "./shopPaths";
 import { weightLabel } from "./shopProductModel";
 import {
   POINTS_ERRORS,
+  UNSTRUNG,
+  UNSTRUNG_OPTION,
   amountDueCents,
   checkoutErrorText,
   checkoutItems,
   choiceComplete,
+  choiceHeadline,
+  choosePrompt,
   chooseString,
   clampTension,
   errorCode,
@@ -26,11 +30,13 @@ import {
   payLabel,
   pointsSwitch,
   pointsSwitchLabel,
+  previewRows,
+  readyLine,
   sellerTrustParts,
-  stringLabel,
   stringOptions,
   summaryRows,
   tensionRange,
+  unstrungAvailable,
   type ShopQuote,
   type StringChoice,
 } from "./shopCheckoutModel";
@@ -60,8 +66,8 @@ interface Props {
 
 /**
  * The shop's checkout (W4; docs/ProductSheet.dc.html): where to collect, the string and tension
- * (labor free, the string paid for), points, the summary and "Pay $X". Every amount comes from
- * the API: the product's prices before sign-in, then POST /player/restringing/quote, which runs
+ * (labor free, the string paid for) or Unstrung when the API offers it (ttp-api #532), points,
+ * the summary and "Pay $X". Every amount comes from the API: the product's prices before sign-in, then POST /player/restringing/quote, which runs
  * the same pricing as the charge, so Pay shows exactly what the card is charged. Paying uses the
  * restring checkout's path: POST /player/restringing/checkout, then Stripe (a saved card, or the
  * Payment Element for a new one).
@@ -73,12 +79,15 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
 
   const seller = data.seller;
   const options = useMemo(() => stringOptions(data.stringing), [data.stringing]);
-  const option = findString(options, choice.stringId);
-  const complete = choiceComplete(options, choice);
+  const canBuyUnstrung = unstrungAvailable(data.stringing);
+  const unstrung = Boolean(choice.unstrung) && canBuyUnstrung;
+  const option = unstrung ? null : findString(options, choice.stringId);
+  const complete = choiceComplete(options, choice, canBuyUnstrung);
+  const prompt = choosePrompt(canBuyUnstrung);
   const range = tensionRange(option);
   const racketName = `${data.product.brand} ${data.product.name}`.trim();
 
-  const [pickerOpen, setPickerOpen] = useState(!option);
+  const [pickerOpen, setPickerOpen] = useState(!option && !unstrung);
   const [usePoints, setUsePoints] = useState(false);
   const [quote, setQuote] = useState<ShopQuote | null>(null);
   const [quoting, setQuoting] = useState(false);
@@ -176,6 +185,11 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
     setPickerOpen(false);
     setPayError("");
   };
+  const pickUnstrung = () => {
+    onChoice({ ...UNSTRUNG });
+    setPickerOpen(false);
+    setPayError("");
+  };
   const stepTension = (delta: number) => {
     if (!option) return;
     onChoice({ ...choice, tensionLbs: clampTension((choice.tensionLbs || range.start) + delta, range) });
@@ -249,7 +263,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
         <header className="scd-head">
           <div>
             <h2 id="scd-title">{racketName}</h2>
-            <p>{[weightLabel(weight), `Grip ${grip}`, option ? `strung ${stringLabel(option, choice)}` : null].filter(Boolean).join(" · ")}</p>
+            <p>{[weightLabel(weight), `Grip ${grip}`, choiceHeadline(option, choice)].filter(Boolean).join(" · ")}</p>
           </div>
           <button type="button" className="scd-close" aria-label="Close" onClick={onClose} disabled={busy}><X size={20} /></button>
         </header>
@@ -262,7 +276,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
               <span>
                 <b>{seller.name}</b>
                 {seller.address ? <small>{seller.address}</small> : null}
-                {seller.ready_estimate?.label ? <small className="scd-ready">Strung and {seller.ready_estimate.label} · we'll text you when it's ready</small> : null}
+                {readyLine(seller.ready_estimate?.label, choice) ? <small className="scd-ready">{readyLine(seller.ready_estimate?.label, choice)}</small> : null}
               </span>
             </div>
           </section>
@@ -270,21 +284,32 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
           <section className="scd-block">
             <div className="scd-block__head">
               <h3>Your string</h3>
-              <span className="scd-free">Free stringing labor</span>
+              {unstrung ? null : <span className="scd-free">Free stringing labor</span>}
             </div>
-            {!options.length ? (
+            {!options.length && !canBuyUnstrung ? (
               <p className="scd-note">The shop has no strings listed right now. Text the shop to ask.</p>
             ) : (
               <>
                 <button type="button" className={`scd-picker${pickerOpen ? " is-open" : ""}`} aria-expanded={pickerOpen} onClick={() => setPickerOpen((value) => !value)} disabled={Boolean(placed)}>
                   <span>
-                    <b>{option ? `${option.brand} ${option.name}` : "Choose a string"}</b>
-                    <small>{option ? [option.category_label, money(option.price_cents)].filter(Boolean).join(" · ") : `${options.length} strings · you pay for the string only`}</small>
+                    <b>{unstrung ? UNSTRUNG_OPTION.label : option ? `${option.brand} ${option.name}` : prompt}</b>
+                    <small>{unstrung ? UNSTRUNG_OPTION.sublabel : option ? [option.category_label, money(option.price_cents)].filter(Boolean).join(" · ") : `${options.length} strings · you pay for the string only`}</small>
                   </span>
                   <ChevronDown size={18} aria-hidden="true" />
                 </button>
                 {pickerOpen ? (
                   <ul className="scd-strings" role="listbox" aria-label="Strings">
+                    {canBuyUnstrung ? (
+                      <li>
+                        <button type="button" role="option" aria-selected={unstrung} className={`scd-string${unstrung ? " is-selected" : ""}`} onClick={pickUnstrung}>
+                          <span className="scd-string__text">
+                            <b>{UNSTRUNG_OPTION.label}</b>
+                            <small>{UNSTRUNG_OPTION.sublabel}</small>
+                          </span>
+                          {unstrung ? <Check size={16} aria-hidden="true" className="scd-string__check" /> : null}
+                        </button>
+                      </li>
+                    ) : null}
                     {options.map((row) => {
                       const selected = Number(row.id) === Number(choice.stringId);
                       return (
@@ -345,13 +370,13 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
             <h3>Summary</h3>
             {!isAuthenticated ? (
               <dl>
-                <div><dt>{racketName} · {weightLabel(weight)}</dt><dd>{money(weight.price_cents)}</dd></div>
-                {option ? <div><dt>String · {option.brand} {option.name}</dt><dd>{money(option.price_cents)}</dd></div> : null}
-                <div className="is-free"><dt>Stringing labor</dt><dd>Free</dd></div>
+                {previewRows(`${racketName} · ${weightLabel(weight)}`, weight.price_cents, option, choice).map((row) => (
+                  <div key={row.label} className={row.kind ? `is-${row.kind}` : ""}><dt>{row.label}</dt><dd>{row.value}</dd></div>
+                ))}
                 <div className="scd-muted"><dt>Tax and total</dt><dd>after you sign in</dd></div>
               </dl>
             ) : !complete ? (
-              <p className="scd-note">Choose a string to see your total.</p>
+              <p className="scd-note">{prompt} to see your total.</p>
             ) : quote ? (
               <dl className={quoting ? "is-stale" : ""}>
                 {summaryRows(quote, racketName).map((row) => (
@@ -414,7 +439,7 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
                 </div>
               ) : null}
               <button type="button" className="sh-btn sh-btn--primary scd-pay" disabled={!canPay} onClick={() => void pay(due > 0 && useSaved)}>
-                {busy ? "Paying…" : quoting ? "Working out your total…" : !complete ? "Choose a string" : due > 0 && !useSaved ? `Continue to card · ${money(due)}` : payLabel(quote)}
+                {busy ? "Paying…" : quoting ? "Working out your total…" : !complete ? prompt : due > 0 && !useSaved ? `Continue to card · ${money(due)}` : payLabel(quote)}
               </button>
             </>
           )}
