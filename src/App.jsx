@@ -9,6 +9,7 @@ import HomePage from "./pages/HomePage";
 import HomeV3Page from "./pages/HomeV3Page";
 import { isCreateV2Enabled, isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isShopV1Enabled, isVendorPageEnabled } from "./utils/featureFlags";
 import ShopComingSoonPage from "./features/shop/ShopComingSoonPage";
+import ShopOrderPage from "./features/shop/ShopOrderPage";
 import ShopHomePage from "./features/shop/ShopHomePage";
 import ShopProductPage from "./features/shop/ShopProductPage";
 import { MY_WEEK_PATH, PLAY_PATH, SCHEDULE_PATH } from "./utils/navTabs";
@@ -723,7 +724,7 @@ const AppPageRoutes = ({ location }) => (
     {/* The Tennis Plan shop (VITE_SHOP_V1): not routes at all with the flag off. Paths are in
         features/shop/shopPaths.ts. /shop and /shop/orders are static, so they win over
         /:vendorSlug whatever the order. Home and racket pages are public (shareable links);
-        orders need sign-in. Each page is a placeholder until W2/W3/W5/W6. */}
+        orders need sign-in. Your orders is a placeholder until W6. */}
     {isShopV1Enabled() ? (
       <>
         <Route path="/shop" element={<ShopHomePage />} />
@@ -740,7 +741,7 @@ const AppPageRoutes = ({ location }) => (
           path="/shop/orders/:id"
           element={(
             <ProtectedRoute>
-              <ShopComingSoonPage title="Order" />
+              <ShopOrderPage />
             </ProtectedRoute>
           )}
         />

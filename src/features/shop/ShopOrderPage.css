@@ -1,0 +1,135 @@
+/* A shop order's confirmation (/shop/orders/:id, VITE_SHOP_V1). Builds on ShopHomePage.css. */
+.so-page { max-width: 640px; }
+
+.so-skel { height: 320px; }
+
+.so-status {
+  display: flex;
+  align-items: flex-start;
+  gap: 14px;
+  padding: 20px;
+}
+
+.so-status h1 {
+  margin: 4px 0 0;
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 700;
+}
+
+.so-status__icon { flex: none; margin-top: 2px; }
+.so-status--good .so-status__icon { color: #039855; }
+.so-status--wait .so-status__icon { color: var(--sh-primary-dark); }
+.so-status--bad .so-status__icon { color: #d92d20; }
+
+.so-status__detail {
+  margin: 6px 0 0;
+  font-size: 15px;
+  color: var(--sh-body);
+}
+
+.so-linkbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.so-section { padding: 16px; }
+
+.so-section h2 {
+  margin: 0 0 10px;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.so-bought {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.so-bought li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.so-bought li > span:last-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+  font-size: 15px;
+}
+
+.so-bought__img {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 56px;
+  height: 56px;
+  border-radius: 12px;
+  background: #f9fafb;
+  overflow: hidden;
+}
+
+.so-bought__img img { width: 100%; height: 100%; object-fit: cover; }
+.so-bought__detail { font-size: 14px; color: var(--sh-body); }
+.so-bought__free { font-size: 13px; font-weight: 600; color: #039855; }
+
+.so-receipt {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 0;
+}
+
+.so-receipt > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+  color: var(--sh-body);
+}
+
+.so-receipt dt,
+.so-receipt dd { margin: 0; }
+.so-receipt dd { font-weight: 600; color: var(--sh-ink); white-space: nowrap; }
+.so-receipt .is-free dd { color: #039855; }
+.so-receipt .is-discount dd { color: var(--sh-primary-dark); }
+
+.so-receipt .is-sub {
+  padding-top: 8px;
+  border-top: 1px solid var(--sh-line);
+}
+
+.so-receipt .is-total {
+  padding-top: 10px;
+  border-top: 1px solid var(--sh-line);
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--sh-ink);
+}
+
+.so-receipt .is-total dd { font-weight: 700; }
+
+.so-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.so-linkbtn:focus-visible { outline: 2px solid var(--sh-primary); outline-offset: 2px; }
+
+@media (max-width: 480px) {
+  .so-status { padding: 16px; }
+  .so-status h1 { font-size: 20px; }
+  .so-links .sh-btn { flex: 1 1 100%; }
+}
