@@ -37,9 +37,19 @@ export interface OrderGroups {
   past: ShopOrder[];
 }
 
-/** The shop orders among the player's orders, split into Current and Past, each newest first. */
+/**
+ * Never paid (an abandoned checkout, or one cancelled before paying): left off the list. The
+ * API checks a card payment with Stripe before it answers, so a payment that went through is
+ * already "paid" here. The order's own page still opens from its link.
+ */
+export const wasPaid = (order: ShopOrder): boolean => {
+  const payment = lower(order.payment_status);
+  return payment !== "" && payment !== "unpaid";
+};
+
+/** The paid shop orders among the player's orders, split into Current and Past, each newest first. */
 export function groupShopOrders(orders: ShopOrder[] | null | undefined): OrderGroups {
-  const shop = (Array.isArray(orders) ? orders : []).filter(isShopOrder).sort(newestFirst);
+  const shop = (Array.isArray(orders) ? orders : []).filter(isShopOrder).filter(wasPaid).sort(newestFirst);
   return { current: shop.filter(isCurrentOrder), past: shop.filter((order) => !isCurrentOrder(order)) };
 }
 
