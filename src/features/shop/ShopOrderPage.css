@@ -133,3 +133,25 @@
   .so-status h1 { font-size: 20px; }
   .so-links .sh-btn { flex: 1 1 100%; }
 }
+
+/* When you collect it: the points it earns and where the racket goes (W6). */
+.so-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 14px 16px;
+}
+
+.so-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin: 0;
+  font-size: 15px;
+  line-height: 1.4;
+  color: var(--sh-body);
+}
+
+.so-note svg { flex: none; margin-top: 1px; color: #039855; }
+.so-note--points { color: var(--sh-ink); font-weight: 600; }
+.so-note--points svg { color: var(--sh-primary-dark); }

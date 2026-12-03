@@ -45,7 +45,27 @@ export interface ShopOrder {
   vendor_name?: string | null;
   vendor_address?: string | null;
   vendor_turnaround_days?: number | string | null;
+  created_at?: string | null;
   items?: ShopOrderItem[] | null;
+}
+
+/** The shop as the order carries it (GET /player/restringing/orders/:id, ttp-api #530). */
+export interface ShopOrderVendor {
+  id?: number | string | null;
+  name?: string | null;
+  address?: string | null;
+  public_phone?: string | null;
+  hours?: unknown;
+  neighborhood?: string | null;
+  timezone?: string | null;
+}
+
+/** GET /player/restringing/orders/:id. points_to_earn is null once collected, cancelled or refunded, or unknown. */
+export interface ShopOrderDetail {
+  order: ShopOrder;
+  items?: ShopOrderItem[] | null;
+  vendor?: ShopOrderVendor | null;
+  points_to_earn?: number | null;
 }
 
 export interface ReadyEstimate {
@@ -77,10 +97,11 @@ export function paidLine(estimate: ReadyEstimate | null): string {
   return estimate ? `Paid · ${estimate.label} · we'll text you when it's ready` : "Paid · we'll text you when it's ready";
 }
 
-/** The order among the player's orders (the list is what reconciles a card payment with Stripe). */
-export function findOrder(orders: ShopOrder[] | null | undefined, id: string | number | undefined): ShopOrder | null {
-  if (!present(id)) return null;
-  return (orders || []).find((order) => String(order?.id) === String(id)) || null;
+/** The one order with its items attached, as the rest of this model reads it. */
+export function orderFromDetail(detail: ShopOrderDetail | null | undefined): ShopOrder | null {
+  if (!detail || !detail.order) return null;
+  const items = Array.isArray(detail.items) ? detail.items : detail.order.items || [];
+  return { ...detail.order, items };
 }
 
 export type OrderView = "paid" | "ready" | "collected" | "processing" | "slow" | "failed" | "refunded" | "cancelled";
@@ -220,6 +241,49 @@ export function receiptRows(order: ShopOrder, view: OrderView): ReceiptRow[] {
   const paid = view === "paid" || view === "ready" || view === "collected";
   rows.push({ label: paid ? "Total paid" : "Total", value: money(num(order.total_cents)), kind: "total" });
   return rows;
+}
+
+/** "You'll earn 32 points at The Tennis Garage when you collect it." Only for a positive whole number from the API. */
+export function pointsLine(points: unknown, shopName: string, view: OrderView): string | null {
+  if (view !== "paid" && view !== "ready") return null;
+  if (typeof points !== "number" || !Number.isInteger(points) || points <= 0) return null;
+  return `You'll earn ${points} ${points === 1 ? "point" : "points"} at ${clean(shopName) || "the shop"} when you collect it.`;
+}
+
+/** On pickup the API saves the order's rackets to the player's rackets (ttp-api #530). */
+export function racketsLine(order: ShopOrder, view: OrderView): string | null {
+  if (view !== "paid" && view !== "ready") return null;
+  const hasRacket = (order.items || []).some((item) => clean(item?.item_type) === "racket");
+  return hasRacket ? "Your new racket is added to Your rackets when you collect it." : null;
+}
+
+export interface ShopContact {
+  href: string;
+  kind: "text" | "call";
+}
+
+const phoneHref = (prefix: string, phone: unknown) => {
+  const normalized = clean(phone).replace(/\s+/g, "");
+  return normalized ? `${prefix}:${normalized}` : null;
+};
+
+/**
+ * "Questions? Text the shop": the order's shop phone when the API sent one. It's a call only
+ * when the shop's public details (same shop) say the number can't take texts. Without the
+ * order's phone, the public details' links.
+ */
+export function shopContact(
+  vendorPhone: unknown,
+  shop: { sms_href?: string | null; phone_href?: string | null } | null | undefined,
+): ShopContact | null {
+  const sms = phoneHref("sms", vendorPhone);
+  if (sms) {
+    const cannotText = Boolean(shop) && !shop!.sms_href && Boolean(shop!.phone_href);
+    return cannotText ? { href: phoneHref("tel", vendorPhone)!, kind: "call" } : { href: sms, kind: "text" };
+  }
+  if (shop?.sms_href) return { href: shop.sms_href, kind: "text" };
+  if (shop?.phone_href) return { href: shop.phone_href, kind: "call" };
+  return null;
 }
 
 /** Stripe's redirect_status after a bank check. It's in the page's real query string (before the #). */

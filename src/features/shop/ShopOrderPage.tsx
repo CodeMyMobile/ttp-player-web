@@ -1,24 +1,29 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useParams } from "react-router-dom";
-import { CheckCircle2, Clock, MessageCircle, Phone, RefreshCw, Store, XCircle } from "lucide-react";
+import { CheckCircle2, Clock, MessageCircle, Phone, RefreshCw, Sparkles, Store, XCircle } from "lucide-react";
 
 import MainLayout from "../../components/MainLayout";
 import { getShopHome, type ShopSeller } from "../../api/shop";
-import { listMyOrders } from "../../restringing/restringingService.js";
+import { getMyOrder } from "../../restringing/restringingService.js";
 import { RacketPlaceholder } from "../../restringing/rackets/RacketPlaceholder.jsx";
 import { SHOP_HOME_PATH, SHOP_ORDERS_PATH } from "./shopPaths";
 import { sellerLine } from "./shopHomeModel";
 import {
   boughtLines,
-  findOrder,
   keepChecking,
   orderEstimate,
+  orderFromDetail,
   orderView,
+  pointsLine,
+  racketsLine,
   receiptRows,
   redirectStatusFrom,
+  shopContact,
   statusText,
   type OrderView,
   type ShopOrder,
+  type ShopOrderDetail,
+  type ShopOrderVendor,
 } from "./shopOrderModel";
 import "./ShopHomePage.css";
 import "./ShopOrderPage.css";
@@ -32,13 +37,15 @@ const CHECK_EVERY_MS = 3000;
 
 /**
  * A paid racket order (/shop/orders/:id, VITE_SHOP_V1; signed in). Where the checkout drawer
- * (W4) lands, and where a bank's card check sends the player back to. The orders list is read
- * rather than the single order because the list reconciles a card payment with Stripe and carries
- * the shop and string names. Amounts are the order's own; the estimate is the shop's turnaround.
+ * (W4) lands, and where a bank's card check sends the player back to. GET /orders/:id (ttp-api
+ * #530) reconciles a card payment with Stripe, as the list does, and carries the string names, the
+ * shop and the points the order earns. Amounts are the order's own; the estimate is the shop's turnaround.
  */
 export default function ShopOrderPage() {
   const { id } = useParams();
   const [order, setOrder] = useState<ShopOrder | null>(null);
+  const [vendor, setVendor] = useState<ShopOrderVendor | null>(null);
+  const [pointsToEarn, setPointsToEarn] = useState<number | null>(null);
   const [seller, setSeller] = useState<ShopSeller | null>(null);
   const [status, setStatus] = useState<Status>("loading");
   const [checksLeft, setChecksLeft] = useState(CHECKS);
@@ -48,17 +55,23 @@ export default function ShopOrderPage() {
 
   useEffect(() => {
     let live = true;
-    listMyOrders()
-      .then((orders: ShopOrder[]) => {
+    if (!id) {
+      setStatus("missing");
+      return undefined;
+    }
+    getMyOrder(id)
+      .then((detail: ShopOrderDetail) => {
         if (!live) return;
-        const found = findOrder(orders, id);
+        const found = orderFromDetail(detail);
         setOrder(found);
+        setVendor(detail?.vendor || null);
+        setPointsToEarn(detail?.points_to_earn ?? null);
         setStatus(found ? "ready" : "missing");
       })
       .catch((error: unknown) => {
         if (!live) return;
         const code = (error as { status?: number })?.status;
-        setStatus(code === 404 || code === 403 ? "missing" : "error");
+        setStatus(code === 404 || code === 403 || code === 400 ? "missing" : "error");
       });
     return () => {
       live = false;
@@ -110,7 +123,7 @@ export default function ShopOrderPage() {
         ) : null}
 
         {status === "ready" && order && view ? (
-          <OrderBody order={order} view={view} seller={seller} onRetry={retry} />
+          <OrderBody order={order} vendor={vendor} pointsToEarn={pointsToEarn} view={view} seller={seller} onRetry={retry} />
         ) : null}
       </div>
     </MainLayout>
@@ -130,23 +143,30 @@ export function OrderMissing() {
 
 export function OrderBody({
   order,
+  vendor = null,
+  pointsToEarn = null,
   view,
   seller,
   onRetry,
 }: {
   order: ShopOrder;
+  vendor?: ShopOrderVendor | null;
+  pointsToEarn?: number | null;
   view: OrderView;
   seller: ShopSeller | null;
   onRetry: () => void;
 }) {
   // The public seller details only when they're this order's shop.
   const shop = seller && Number(seller.id) === Number(order.vendor_id) ? seller : null;
-  const shopName = order.vendor_name || shop?.name || "the shop";
+  const shopName = order.vendor_name || vendor?.name || shop?.name || "the shop";
+  const address = order.vendor_address || vendor?.address || shop?.address || null;
   const estimate = orderEstimate(order, shop?.ready_estimate);
   const text = statusText(view, estimate, shopName);
   const lines = boughtLines(order.items);
   const receipt = receiptRows(order, view);
-  const askHref = shop?.sms_href || shop?.phone_href || null;
+  const contact = shopContact(vendor?.public_phone, shop);
+  const points = pointsLine(pointsToEarn, shopName, view);
+  const rackets = racketsLine(order, view);
   const good = view === "paid" || view === "ready" || view === "collected";
   const waiting = view === "processing" || view === "slow";
 
@@ -165,6 +185,23 @@ export function OrderBody({
           ) : null}
         </div>
       </section>
+
+      {points || rackets ? (
+        <section className="sh-card so-notes" aria-label="When you collect it">
+          {points ? (
+            <p className="so-note so-note--points">
+              <Sparkles size={18} aria-hidden="true" />
+              <span>{points}</span>
+            </p>
+          ) : null}
+          {rackets ? (
+            <p className="so-note">
+              <CheckCircle2 size={18} aria-hidden="true" />
+              <span>{rackets}</span>
+            </p>
+          ) : null}
+        </section>
+      ) : null}
 
       {lines.length ? (
         <section className="sh-card so-section" aria-labelledby="so-bought">
@@ -202,14 +239,14 @@ export function OrderBody({
         <span className="sh-seller__icon" aria-hidden="true"><Store size={20} /></span>
         <div className="sh-seller__text">
           <h2 id="so-collect">Collect at {shopName}</h2>
-          {order.vendor_address || shop?.address ? <p>{order.vendor_address || shop?.address}</p> : null}
+          {address ? <p>{address}</p> : null}
           {shop && sellerLine(shop) ? <p>{sellerLine(shop)}</p> : null}
           {shop ? <Link className="sh-link" to={shop.profile_path}>See the shop's page</Link> : null}
         </div>
-        {askHref ? (
-          <a className="sh-btn sh-seller__ask" href={askHref}>
-            {shop?.sms_href ? <MessageCircle size={16} aria-hidden="true" /> : <Phone size={16} aria-hidden="true" />}
-            Questions? {shop?.sms_href ? "Text" : "Call"} the shop
+        {contact ? (
+          <a className="sh-btn sh-seller__ask" href={contact.href}>
+            {contact.kind === "text" ? <MessageCircle size={16} aria-hidden="true" /> : <Phone size={16} aria-hidden="true" />}
+            Questions? {contact.kind === "text" ? "Text" : "Call"} the shop
           </a>
         ) : null}
       </section>

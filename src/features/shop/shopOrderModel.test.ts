@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 
 import {
   boughtLines,
-  findOrder,
+  orderFromDetail,
+  pointsLine,
+  racketsLine,
+  shopContact,
   keepChecking,
   orderEstimate,
   orderView,
@@ -120,10 +123,52 @@ test("the receipt uses the order's own amounts; total paid is total_cents", () =
   assert.equal(receiptRows({ ...ORDER, payment_status: "refunded" }, "refunded").at(-1)!.label, "Total");
 });
 
-test("finding the order and reading the bank-check redirect", () => {
-  assert.equal(findOrder([{ id: 41 }, { id: 42 }], "42")!.id, 42);
-  assert.equal(findOrder([{ id: 41 }], "42"), null);
-  assert.equal(findOrder(null, "42"), null);
+test("the one order with its items (GET /orders/:id)", () => {
+  const order = orderFromDetail({ order: { id: 42 }, items: [{ id: 1, item_type: "racket" }], vendor: null, points_to_earn: 3 });
+  assert.equal(order!.id, 42);
+  assert.equal(order!.items!.length, 1);
+  assert.deepEqual(orderFromDetail({ order: { id: 42 } })!.items, []);
+  assert.equal(orderFromDetail(null), null);
+  assert.equal(orderFromDetail({} as never), null);
+});
+
+test("points line only for a positive whole number from the API, before collection", () => {
+  assert.equal(pointsLine(32, "The Tennis Garage", "paid"), "You'll earn 32 points at The Tennis Garage when you collect it.");
+  assert.equal(pointsLine(1, "The Tennis Garage", "ready"), "You'll earn 1 point at The Tennis Garage when you collect it.");
+  assert.equal(pointsLine(0, "x", "paid"), null);
+  assert.equal(pointsLine(null, "x", "paid"), null);
+  assert.equal(pointsLine(undefined, "x", "paid"), null);
+  assert.equal(pointsLine(2.5, "x", "paid"), null);
+  assert.equal(pointsLine("32", "x", "paid"), null);
+  assert.equal(pointsLine(-4, "x", "paid"), null);
+  assert.equal(pointsLine(32, "x", "collected"), null);
+  assert.equal(pointsLine(32, "x", "processing"), null);
+  assert.equal(pointsLine(32, "x", "refunded"), null);
+  assert.equal(pointsLine(32, "", "paid"), "You'll earn 32 points at the shop when you collect it.");
+});
+
+test("Your rackets line for a racket order not yet collected", () => {
+  const withRacket: ShopOrder = { id: 1, items: [{ item_type: "racket" }, { item_type: "restring" }] };
+  assert.equal(racketsLine(withRacket, "paid"), "Your new racket is added to Your rackets when you collect it.");
+  assert.equal(racketsLine(withRacket, "ready"), "Your new racket is added to Your rackets when you collect it.");
+  assert.equal(racketsLine(withRacket, "collected"), null);
+  assert.equal(racketsLine(withRacket, "cancelled"), null);
+  assert.equal(racketsLine(withRacket, "slow"), null);
+  assert.equal(racketsLine({ id: 1, items: [{ item_type: "restring" }] }, "paid"), null);
+});
+
+test("text the shop: the order's phone first", () => {
+  assert.deepEqual(shopContact("+1 555 0100", null), { href: "sms:+15550100", kind: "text" });
+  assert.deepEqual(shopContact("+15550100", { sms_href: "sms:+1999", phone_href: "tel:+1999" }), { href: "sms:+15550100", kind: "text" });
+  // The shop's public details say the number can't take texts.
+  assert.deepEqual(shopContact("+15550100", { sms_href: null, phone_href: "tel:+15550100" }), { href: "tel:+15550100", kind: "call" });
+  // No phone on the order: the public details' links.
+  assert.deepEqual(shopContact(null, { sms_href: "sms:+1999", phone_href: "tel:+1999" }), { href: "sms:+1999", kind: "text" });
+  assert.deepEqual(shopContact("", { sms_href: null, phone_href: "tel:+1999" }), { href: "tel:+1999", kind: "call" });
+  assert.equal(shopContact(null, null), null);
+});
+
+test("reading the bank-check redirect", () => {
   assert.equal(redirectStatusFrom("?payment_intent=pi_1&redirect_status=failed"), "failed");
   assert.equal(redirectStatusFrom(""), null);
 });
