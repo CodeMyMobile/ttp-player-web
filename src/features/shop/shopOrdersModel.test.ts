@@ -130,3 +130,13 @@ test("dates", () => {
   assert.equal(orderDate("", "UTC"), null);
   assert.equal(orderDate("soon", "UTC"), null);
 });
+
+test("an unstrung order (no restring item) lists like any other", () => {
+  const unstrung = order(4, "paid", "pending", { total_cents: 26279, items: [racket] });
+  assert.equal(isShopOrder(unstrung), true);
+  assert.deepEqual(groupShopOrders([unstrung]).current.map((row) => row.id), [4]);
+  const row = orderRow(unstrung, "America/Los_Angeles");
+  assert.equal(row.title, "Solinco Blackout V2 300");
+  assert.equal(row.meta, "Order #4 · Nov 4, 2026 · $262.79");
+  assert.equal(row.status, "Paid · ready tomorrow");
+});

@@ -109,6 +109,8 @@ export interface ShopStringOption {
 export interface ShopStringing {
   labor_free: boolean;
   strings: ShopStringOption[];
+  /** The racket can be bought unstrung: no string, no stringing (ttp-api #532). Absent on older APIs. */
+  unstrung_available?: boolean;
 }
 
 export interface ShopProduct {

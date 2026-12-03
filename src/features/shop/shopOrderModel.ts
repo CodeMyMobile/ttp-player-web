@@ -171,7 +171,10 @@ export interface BoughtLine {
   imageUrl: string | null;
 }
 
-/** "Solinco Blackout V2 300 (grip 4 3/8)", then "Strung with Solinco Hyper-G 17 at 52 lbs". */
+/**
+ * "Solinco Blackout V2 300 (grip 4 3/8)", then "Strung with Solinco Hyper-G 17 at 52 lbs". An
+ * order with no restring item at all was bought unstrung (ttp-api #532): "Unstrung", no labor line.
+ */
 export function boughtLines(items: ShopOrderItem[] | null | undefined): BoughtLine[] {
   const list = Array.isArray(items) ? items : [];
   const strings = list.filter((item) => clean(item.item_type) === "restring");
@@ -184,12 +187,14 @@ export function boughtLines(items: ShopOrderItem[] | null | undefined): BoughtLi
       return {
         key: String(racket.id ?? `racket-${index}`),
         title: qty > 1 ? `${qty} × ${name}` : name,
-        detail: string ? strungLine(string) : null,
+        detail: string ? strungLine(string) : UNSTRUNG_LINE,
         laborFree: Boolean(string && string.labor_waived),
         imageUrl: clean(racket.image_url) || null,
       };
     });
 }
+
+export const UNSTRUNG_LINE = "Unstrung";
 
 export function strungLine(item: ShopOrderItem): string {
   const name = [clean(item.string_brand), clean(item.string_name)].filter(Boolean).join(" ");

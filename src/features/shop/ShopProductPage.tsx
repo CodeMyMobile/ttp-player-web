@@ -7,9 +7,10 @@ import { getShopProduct, type ShopProduct } from "../../api/shop";
 import { RacketPlaceholder } from "../../restringing/rackets/RacketPlaceholder.jsx";
 import { SHOP_HOME_PATH } from "./shopPaths";
 import ShopCheckoutDrawer from "./ShopCheckoutDrawer";
-import { parseDrawerState, resolveChoice, stringOptions, writeDrawerState, type StringChoice } from "./shopCheckoutModel";
+import { parseDrawerState, resolveChoice, stringOptions, unstrungAvailable, writeDrawerState, type StringChoice } from "./shopCheckoutModel";
 import { formatShopPrice, sellerLine } from "./shopHomeModel";
 import {
+  buyBarNote,
   buyButton,
   collectLine,
   findWeight,
@@ -20,6 +21,7 @@ import {
   resolveSelection,
   serializeSelection,
   specRows,
+  stringingPerk,
   weightLabel,
   type ShopSelection,
 } from "./shopProductModel";
@@ -70,10 +72,10 @@ export default function ShopProductPage() {
   const weight = findWeight(data?.weights, selection.weightId);
   const buy = buyButton(data, selection);
   // The checkout drawer (W4): open, and the string chosen in it, are kept in the link too
-  // (?buy=1&s=&ga=&t=), so a reload or a sign-in that leaves the page comes back to it.
+  // (?buy=1&s=&ga=&t=, or s=unstrung), so a reload or a sign-in that leaves the page comes back to it.
   const drawer = useMemo(() => parseDrawerState(searchParams), [searchParams]);
   const stringChoice = useMemo(
-    () => resolveChoice(stringOptions(data?.stringing), drawer.choice),
+    () => resolveChoice(stringOptions(data?.stringing), drawer.choice, unstrungAvailable(data?.stringing)),
     [data, drawer.choice],
   );
   const setDrawer = useCallback(
@@ -124,7 +126,7 @@ export default function ShopProductPage() {
           <div className="sp-buybar__inner">
             <div className="sp-buybar__text">
               <b>{weight ? formatShopPrice(weight.price_cents) : formatShopPrice(data.product.from_price_cents)}</b>
-              <span>{buy.hint || "Plus your string and tax at checkout"}</span>
+              <span>{buy.hint || buyBarNote(data.stringing)}</span>
             </div>
             <button type="button" className="sh-btn sh-btn--primary sp-buy" disabled={!buy.enabled} onClick={onBuy}>
               {buy.label}
@@ -163,6 +165,7 @@ function ProductBody({
   const specs = specRows(product.specs, weight);
   const where = sellerLine(seller);
   const ask = seller.sms_href || seller.phone_href;
+  const perk = stringingPerk(data.stringing);
 
   return (
     <div className="sp-layout">
@@ -184,7 +187,7 @@ function ProductBody({
         </header>
 
         <ul className="sp-perks">
-          <li><b>Free stringing labor</b><span>You choose the string at checkout</span></li>
+          <li><b>{perk.title}</b><span>{perk.detail}</span></li>
           <li><b>{collectLine(seller)}</b><span>Pay in the app, collect in the shop</span></li>
         </ul>
 

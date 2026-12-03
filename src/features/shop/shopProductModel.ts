@@ -3,6 +3,7 @@
 // stock, the specs, points and the Buy button. Phase 1: the shop is named as the seller, the only
 // social proof is Stringer's pick, and stringing labor is free (the string is chosen at checkout).
 import type { ShopGrip, ShopProduct, ShopSeller, ShopWeight } from "../../api/shop";
+import { unstrungAvailable } from "./shopCheckoutModel";
 import { formatShopPrice } from "./shopHomeModel";
 
 export interface ShopSelection {
@@ -112,6 +113,24 @@ export function pointsLabel(points: number | null | undefined, seller: Pick<Shop
 export function collectLine(seller: Pick<ShopSeller, "name" | "ready_estimate">): string {
   const ready = clean(seller.ready_estimate?.label);
   return ready ? `Collect at ${seller.name} · ${ready}` : `Collect at ${seller.name}`;
+}
+
+/**
+ * The stringing perk: every racket is strung free with a string chosen at checkout, or, when the
+ * API offers it (ttp-api #532), it can be bought unstrung. An older API → no unstrung copy.
+ */
+export function stringingPerk(stringing: ShopProduct["stringing"]): { title: string; detail: string } {
+  if (unstrungAvailable(stringing)) {
+    return { title: "Free stringing labor", detail: "Choose your string at checkout, or buy it unstrung" };
+  }
+  return { title: "Free stringing labor", detail: "You choose the string at checkout" };
+}
+
+/** Under the price in the buy bar: what's added at checkout. Unstrung adds tax only. */
+export function buyBarNote(stringing: ShopProduct["stringing"]): string {
+  return unstrungAvailable(stringing)
+    ? "Plus tax, and your string if you want it strung"
+    : "Plus your string and tax at checkout";
 }
 
 export interface BuyButton {

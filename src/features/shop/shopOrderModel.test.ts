@@ -172,3 +172,26 @@ test("reading the bank-check redirect", () => {
   assert.equal(redirectStatusFrom("?payment_intent=pi_1&redirect_status=failed"), "failed");
   assert.equal(redirectStatusFrom(""), null);
 });
+
+// ttp-api #532: a racket bought unstrung has no restring item.
+const UNSTRUNG_ORDER: ShopOrder = {
+  ...ORDER,
+  subtotal_cents: 23999,
+  tax_cents: 2280,
+  wallet_points_used: 0,
+  wallet_points_cents: 0,
+  total_cents: 26279,
+  items: [{ id: 1, item_type: "racket", item_qty: 1, label: "Solinco Blackout V2 300 (grip 4 3/8)", unit_price_cents: 23999 }],
+};
+
+test("an unstrung racket says Unstrung, with no labor line", () => {
+  assert.deepEqual(boughtLines(UNSTRUNG_ORDER.items), [
+    { key: "1", title: "Solinco Blackout V2 300 (grip 4 3/8)", detail: "Unstrung", laborFree: false, imageUrl: null },
+  ]);
+  assert.deepEqual(receiptRows(UNSTRUNG_ORDER, "paid"), [
+    { label: "Solinco Blackout V2 300 (grip 4 3/8)", value: "$239.99" },
+    { label: "Subtotal", value: "$239.99", kind: "sub" },
+    { label: "Tax", value: "$22.80" },
+    { label: "Total paid", value: "$262.79", kind: "total" },
+  ]);
+});

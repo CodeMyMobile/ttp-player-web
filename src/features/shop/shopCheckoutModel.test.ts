@@ -144,3 +144,83 @@ test("the drawer's state lives in the link next to ?w=&g=", async () => {
   assert.deepEqual(resolveChoice([hyperG, synGut], { stringId: 9, gauge: "15", tensionLbs: null }), { stringId: 9, gauge: "16", tensionLbs: 52 });
   assert.deepEqual(resolveChoice([hyperG], { stringId: 7, gauge: "17", tensionLbs: 66 }), { stringId: 7, gauge: "17", tensionLbs: 58 });
 });
+
+// ---- Unstrung (ttp-api #532) ----
+
+test("Unstrung is offered only when the API says unstrung_available", async () => {
+  const { unstrungAvailable, choosePrompt } = await import("./shopCheckoutModel");
+  assert.equal(unstrungAvailable({ unstrung_available: true }), true);
+  // An older API sends no flag: no Unstrung choice.
+  assert.equal(unstrungAvailable({}), false);
+  assert.equal(unstrungAvailable({ unstrung_available: false }), false);
+  assert.equal(unstrungAvailable(null), false);
+  assert.equal(choosePrompt(true), "Choose a string or Unstrung");
+  assert.equal(choosePrompt(false), "Choose a string");
+});
+
+test("Unstrung is a complete choice with no gauge or tension, only where it's offered", async () => {
+  const { UNSTRUNG, UNSTRUNG_OPTION, choiceHeadline } = await import("./shopCheckoutModel");
+  assert.equal(choiceComplete([hyperG, synGut], UNSTRUNG, true), true);
+  assert.equal(choiceComplete([], UNSTRUNG, true), true);
+  assert.equal(choiceComplete([hyperG], UNSTRUNG, false), false);
+  assert.equal(choiceComplete([hyperG], UNSTRUNG), false);
+  assert.deepEqual(UNSTRUNG_OPTION, { label: "Unstrung", sublabel: "No string, no stringing — just the racket" });
+  assert.equal(choiceHeadline(null, UNSTRUNG), "Unstrung");
+  assert.equal(choiceHeadline(hyperG, chooseString(hyperG)), "strung Solinco Hyper-G 17 at 52 lbs");
+  assert.equal(choiceHeadline(null, NO_STRING), null);
+});
+
+test("the request for Unstrung: the racket with unstrung: true and no string", async () => {
+  const { UNSTRUNG } = await import("./shopCheckoutModel");
+  const items = checkoutItems({ racket_product_id: 12 }, "4 3/8", UNSTRUNG);
+  assert.deepEqual(items, [{ item_type: "racket", racket_product_id: 12, grip_size: "4 3/8", item_qty: 1, unstrung: true }]);
+  assert.equal("string" in items[0], false);
+  // A string choice never carries unstrung (the API refuses unstrung_with_string).
+  assert.equal("unstrung" in checkoutItems({ racket_product_id: 12 }, "4 3/8", chooseString(hyperG))[0], false);
+});
+
+// ttp-api #532's example: racket $239.99 + 9.5% tax $22.80 = $262.79; no string, no labor.
+const unstrungQuote: ShopQuote = {
+  wallet: { points: 0, redeemable_points: 0, redeem_block_points: 100, redeem_block_cents: 500, loyalty_enabled: true },
+  pricing: { subtotal_cents: 23999, tax_cents: 2280, total_cents: 26279, wallet_points_used: 0, wallet_points_cents: 0, amount_due_cents: 26279, points_to_earn: 239 },
+  items: [{ item_type: "racket", label: "Solinco Blackout V2 285", unit_price_cents: 23999, item_qty: 1 }],
+};
+
+test("an unstrung summary is the racket, tax and total; Pay is $262.79", () => {
+  assert.deepEqual(summaryRows(unstrungQuote, "Blackout V2").map((row) => [row.label, row.value]), [
+    ["Solinco Blackout V2 285", "$239.99"],
+    ["Tax", "$22.80"],
+    ["Total", "$262.79"],
+  ]);
+  assert.equal(payLabel(unstrungQuote), "Pay $262.79");
+});
+
+test("before sign-in: Unstrung shows the racket only; a string shows the string and free labor", async () => {
+  const { UNSTRUNG, previewRows } = await import("./shopCheckoutModel");
+  assert.deepEqual(previewRows("Blackout V2 · 285 g", 23999, null, UNSTRUNG), [{ label: "Blackout V2 · 285 g", value: "$239.99" }]);
+  assert.deepEqual(previewRows("Blackout V2 · 285 g", 23999, hyperG, chooseString(hyperG)).map((row) => [row.label, row.value]), [
+    ["Blackout V2 · 285 g", "$239.99"],
+    ["String · Solinco Hyper-G", "$18.00"],
+    ["Stringing labor", "Free"],
+  ]);
+  assert.deepEqual(previewRows("Blackout V2 · 285 g", 23999, null, NO_STRING).map((row) => row.label), ["Blackout V2 · 285 g", "Stringing labor"]);
+});
+
+test("the ready line doesn't promise stringing for an unstrung racket", async () => {
+  const { UNSTRUNG, readyLine } = await import("./shopCheckoutModel");
+  assert.equal(readyLine("ready tomorrow", chooseString(hyperG)), "Strung and ready tomorrow · we'll text you when it's ready");
+  assert.equal(readyLine("ready tomorrow", UNSTRUNG), "Ready tomorrow · we'll text you when it's ready");
+  assert.equal(readyLine(null, UNSTRUNG), null);
+});
+
+test("Unstrung in the link: s=unstrung, no gauge or tension; dropped where it isn't offered", async () => {
+  const { UNSTRUNG, parseDrawerState, writeDrawerState, resolveChoice } = await import("./shopCheckoutModel");
+  const params = new URLSearchParams("w=12&g=4+3%2F8&buy=1&s=7&ga=17&t=54");
+  const open = writeDrawerState(params, { open: true, choice: UNSTRUNG });
+  assert.equal(open.toString(), "w=12&g=4+3%2F8&buy=1&s=unstrung");
+  assert.deepEqual(parseDrawerState(open), { open: true, choice: UNSTRUNG });
+  assert.equal(writeDrawerState(open, { open: false, choice: UNSTRUNG }).toString(), "w=12&g=4+3%2F8");
+  assert.deepEqual(resolveChoice([hyperG], UNSTRUNG, true), UNSTRUNG);
+  assert.deepEqual(resolveChoice([hyperG], UNSTRUNG, false), NO_STRING);
+  assert.equal(checkoutErrorText({ status: 400, data: { detail: "unstrung_with_string" } }), "Choose a string or Unstrung, not both.");
+});

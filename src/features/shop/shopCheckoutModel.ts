@@ -23,9 +23,30 @@ export interface StringChoice {
   stringId: number | null;
   gauge: string | null;
   tensionLbs: number | null;
+  /** Bought unstrung (ttp-api #532): no string, no gauge, no tension. */
+  unstrung?: boolean;
 }
 
 export const NO_STRING: StringChoice = { stringId: null, gauge: null, tensionLbs: null };
+
+/** The racket with no string and no stringing: the player pays the racket and its tax only. */
+export const UNSTRUNG: StringChoice = { stringId: null, gauge: null, tensionLbs: null, unstrung: true };
+
+/** The Unstrung choice as the picker shows it, first, ahead of the shop's strings. */
+export const UNSTRUNG_OPTION = { label: "Unstrung", sublabel: "No string, no stringing — just the racket" } as const;
+
+/**
+ * Whether this racket can be bought unstrung: only when the API says so. An older API doesn't
+ * send unstrung_available, and would refuse an unstrung line, so the choice isn't shown.
+ */
+export function unstrungAvailable(stringing: { unstrung_available?: boolean | null } | null | undefined): boolean {
+  return stringing?.unstrung_available === true;
+}
+
+/** What the picker and the Pay button say before anything is chosen. */
+export function choosePrompt(canBuyUnstrung: boolean): string {
+  return canBuyUnstrung ? "Choose a string or Unstrung" : "Choose a string";
+}
 
 /** The strings a player can choose: the shop's in-stock list as the product sends it. */
 export function stringOptions(stringing: { strings?: ShopStringOption[] | null } | null | undefined): ShopStringOption[] {
@@ -58,6 +79,20 @@ export function chooseString(option: ShopStringOption): StringChoice {
   return { stringId: Number(option.id), gauge: gauges[0] || null, tensionLbs: tensionRange(option).start };
 }
 
+/** The drawer's heading line for the choice: "strung Solinco Hyper-G 17 at 52 lbs", "Unstrung", or nothing. */
+export function choiceHeadline(option: ShopStringOption | null, choice: StringChoice): string | null {
+  if (choice.unstrung) return UNSTRUNG_OPTION.label;
+  return option ? `strung ${stringLabel(option, choice)}` : null;
+}
+
+/** "Strung and ready tomorrow · …"; unstrung there's no stringing, so just "Ready tomorrow · …". */
+export function readyLine(label: string | null | undefined, choice: StringChoice): string | null {
+  const ready = clean(label);
+  if (!ready) return null;
+  const when = choice.unstrung ? `${ready.charAt(0).toUpperCase()}${ready.slice(1)}` : `Strung and ${ready}`;
+  return `${when} · we'll text you when it's ready`;
+}
+
 /** "Solinco Hyper-G 17 at 52 lbs". */
 export function stringLabel(option: ShopStringOption | null, choice: StringChoice): string {
   if (!option) return "";
@@ -67,8 +102,12 @@ export function stringLabel(option: ShopStringOption | null, choice: StringChoic
   return `${name}${gauge ? ` ${gauge}` : ""}${tension}`;
 }
 
-/** Ready to quote and pay: a string is chosen (and a gauge when the string has several). */
-export function choiceComplete(options: ShopStringOption[], choice: StringChoice): boolean {
+/**
+ * Ready to quote and pay: Unstrung (when this racket can be bought unstrung), or a string (and a
+ * gauge when the string has several).
+ */
+export function choiceComplete(options: ShopStringOption[], choice: StringChoice, canBuyUnstrung = false): boolean {
+  if (choice.unstrung) return canBuyUnstrung;
   const option = findString(options, choice.stringId);
   if (!option) return false;
   if ((option.gauges || []).length > 1 && !clean(choice.gauge)) return false;
@@ -76,20 +115,25 @@ export function choiceComplete(options: ShopStringOption[], choice: StringChoice
 }
 
 /**
- * The drawer's state in the link, next to W3's ?w=&g=: buy=1 (open), s (string id), ga (gauge),
- * t (tension). A reload or a sign-in that leaves the page comes back to the same choice.
+ * The drawer's state in the link, next to W3's ?w=&g=: buy=1 (open), s (string id, or "unstrung"),
+ * ga (gauge), t (tension). A reload or a sign-in that leaves the page comes back to the same choice.
  */
 export interface DrawerState {
   open: boolean;
   choice: StringChoice;
 }
 
+/** The link's marker for Unstrung, in place of a string id: ?s=unstrung. */
+export const UNSTRUNG_PARAM = "unstrung";
+
 export function parseDrawerState(search: string | URLSearchParams | null | undefined): DrawerState {
   const params = search instanceof URLSearchParams ? search : new URLSearchParams(search || "");
+  const open = params.get("buy") === "1";
+  if (params.get("s") === UNSTRUNG_PARAM) return { open, choice: { ...UNSTRUNG } };
   const s = Number(params.get("s"));
   const t = Number(params.get("t"));
   return {
-    open: params.get("buy") === "1",
+    open,
     choice: {
       stringId: Number.isInteger(s) && s > 0 ? s : null,
       gauge: clean(params.get("ga")) || null,
@@ -104,14 +148,22 @@ export function writeDrawerState(params: URLSearchParams, state: DrawerState): U
   ["buy", "s", "ga", "t"].forEach((key) => next.delete(key));
   if (!state.open) return next;
   next.set("buy", "1");
+  if (state.choice.unstrung) {
+    next.set("s", UNSTRUNG_PARAM);
+    return next;
+  }
   if (state.choice.stringId) next.set("s", String(state.choice.stringId));
   if (state.choice.stringId && clean(state.choice.gauge)) next.set("ga", clean(state.choice.gauge));
   if (state.choice.stringId && state.choice.tensionLbs) next.set("t", String(state.choice.tensionLbs));
   return next;
 }
 
-/** A choice read from a link, checked against the strings on offer: unknown string → none. */
-export function resolveChoice(options: ShopStringOption[], requested: StringChoice): StringChoice {
+/**
+ * A choice read from a link, checked against the strings on offer: unknown string → none;
+ * Unstrung → none when this racket can't be bought unstrung (say, an older API).
+ */
+export function resolveChoice(options: ShopStringOption[], requested: StringChoice, canBuyUnstrung = false): StringChoice {
+  if (requested.unstrung) return canBuyUnstrung ? { ...UNSTRUNG } : NO_STRING;
   const option = findString(options, requested.stringId);
   if (!option) return NO_STRING;
   const start = chooseString(option);
@@ -126,15 +178,22 @@ export interface CheckoutRacketLine {
   racket_product_id: number;
   grip_size: string;
   item_qty: number;
-  string: { string_id: number; gauge?: string; tension_lbs?: number };
+  /** The string to put on it; never sent with unstrung (the API refuses unstrung_with_string). */
+  string?: { string_id: number; gauge?: string; tension_lbs?: number };
+  unstrung?: true;
 }
 
-/** The items for POST /player/restringing/quote and /checkout: one strung racket. */
+/**
+ * The items for POST /player/restringing/quote and /checkout: one strung racket, or one racket
+ * with `unstrung: true` and no string.
+ */
 export function checkoutItems(weight: Pick<ShopWeight, "racket_product_id">, grip: string, choice: StringChoice): CheckoutRacketLine[] {
+  const racket = { item_type: "racket" as const, racket_product_id: Number(weight.racket_product_id), grip_size: grip, item_qty: 1 };
+  if (choice.unstrung) return [{ ...racket, unstrung: true }];
   const string: CheckoutRacketLine["string"] = { string_id: Number(choice.stringId) };
   if (clean(choice.gauge)) string.gauge = clean(choice.gauge);
   if (choice.tensionLbs) string.tension_lbs = Number(choice.tensionLbs);
-  return [{ item_type: "racket", racket_product_id: Number(weight.racket_product_id), grip_size: grip, item_qty: 1, string }];
+  return [{ ...racket, string }];
 }
 
 // ---- The quote (POST /player/restringing/quote) ----
@@ -199,8 +258,27 @@ export interface SummaryRow {
 }
 
 /**
+ * Before sign-in (no quote yet): the racket at its listed price, then the string and free labor
+ * when it's being strung; tax and total come after sign-in. Unstrung → the racket only.
+ */
+export function previewRows(
+  racketLabel: string,
+  racketPriceCents: number,
+  option: ShopStringOption | null,
+  choice: StringChoice,
+): SummaryRow[] {
+  const rows: SummaryRow[] = [{ label: racketLabel, value: money(racketPriceCents) }];
+  if (!choice.unstrung) {
+    if (option) rows.push({ label: `String · ${clean(option.brand)} ${clean(option.name)}`.trim(), value: money(option.price_cents) });
+    rows.push({ label: "Stringing labor", value: "Free", kind: "free" });
+  }
+  return rows;
+}
+
+/**
  * The summary, all from the quote: the racket, the string, stringing labor (free), points used,
- * tax and the total to pay. Mirrors docs/Order.dc.html.
+ * tax and the total to pay. Mirrors docs/Order.dc.html. An unstrung racket's quote has no
+ * restring item, so it's just the racket, tax and total.
  */
 export function summaryRows(quote: ShopQuote, racketName: string): SummaryRow[] {
   const items = quote.items || [];
@@ -262,6 +340,8 @@ const ERRORS: Record<string, string> = {
   gauge_required: "Choose a gauge for that string.",
   gauge_not_stocked: "The shop doesn't have that gauge. Choose another.",
   invalid_tension_lbs: "Choose a tension between 40 and 70 lbs.",
+  unstrung_with_string: "Choose a string or Unstrung, not both.",
+  invalid_unstrung: "Choose a string or Unstrung.",
   hybrid_not_available: "Hybrid setups aren't available for new rackets.",
   one_string_job_per_racket: "One string per racket.",
   string_category_mismatch: "That string isn't available for this racket. Choose another.",
