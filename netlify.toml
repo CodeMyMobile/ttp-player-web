@@ -77,6 +77,12 @@
   # in My Week they replace YouTube's tip of the day. The /tips pages work either way.
   # Roll back: delete this line and redeploy.
   VITE_TIPS = "true"
+  # The Tennis Plan shop: /shop (rackets, strung, from The Tennis Garage), product pages, the
+  # pay-in-app drawer, the order confirmation and /shop/orders, plus the Shop shortcut on
+  # home. The shop page's old racket section becomes a link to /shop. Only rackets listed for
+  # players with every grip counted, or with stock tracking off, appear.
+  # Roll back: delete this line and redeploy (/shop and its links disappear).
+  VITE_SHOP_V1 = "true"
   # Not a flag: the coach accounts whose classes home v3 tags "Tennis Plan class" (Paul's).
   VITE_TENNIS_PLAN_COACH_IDS = "26"
 
