@@ -33,11 +33,15 @@ const numeric = (value: unknown): number | null => {
   return Number.isFinite(parsed) ? parsed : null;
 };
 
+/** An NTRP as players know it: "4.5", "4.0", and quarter steps in full ("4.75", not "4.8"). */
+export const ntrpLabel = (ntrp: number): string =>
+  Number.isInteger(ntrp * 2) ? ntrp.toFixed(1) : String(Number(ntrp.toFixed(2)));
+
 const displayRating = (player: LeaguePlayer) => {
   const tpr = numeric(player.current_rating);
   if (tpr !== null) return { rating: tpr, ratingType: "TPR" as const, ratingLabel: tpr.toFixed(3) };
   const ntrp = numeric(player.calculated_ntrp ?? player.usta_rating);
-  if (ntrp !== null) return { rating: ntrp, ratingType: "NTRP" as const, ratingLabel: ntrp.toFixed(1) };
+  if (ntrp !== null) return { rating: ntrp, ratingType: "NTRP" as const, ratingLabel: ntrpLabel(ntrp) };
   const utr = numeric(player.calculated_utr ?? player.uta_rating);
   if (utr !== null) return { rating: utr, ratingType: "UTR" as const, ratingLabel: utr.toFixed(1) };
   return null;
