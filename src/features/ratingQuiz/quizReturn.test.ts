@@ -24,3 +24,7 @@ test("a match return that isn't a plain id is ignored", () => {
   assert.equal(quizReturnPath("?from=match-"), null);
   assert.equal(quizHrefFromMatch("abc"), "/rating-quiz");
 });
+
+test("the quiz opened from the lessons list goes back to it", () => {
+  assert.equal(quizReturnPath("?from=lessons"), "/lessons");
+});

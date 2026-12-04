@@ -24,6 +24,7 @@ const FLAG_OVERRIDES = {
   tips: "ttp_flag_tips",
   createv2: "ttp_flag_create_v2",
   shop: "ttp_flag_shop_v1",
+  lessonsv2: "ttp_flag_lessons_v2",
 } as const;
 
 type StorageLike = Pick<Storage, "getItem" | "setItem" | "removeItem">;
@@ -135,3 +136,10 @@ export const isLeagueCoachingPromptsEnabled = () => truthy(import.meta.env?.VITE
 // VITE_HOME_FIND_PLAYERS gates the home page's "Players to hit with" carousel and the
 // compact "Find players" tile. Default OFF.
 export const isHomeFindPlayersEnabled = () => truthy(import.meta.env?.VITE_HOME_FIND_PLAYERS);
+
+// VITE_LESSONS_V2 gates the group lessons redesign: /lessons (from Home) and Play's Lessons tab
+// as one list of classes with day, coach and level filters, Play as Matches · Leagues · Lessons,
+// and the class page, booking sheet and sharing that follow. Default OFF; try it with
+// ?lessonsv2=1.
+export const isLessonsV2Enabled = () =>
+  truthy(import.meta.env?.VITE_LESSONS_V2) || isOverridden(FLAG_OVERRIDES.lessonsv2);
