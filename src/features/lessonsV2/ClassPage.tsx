@@ -9,9 +9,10 @@ import { confirmClassCheckout, getClassPage, shareClass, type ClassPage as Class
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
 import BookingSheet, { type Booked } from "./BookingSheet";
+import type { ConfirmationState } from "./ConfirmationPage";
 import { getStoredAuthToken } from "../../services/authToken";
 import { getStoredLocation } from "../../utils/userLocation";
-import { legacyClassPath } from "../../utils/lessonsPaths";
+import { legacyClassPath, lessonClassPath } from "../../utils/lessonsPaths";
 import { useIsPhone } from "../shop/ShopHeader";
 import { directionsUrl, isAppleMobile } from "../shop/shopCheckoutModel";
 import { dollars, spotsLabel, venueLine } from "./lessonsListModel";
@@ -200,14 +201,17 @@ export default function ClassPage() {
   };
   const booked = (result: Booked) => {
     setSheetOpen(false);
-    setToast(
-      result.processing
-        ? "Your payment is going through. We'll confirm your spot."
-        : result.usedPack
-          ? "You're in. 1 class used from your pack."
-          : "You're in",
-    );
-    setReloadKey((key) => key + 1);
+    if (result.processing) {
+      setToast("Your payment is going through. We'll confirm your spot.");
+      setReloadKey((key) => key + 1);
+      return;
+    }
+    const pack = result.choice.packId ? data.packs.find((item) => item.id === result.choice.packId) : null;
+    const state: ConfirmationState = {
+      boughtPack: pack ? { lessonCount: pack.lesson_count, reward: pack.garage_reward } : null,
+      usedPack: Boolean(result.usedPack),
+    };
+    navigate(`${lessonClassPath(lesson.id)}/booked`, { state });
   };
 
   return (

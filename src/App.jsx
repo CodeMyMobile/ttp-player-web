@@ -82,6 +82,7 @@ import PlaySectionTabs from "./components/PlaySectionTabs";
 import { isPlaySectionsEnabled, lastPlaySection, playSectionDestination } from "./utils/playSections";
 import LessonsPage from "./features/lessonsV2/LessonsPage";
 import ClassPage from "./features/lessonsV2/ClassPage";
+import LessonConfirmationPage from "./features/lessonsV2/ConfirmationPage";
 import MyWeekPage from "./pages/MyWeekPage";
 import LogResultPage from "./pages/log-result";
 import ConfirmResultPage from "./pages/log-result/ConfirmResultPage";
@@ -841,6 +842,10 @@ const AppPageRoutes = ({ location }) => (
     <Route
       path="/lessons/classes/:id"
       element={<LessonClassRoute />}
+    />
+    <Route
+      path="/lessons/classes/:id/booked"
+      element={isLessonsV2Enabled() ? <ProtectedRoute><LessonConfirmationPage /></ProtectedRoute> : <Navigate to="/lessons" replace />}
     />
     <Route
       path="/group-lessons/:id"
