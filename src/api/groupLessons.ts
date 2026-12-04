@@ -1,3 +1,4 @@
+import { classSpotLimit, classSpotsLeft } from "../utils/groupLessonSpots";
 import moment from "moment";
 
 import { request } from "./http";
@@ -27,7 +28,10 @@ export interface GroupLesson {
   locationCity: string;
   distanceMiles: number;
   totalSpots: number;
-  availableSpots: number;
+  /** The class's player limit; null when the coach set none (no limit, never full). */
+  spotLimit: number | null;
+  /** Spots left; null when the class has no limit. */
+  availableSpots: number | null;
   waitlistCount?: number;
   waitlistPosition?: number;
   cancelled: boolean;
@@ -460,7 +464,8 @@ export const mapUpcomingGroupLesson = (lesson: UpcomingGroupLessonApi): GroupLes
         ? lesson.waitlist_position
         : Number(lesson.waitlist_position);
   const confirmedCount = Number.isFinite(bookedCountRaw) ? bookedCountRaw : activeGroupPlayers.length;
-  const availableSpots = Number.isFinite(openSpotsRaw) ? Math.max(openSpotsRaw, 0) : Math.max(totalSpots - confirmedCount, 0);
+  const spotLimit = classSpotLimit(lesson.player_limit);
+  const availableSpots = classSpotsLeft(lesson.player_limit, lesson.open_spots, confirmedCount);
   const locationCity = lesson.location_city || extractCityState(lesson.location);
   const distanceMiles = Number.isFinite(lesson.distance_miles)
     ? (lesson.distance_miles as number)
@@ -499,6 +504,7 @@ export const mapUpcomingGroupLesson = (lesson: UpcomingGroupLessonApi): GroupLes
     locationCity: locationCity || "Location TBD",
     distanceMiles,
     totalSpots,
+    spotLimit,
     availableSpots,
     waitlistCount: Number.isFinite(waitlistCountRaw) ? waitlistCountRaw : undefined,
     waitlistPosition: Number.isFinite(waitlistPositionRaw) ? waitlistPositionRaw : undefined,

@@ -901,7 +901,11 @@ const GroupLessonDetailsPage = () => {
     status: "status" in participant ? participant.status : undefined,
     paymentMethod: "paymentMethod" in participant ? participant.paymentMethod : undefined,
   }));
-  const spotsRemaining = Math.max(Math.min(lesson.availableSpots, lesson.totalSpots - confirmedCount), 0);
+  // null: the class has no player limit, so it's never full and there's no count to show.
+  const spotsRemaining =
+    lesson.availableSpots === null || lesson.spotLimit === null
+      ? null
+      : Math.max(Math.min(lesson.availableSpots, lesson.spotLimit - confirmedCount), 0);
   const isFull = spotsRemaining === 0;
   const { isWaitlisted, shouldShowStatus, canJoin: canJoinWaitlist } = getGroupLessonWaitlistState(
     lesson, isFull, (hoursUntilFloating(lesson.startDateTime) ?? 0) > 0,
@@ -928,13 +932,17 @@ const GroupLessonDetailsPage = () => {
   const participantsPreview = participantRows.slice(0, 5);
   const hiddenParticipantsCount = Math.max(participantRows.length - participantsPreview.length, 0);
   const availabilityLabel =
-    spotsRemaining === 0
+    spotsRemaining === null
+      ? "Spots available"
+      : spotsRemaining === 0
       ? canJoinWaitlist ? "Full — join waitlist" : "Full"
       : spotsRemaining <= 2
         ? `Only ${spotsRemaining} spot${spotsRemaining === 1 ? "" : "s"} left`
         : `${spotsRemaining} spots available`;
   const availabilityToneClass =
-    spotsRemaining === 0
+    spotsRemaining === null
+      ? "is-open"
+      : spotsRemaining === 0
       ? "is-full"
       : spotsRemaining <= 2
         ? "is-limited"
@@ -992,7 +1000,9 @@ const GroupLessonDetailsPage = () => {
         .toUpperCase()}`
     : dateLabel.toUpperCase();
   const availabilityMetaLabel =
-    spotsRemaining === 0
+    spotsRemaining === null
+      ? "Spots available"
+      : spotsRemaining === 0
       ? canJoinWaitlist ? "Full — join waitlist" : "Full"
       : spotsRemaining <= 2
         ? `Only ${spotsRemaining} spot${spotsRemaining === 1 ? "" : "s"} left`
@@ -1119,7 +1129,10 @@ const GroupLessonDetailsPage = () => {
         current
           ? {
               ...current,
-              availableSpots: Math.min(current.availableSpots + 1, current.totalSpots),
+              availableSpots:
+                current.availableSpots === null || current.spotLimit === null
+                  ? null
+                  : Math.min(current.availableSpots + 1, current.spotLimit),
               participants: current.participants.slice(0, Math.max(current.participants.length - 1, 0)),
             }
           : current,
@@ -1403,10 +1416,14 @@ const GroupLessonDetailsPage = () => {
                           </div>
                           <div className="group-lesson-details__participants-summary">
                             <strong>
-                              {confirmedCount} of {lesson.totalSpots} players booked
+                              {lesson.spotLimit === null
+                                ? `${confirmedCount} player${confirmedCount === 1 ? "" : "s"} booked`
+                                : `${confirmedCount} of ${lesson.spotLimit} players booked`}
                             </strong>
-                            <span className={spotsRemaining > 0 ? "is-open" : "is-full"}>
-                              {spotsRemaining > 0
+                            <span className={spotsRemaining !== 0 ? "is-open" : "is-full"}>
+                              {spotsRemaining === null
+                                ? "Spots still open"
+                                : spotsRemaining > 0
                                 ? `${spotsRemaining} spot${spotsRemaining === 1 ? "" : "s"} still open`
                                 : "Class is full"}
                             </span>
@@ -1446,7 +1463,10 @@ const GroupLessonDetailsPage = () => {
                       </>
                     ) : (
                       <div className="group-lesson-details__participants-empty">
-                        <p>Be the first to book. {spotsRemaining} spots are available right now.</p>
+                        <p>
+                          Be the first to book.
+                          {spotsRemaining === null ? "" : ` ${spotsRemaining} spots are available right now.`}
+                        </p>
                       </div>
                     )}
                   </div>
@@ -1520,7 +1540,7 @@ const GroupLessonDetailsPage = () => {
                         const relatedDateLabel = relatedLesson.startDateTime
                           ? moment.utc(relatedLesson.startDateTime).format("dddd, MMMM D")
                           : relatedLesson.date;
-                        const relatedSpots = Math.max(relatedLesson.availableSpots, 0);
+                        const relatedSpots = relatedLesson.availableSpots === null ? null : Math.max(relatedLesson.availableSpots, 0);
                         const relatedPrice = relatedLesson.pricePerPlayer.replace(" per player", "");
 
                         return (
@@ -1544,7 +1564,8 @@ const GroupLessonDetailsPage = () => {
                             <div className="group-lesson-details__related-copy">
                               <strong>{relatedDateLabel.toUpperCase()}</strong>
                               <span>
-                                {relatedLesson.startTime} · {relatedSpots} spot{relatedSpots === 1 ? "" : "s"} left
+                                {relatedLesson.startTime}
+                                {relatedSpots === null ? "" : ` · ${relatedSpots} spot${relatedSpots === 1 ? "" : "s"} left`}
                               </span>
                             </div>
                             <span className="group-lesson-details__related-price">{relatedPrice}</span>

@@ -73,6 +73,7 @@ export const mapExternalLessonToGroupLesson = (lesson: PlayerExternalLesson): Gr
     locationCity: locationName,
     distanceMiles: 0,
     totalSpots: 0,
+    spotLimit: null,
     availableSpots: 1,
     cancelled: false,
     focus: typeof lesson.lesson_type_name === "string" ? lesson.lesson_type_name : "External",

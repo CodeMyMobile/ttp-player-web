@@ -134,7 +134,15 @@ const isGenericCoachName = (value?: string | null) => {
   return value.trim().toLowerCase() === "coach";
 };
 
-const getSpotsTone = (availableSpots: number) => {
+const getSpotsTone = (availableSpots: number | null) => {
+  // No player limit: open, with no count to show.
+  if (availableSpots === null) {
+    return {
+      tone: "open" as const,
+      label: "Spots open",
+    };
+  }
+
   if (availableSpots <= 0) {
     return {
       tone: "full" as const,
