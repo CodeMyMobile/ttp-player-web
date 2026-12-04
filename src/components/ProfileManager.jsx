@@ -11,6 +11,7 @@ import {
   resolveProfileLevel,
 } from "../utils/profileRatings";
 import { resolveSmsConsentGranted, SMS_DISCLOSURE_TEXT } from "../services/smsConsent";
+import { setTextsEnabled } from "../api/smsSettings";
 
 import "./ProfileManager.css";
 
@@ -47,6 +48,13 @@ const ProfileManager = ({ isOpen, onClose, variant = "modal" }) => {
   const [imagePreview, setImagePreview] = useState("");
   const [successMessage, setSuccessMessage] = useState("");
   const [smsConsentGranted, setSmsConsentGranted] = useState(false);
+  // "Text messages" on/off (player_profile.texts_enabled). Saved the moment it's switched, apart
+  // from the profile's Save button.
+  const [textsEnabled, setTextsEnabledState] = useState(true);
+  const [textsSaving, setTextsSaving] = useState(false);
+  const [textsError, setTextsError] = useState("");
+  // The number the profile loaded with: the texts checkbox only applies to a new number.
+  const [loadedPhone, setLoadedPhone] = useState("");
   const [selfRatingDeclared, setSelfRatingDeclared] = useState(false);
   const accessToken = localStorage.getItem("authToken");
   const isPage = variant === "page";
@@ -78,6 +86,21 @@ const ProfileManager = ({ isOpen, onClose, variant = "modal" }) => {
     }
   }, [isOpen, isPage]);
 
+  const handleTextsEnabled = async (enabled) => {
+    if (!accessToken) return;
+    setTextsEnabledState(enabled);
+    setTextsSaving(true);
+    setTextsError("");
+    try {
+      await setTextsEnabled(accessToken, enabled);
+    } catch {
+      setTextsEnabledState(!enabled);
+      setTextsError("That didn't save. Try again.");
+    } finally {
+      setTextsSaving(false);
+    }
+  };
+
   const fetchDetails = async ({ showLoader = true } = {}) => {
     try {
       if (showLoader) {
@@ -105,6 +128,8 @@ const ProfileManager = ({ isOpen, onClose, variant = "modal" }) => {
       setDetails(normalizedDetails);
       setPhoneInput(formatPhoneDisplay(data?.phone) || "");
       setSmsConsentGranted(resolveSmsConsentGranted(data));
+      setTextsEnabledState(data?.texts_enabled !== false);
+      setLoadedPhone(normalizedDetails.phone);
       setImagePreview(normalizedDetails.profile_picture || "");
     } catch (err) {
       console.error(err);
@@ -405,6 +430,28 @@ const ProfileManager = ({ isOpen, onClose, variant = "modal" }) => {
           ) : null}
 
           {details.phone ? (
+            <div className="profile-manager__field profile-manager__texts">
+              <span className="profile-manager__label">Text messages</span>
+              <label className="profile-manager__texts-row" htmlFor="profile-texts-enabled">
+                <input
+                  id="profile-texts-enabled"
+                  type="checkbox"
+                  role="switch"
+                  checked={textsEnabled}
+                  disabled={textsSaving}
+                  onChange={(event) => handleTextsEnabled(event.target.checked)}
+                />
+                <span className="profile-manager__helper">
+                  {textsEnabled
+                    ? "On. Texts about your orders, invites and lessons."
+                    : "Off. We won't text you, except to reset your password."}
+                </span>
+              </label>
+              {textsError ? <span className="profile-manager__texts-error">{textsError}</span> : null}
+            </div>
+          ) : null}
+
+          {details.phone && String(details.phone).replace(/\D/g, "") !== loadedPhone ? (
             <label className="profile-manager__field" htmlFor="profile-sms-consent">
               <span className="profile-manager__label">Texts</span>
               <span className="profile-manager__helper">

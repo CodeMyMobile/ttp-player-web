@@ -823,3 +823,32 @@
   font-weight: 700;
   text-align: right;
 }
+
+/* Optional "Text me…" box under Payment, saved apart from checkout. */
+.pay-link-texts__row {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.pay-link-texts__row input[type="checkbox"] {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  margin-top: 2px;
+  accent-color: #8b5cf6;
+}
+
+.pay-link-texts__label {
+  display: block;
+  font-size: 14px;
+  color: #344054;
+}
+
+.pay-link-texts__fine {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  color: #667085;
+}

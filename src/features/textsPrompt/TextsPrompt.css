@@ -1,0 +1,99 @@
+/* The one-time "Keep getting texts?" card: above the mobile bottom nav and its + button, on Home. */
+.texts-prompt {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: calc(var(--safe-bottom, 0px) + 112px);
+  z-index: 60;
+  display: flex;
+  gap: 12px;
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 16px;
+  border: 1px solid #e4e7ec;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(16, 24, 40, 0.16);
+}
+
+.texts-prompt__icon {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 9999px;
+  background: #f3effe;
+  color: #8b5cf6;
+}
+
+.texts-prompt__body {
+  flex: 1;
+  min-width: 0;
+}
+
+.texts-prompt__title {
+  margin: 0 0 4px;
+  font-size: 16px;
+  font-weight: 700;
+  color: #101828;
+}
+
+.texts-prompt__text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.4;
+  color: #475467;
+}
+
+.texts-prompt__fine {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: #667085;
+}
+
+.texts-prompt__error {
+  margin: 8px 0 0;
+  font-size: 13px;
+  color: #b42318;
+}
+
+.texts-prompt__actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 12px;
+}
+
+.texts-prompt__yes,
+.texts-prompt__no {
+  flex: 1;
+  min-height: 40px;
+  border-radius: 9999px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.texts-prompt__yes {
+  border: 0;
+  background: #8b5cf6;
+  color: #fff;
+}
+
+.texts-prompt__no {
+  border: 1px solid #e4e7ec;
+  background: #fff;
+  color: #344054;
+}
+
+.texts-prompt__yes:disabled,
+.texts-prompt__no:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+@media (min-width: 768px) {
+  .texts-prompt {
+    bottom: 24px;
+  }
+}

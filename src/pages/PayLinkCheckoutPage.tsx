@@ -43,6 +43,8 @@ import {
 import { useAuth } from "../context/AuthContext";
 import { useAuthDrawer } from "../context/AuthDrawerContext";
 import { getStoredAuthToken } from "../services/authToken";
+import { SMS_CONSENT_FINE_PRINT, SMS_CONSENT_LABEL } from "../services/smsConsent";
+import { savePayLinkSmsConsent } from "../api/smsSettings";
 import AppNav from "../components/AppNav";
 
 import "./PayLinkCheckoutPage.css";
@@ -342,6 +344,8 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
   );
   const [checkout, setCheckout] = useState<RestringingPayLinkCheckout | null>(null);
   const [checkoutLoading, setCheckoutLoading] = useState(!demoMode);
+  const [textsOptIn, setTextsOptIn] = useState(false);
+  const [textsOptInError, setTextsOptInError] = useState(false);
   const [paymentMethods, setPaymentMethods] = useState<PlayerStripePaymentMethod[]>([]);
   const [paymentMethodsLoading, setPaymentMethodsLoading] = useState(false);
   const [paymentMethodsError, setPaymentMethodsError] = useState<string | null>(null);
@@ -894,6 +898,39 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
     );
   };
 
+  // Optional, unticked "Text me…" box. Saved the moment it's ticked or unticked, through its own
+  // endpoint, so paying never depends on it; untouched, nothing is recorded.
+  const renderTextsOptIn = () => {
+    if (!summary || paymentConfirmed || !token) return null;
+    const onChange = async (granted: boolean) => {
+      setTextsOptIn(granted);
+      setTextsOptInError(false);
+      if (demoMode) return;
+      try {
+        await savePayLinkSmsConsent(token, granted);
+      } catch {
+        setTextsOptInError(true);
+      }
+    };
+    return (
+      <section className="pay-link-card pay-link-panel pay-link-texts">
+        <label className="pay-link-texts__row" htmlFor="pay-link-texts">
+          <input
+            id="pay-link-texts"
+            type="checkbox"
+            checked={textsOptIn}
+            onChange={(event) => void onChange(event.target.checked)}
+          />
+          <span>
+            <span className="pay-link-texts__label">{SMS_CONSENT_LABEL}</span>
+            <span className="pay-link-texts__fine">{SMS_CONSENT_FINE_PRINT}</span>
+          </span>
+        </label>
+        {textsOptInError ? <p className="pay-link-discount__error" role="alert">That didn&apos;t save. Try again.</p> : null}
+      </section>
+    );
+  };
+
   const renderPayment = () => {
     if (!summary || paymentConfirmed) return null;
     if (walletToConfirm) {
@@ -1077,6 +1114,7 @@ const PayLinkCheckoutPage = ({ token: tokenProp }: PayLinkCheckoutPageProps) => 
                   {error}
                 </section>
               ) : null}
+              {renderTextsOptIn()}
               {renderPayment()}
               {demoMode ? (
                 <div className="pay-link-demo">
