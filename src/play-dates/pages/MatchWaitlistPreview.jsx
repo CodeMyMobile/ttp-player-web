@@ -12,9 +12,10 @@ const VIEWER_ID = "player-42";
 
 const PEOPLE = {
   [HOST_ID]: { full_name: "Avery Morgan", phone: "3105550101", usta_rating: "4.0" },
-  "player-2": { full_name: "Sam Whitfield", phone: "3105550102", usta_rating: "3.5" },
-  "player-3": { full_name: "Priya Nair", phone: "3105550103", usta_rating: "4.0" },
-  "player-4": { full_name: "Marcus Bell", phone: "3105550104", usta_rating: "3.5" },
+  // level_source: where each level came from (ttp-api #547), shown as "3.5 · self-rated".
+  "player-2": { full_name: "Sam Whitfield", phone: "3105550102", usta_rating: "3.5", level_source: "self" },
+  "player-3": { full_name: "Priya Nair", phone: "3105550103", usta_rating: "4.0", calculated_ntrp: 4.0, level_source: "results" },
+  "player-4": { full_name: "Marcus Bell", phone: "3105550104", usta_rating: "3.5", level_source: "quiz" },
   [VIEWER_ID]: { full_name: "Jordan Lee", phone: "3105550142", usta_rating: "3.5" },
   "player-7": { full_name: "Dana Okafor", usta_rating: "3.5" },
   "player-8": { full_name: "Theo Lindqvist", usta_rating: "4.0" },

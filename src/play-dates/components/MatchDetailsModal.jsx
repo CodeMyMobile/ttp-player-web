@@ -64,6 +64,7 @@ import { MatchInvites } from "../../features/matchDetails/MatchInvites";
 import { INVITE_SHEET_DONE_EVENT } from "../../features/inviteSheet/openInviteSheet";
 import { Avatar } from "../../components/Avatar";
 import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
+import { levelWithSource } from "../../features/matchDetails/levelSource";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
 import {
   ballsLabel,
@@ -1381,7 +1382,7 @@ const MatchDetailsModal = ({
             entry?.name ||
             (playerId ? `Player ${playerId}` : `Player ${index + 1}`),
           avatar: getParticipantProfileImage(entry),
-          rating: playerRatingLabel(profile),
+          rating: levelWithSource(playerRatingLabel(profile), profile.level_source),
           joinedLabel: joinedOn ? `Joined ${joinedOn}` : "",
         };
       }),
@@ -2073,7 +2074,11 @@ const MatchDetailsModal = ({
           (playerId ? `Player ${playerId}` : `Player ${index + 1}`),
         avatar,
         isHost: match?.host_id ? idsMatch(playerId, match.host_id) : false,
-        rating: playerRatingLabel(profile, participant.rating),
+        // "5.0 · self-rated": whether the level was played or picked (level_source). A level
+        // that only comes from the participant row has no source, so it shows on its own.
+        rating: playerRatingLabel(profile)
+          ? levelWithSource(playerRatingLabel(profile), profile.level_source)
+          : playerRatingLabel(profile, participant.rating),
         profileUrl,
         phoneDisplay,
         phoneHref,
