@@ -75,11 +75,11 @@ export const garageCard = (reward: ClassPack["garage_reward"], source: "pack" | 
   const use = `Use them on a restring, strings or a new racket. Valid for ${reward.expires_in_days} days.`;
   return {
     kicker: source === "pack" ? "Unlocked with your pack" : "Earned with this class",
-    title: `${dollars(reward.credit_cents)} at ${reward.shop_name}`,
+    title: `${reward.points} points at ${reward.shop_name}`,
     body:
       source === "pack"
-        ? `${reward.points} points are in your wallet. ${use}`
-        : `${reward.points} points go into your wallet once your payment clears. ${use}`,
+        ? `Worth ${dollars(reward.credit_cents)}, and they're in your wallet. ${use}`
+        : `Worth ${dollars(reward.credit_cents)}. They go into your wallet once your payment clears. ${use}`,
   };
 };
 

@@ -279,6 +279,12 @@ export const timeRange = (startsAt: string | null, endsAt: string | null): strin
 };
 
 /** "$30", "$32.50". */
+/** Garage points, points first and their worth second: "200 points at The Tennis Garage (worth $10)". */
+export const pointsWorth = (points: number, creditCents: number, shopName: string): string => {
+  const worth = dollars(creditCents);
+  return `${points} points at ${shopName}${worth ? ` (worth ${worth})` : ""}`;
+};
+
 export const dollars = (cents: number | null | undefined): string | null => {
   if (cents === null || cents === undefined || !Number.isFinite(Number(cents))) return null;
   const value = Number(cents) / 100;

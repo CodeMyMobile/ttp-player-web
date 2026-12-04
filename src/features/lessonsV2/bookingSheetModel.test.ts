@@ -28,14 +28,14 @@ test("choices: this class, then each pack the API priced", () => {
     ["class", "This class only", "Pay as you go", 4735],
     ["pack:3", "5-class pack", "This class + 4 more with Stan · use within 4 months", 20700],
   ]);
-  assert.equal(rewardLabel(choices[1].reward), "You'll earn $10 at The Tennis Garage (200 points)");
+  assert.equal(rewardLabel(choices[1].reward), "You'll earn 200 points at The Tennis Garage (worth $10)");
   // The class on its own earns the Single points when the API sends them.
   const withSingle = bookingChoices(
     { ...options, class: { ...options.class, garage_reward: { points: 20, credit_cents: 100, shop_name: "The Tennis Garage", expires_in_days: 90 } } },
     [pack()],
     "Stan",
   );
-  assert.equal(rewardLabel(withSingle[0].reward), "You'll earn $1 at The Tennis Garage (20 points)");
+  assert.equal(rewardLabel(withSingle[0].reward), "You'll earn 20 points at The Tennis Garage (worth $1)");
   assert.equal(rewardLabel(choices[0].reward), null);
   assert.equal(rewardLabel(null), null);
 });

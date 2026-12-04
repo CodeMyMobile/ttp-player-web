@@ -20,6 +20,7 @@ import {
   nextDayFor,
   onDay,
   parseFilters,
+  pointsWorth,
   spotsLabel,
   timeRange,
   venueLine,
@@ -169,4 +170,9 @@ test("provider links: http(s) as given, https added when missing, other schemes 
   assert.equal(externalHref("provider.example/book"), "https://provider.example/book");
   assert.equal(externalHref("javascript:alert(1)"), null);
   assert.equal(externalHref(""), null);
+});
+
+test("Garage points read points first, worth second", () => {
+  assert.equal(pointsWorth(200, 1000, "The Tennis Garage"), "200 points at The Tennis Garage (worth $10)");
+  assert.equal(pointsWorth(20, 100, "The Tennis Garage"), "20 points at The Tennis Garage (worth $1)");
 });
