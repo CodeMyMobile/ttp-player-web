@@ -78,6 +78,15 @@
   background-color: var(--coach-color-page);
 }
 
+/* No rubber-band bounce at the top and bottom of the page. On iPhones (Safari and the home-screen
+   app) the bounce drags position: fixed bars with it, so pulling past the end of a page lifted the
+   bottom tab bar, and the class page's Book bar, up the screen with empty space beneath. Scroll
+   areas inside sheets keep their own overscroll-behavior: contain. */
+html,
+body {
+  overscroll-behavior-y: none;
+}
+
 body {
   margin: 0;
   min-height: 100vh;
