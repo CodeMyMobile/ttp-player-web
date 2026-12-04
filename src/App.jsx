@@ -7,7 +7,7 @@ import DashboardPage from "./pages/DashboardPage";
 import LandingPage from "./pages/LandingPage";
 import HomePage from "./pages/HomePage";
 import HomeV3Page from "./pages/HomeV3Page";
-import { isCreateV2Enabled, isHomeV2Enabled, isHomeV3Enabled, isMyWeekEnabled, isShopV1Enabled, isVendorPageEnabled } from "./utils/featureFlags";
+import { isCreateV2Enabled, isHomeV2Enabled, isHomeV3Enabled, isLessonsV2Enabled, isMyWeekEnabled, isShopV1Enabled, isVendorPageEnabled } from "./utils/featureFlags";
 import ShopOrderPage from "./features/shop/ShopOrderPage";
 import ShopOrdersPage from "./features/shop/ShopOrdersPage";
 import ShopHomePage from "./features/shop/ShopHomePage";
@@ -79,7 +79,8 @@ import SaveQuizLevelPage from "./pages/SaveQuizLevelPage";
 import PlayerCalendar from "./screens/Player/PlayerCalendar";
 import PlayPage from "./pages/PlayPage";
 import PlaySectionTabs from "./components/PlaySectionTabs";
-import { isPlaySectionsEnabled, playSectionDestination } from "./utils/playSections";
+import { isPlaySectionsEnabled, lastPlaySection, playSectionDestination } from "./utils/playSections";
+import LessonsPage from "./features/lessonsV2/LessonsPage";
 import MyWeekPage from "./pages/MyWeekPage";
 import LogResultPage from "./pages/log-result";
 import ConfirmResultPage from "./pages/log-result/ConfirmResultPage";
@@ -289,7 +290,7 @@ const buildMatchesUser = (authUser) => {
 
 const PlaySectionRedirect = () => {
   const { search } = useLocation();
-  return <Navigate to={playSectionDestination(search)} replace />;
+  return <Navigate to={playSectionDestination(search, isLessonsV2Enabled() ? lastPlaySection() : null)} replace />;
 };
 
 const PlayDatesAppRoute = () => {
@@ -822,7 +823,11 @@ const AppPageRoutes = ({ location }) => (
     />
     <Route
       path="/group-lessons"
-      element={<GroupLessonsPage />}
+      element={isLessonsV2Enabled() ? <LessonsPage variant="play" /> : <GroupLessonsPage />}
+    />
+    <Route
+      path="/lessons"
+      element={isLessonsV2Enabled() ? <LessonsPage variant="standalone" /> : <Navigate to="/group-lessons" replace />}
     />
     <Route
       path="/group-lessons/:id"

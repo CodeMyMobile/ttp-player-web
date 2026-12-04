@@ -5,7 +5,7 @@
  * page moves between them, and /play?section=<key> is the deep link that lands on one
  * (home's shortcuts, "See all" links). The ladder belongs to Leagues, as its pinned card.
  */
-import { isHomeV2Enabled, isMyWeekEnabled } from "./featureFlags";
+import { isHomeV2Enabled, isLessonsV2Enabled, isMyWeekEnabled } from "./featureFlags";
 
 export type PlaySectionKey = "matches" | "lessons" | "leagues" | "players";
 
@@ -24,6 +24,36 @@ export const PLAY_SECTIONS: PlaySection[] = [
   { key: "players", label: "Players", path: "/find-players", alsoAt: [] },
 ];
 
+/**
+ * Lessons v2 (VITE_LESSONS_V2): Matches · Leagues · Lessons. Players goes (they're still found
+ * through search and the invite flows), and Lessons is the new class list.
+ */
+export const LESSONS_V2_PLAY_SECTIONS: PlaySection[] = [PLAY_SECTIONS[0], PLAY_SECTIONS[2], PLAY_SECTIONS[1]];
+
+/** The sections shown now. */
+export const playSections = (lessonsV2 = isLessonsV2Enabled()): PlaySection[] =>
+  lessonsV2 ? LESSONS_V2_PLAY_SECTIONS : PLAY_SECTIONS;
+
+// Play opens on the section used last (lessons v2), remembered on this device.
+const LAST_SECTION_KEY = "ttp_play_last_section";
+
+export const rememberPlaySection = (key: PlaySectionKey) => {
+  try {
+    window.localStorage.setItem(LAST_SECTION_KEY, key);
+  } catch {
+    // Storage blocked: Play opens on Matches.
+  }
+};
+
+export const lastPlaySection = (): PlaySectionKey | null => {
+  try {
+    const key = window.localStorage.getItem(LAST_SECTION_KEY);
+    return playSections().some((section) => section.key === key) ? (key as PlaySectionKey) : null;
+  } catch {
+    return null;
+  }
+};
+
 /** The sections need both: My Week puts Play in the tab bar, home v2 splits it into four. */
 export const isPlaySectionsEnabled = (): boolean => isHomeV2Enabled() && isMyWeekEnabled();
 
@@ -37,9 +67,14 @@ export const playSectionHref = (key: PlaySectionKey, params: Record<string, stri
  * Where /play?section=… lands: the section's page, carrying any other params. An unknown or
  * missing section opens Matches.
  */
-export const playSectionDestination = (search: string): string => {
+export const playSectionDestination = (search: string, remembered: PlaySectionKey | null = null): string => {
   const params = new URLSearchParams(search);
-  const section = PLAY_SECTIONS.find((item) => item.key === params.get("section")) ?? PLAY_SECTIONS[0];
+  const sections = playSections();
+  const section =
+    sections.find((item) => item.key === params.get("section")) ??
+    PLAY_SECTIONS.find((item) => item.key === params.get("section")) ??
+    sections.find((item) => item.key === remembered) ??
+    sections[0];
   params.delete("section");
   const rest = params.toString();
   return rest ? `${section.path}?${rest}` : section.path;
@@ -49,5 +84,5 @@ const isAt = (pathname: string, path: string) => pathname === path || pathname.s
 
 /** The section a page belongs to, for the switcher's highlight; null when it's none of them. */
 export const activePlaySection = (pathname: string): PlaySectionKey | null =>
-  PLAY_SECTIONS.find((section) => [section.path, ...section.alsoAt].some((path) => isAt(pathname, path)))?.key ??
+  playSections().find((section) => [section.path, ...section.alsoAt].some((path) => isAt(pathname, path)))?.key ??
   null;

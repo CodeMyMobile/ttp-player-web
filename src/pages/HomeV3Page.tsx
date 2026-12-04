@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { lessonsHomePath } from "../utils/lessonsPaths";
 import AppNav from "../components/AppNav";
 import MobileHomeBottomNav from "../components/MobileHomeBottomNav";
 import { ShortcutRow } from "../components/homeV3/ShortcutRow";
@@ -151,7 +152,7 @@ export default function HomeV3Page() {
           level={matched.level}
           lessons={lessonRows}
           lessonsLoaded={matched.loaded}
-          lessonsLink={{ to: "/group-lessons", state: matched.linkState }}
+          lessonsLink={{ to: lessonsHomePath(), state: matched.linkState }}
           coaches={coachRows}
           coachesLoading={coachData.loading}
           onOpenCoaches={() => setCoachesOpened(true)}

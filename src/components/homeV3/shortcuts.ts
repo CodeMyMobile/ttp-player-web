@@ -2,6 +2,7 @@
 // selected state; each goes to its page.
 
 import { SHOP_HOME_PATH } from "../../features/shop/shopPaths";
+import { lessonsHomePath } from "../../utils/lessonsPaths";
 
 export type ShortcutKey = "restring" | "shop" | "lessons" | "coaches" | "leagues";
 
@@ -25,7 +26,7 @@ export const homeShortcuts = (
   const items: (Shortcut | null)[] = [
     { key: "restring", label: "Restring", to: "/restring" },
     shop ? { key: "shop", label: "Shop", to: shop } : null,
-    { key: "lessons", label: "Lessons", to: "/group-lessons" },
+    { key: "lessons", label: "Lessons", to: lessonsHomePath() },
     { key: "coaches", label: "Coaches", to: "/find-coaches" },
     { key: "leagues", label: "Leagues", to: "/leagues" },
   ];

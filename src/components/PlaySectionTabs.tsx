@@ -1,21 +1,29 @@
+import { useEffect } from "react";
 import { Link, useLocation } from "react-router-dom";
 
-import { activePlaySection, isPlaySectionsEnabled, PLAY_SECTIONS } from "../utils/playSections";
+import { isLessonsV2Enabled } from "../utils/featureFlags";
+import { activePlaySection, isPlaySectionsEnabled, playSections, rememberPlaySection } from "../utils/playSections";
 
 import "./PlaySectionTabs.css";
 
 /**
- * The Play tab's switcher, Matches · Lessons · Leagues · Players, at the top of each of those
+ * The Play tab's switcher, Matches · Lessons · Leagues · Players (Matches · Leagues · Lessons
+ * with lessons v2), at the top of each of those
  * pages (utils/playSections). Draws nothing unless home v2 and My Week are both on.
  */
 const PlaySectionTabs = () => {
   const { pathname } = useLocation();
-  if (!isPlaySectionsEnabled()) return null;
-  const active = activePlaySection(pathname);
+  const enabled = isPlaySectionsEnabled();
+  const active = enabled ? activePlaySection(pathname) : null;
+  // Lessons v2: Play reopens on the section used last.
+  useEffect(() => {
+    if (active && isLessonsV2Enabled()) rememberPlaySection(active);
+  }, [active]);
+  if (!enabled) return null;
 
   return (
     <nav className="play-sections" aria-label="Play">
-      {PLAY_SECTIONS.map((section) => (
+      {playSections().map((section) => (
         <Link
           key={section.key}
           to={section.path}

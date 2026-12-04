@@ -1,4 +1,5 @@
 import { Coins, GraduationCap, Trophy, Users, UserSearch, Wrench } from "lucide-react";
+import { lessonsHomePath } from "../../utils/lessonsPaths";
 import type { LucideIcon } from "lucide-react";
 import { Link } from "react-router-dom";
 import { ANALYTICS_EVENTS, track } from "../../utils/analytics";
@@ -30,7 +31,7 @@ export function ActionGrid({ restringBadge = null }: { restringBadge?: string | 
   return (
     <nav className="home-shortcuts" aria-label="Shortcuts">
       <div className="home-shortcuts__row">
-        {SHORTCUTS.map(({ key, label, to, icon: Icon }) => (
+        {SHORTCUTS.map((item) => (item.key === "lessons" ? { ...item, to: lessonsHomePath() } : item)).map(({ key, label, to, icon: Icon }) => (
           <Link
             key={key}
             className="home-shortcuts__item"

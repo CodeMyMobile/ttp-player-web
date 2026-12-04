@@ -1,0 +1,738 @@
+/* Lessons v2 list (docs/Lessons.dc.html). */
+
+.dashboard-page.lv2-page > .main-layout__content {
+  gap: 0;
+}
+
+/* Phones: the header and filter bar run edge to edge over the app shell's 16px padding, as the
+   shop's pages do. */
+@media (max-width: 767px) {
+  .dashboard-page.lv2-page {
+    max-width: none;
+    gap: 0;
+    width: calc(100% + 32px);
+    margin: -16px -16px 0;
+    background: #f4f5f8;
+    min-height: 100vh;
+  }
+
+  .dashboard-page.lv2-page > .main-layout__content > .play-sections {
+    margin-bottom: 8px;
+  }
+}
+
+.lv2-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #ecedf2;
+}
+
+.lv2-head--play {
+  padding-left: 16px;
+}
+
+.lv2-head__back {
+  width: 40px;
+  height: 40px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #111827;
+}
+
+.lv2-head__back svg,
+.lv2-head__search svg {
+  width: 20px;
+  height: 20px;
+}
+
+.lv2-head__titles {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.lv2-head__title {
+  font-size: 17px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.lv2-head__sub {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.lv2-head__search {
+  width: 40px;
+  height: 40px;
+  border: none;
+  border-radius: 12px;
+  background: #f4f5f8;
+  color: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.lv2 {
+  color: #111827;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+/* The filter bar stays pinned while the list scrolls. */
+.lv2-filters {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px 0 14px 16px;
+  background: #ffffff;
+  border-bottom: 1px solid #ecedf2;
+}
+
+.lv2-search {
+  display: flex;
+  gap: 8px;
+  padding-right: 16px;
+}
+
+.lv2-search__input {
+  flex: 1;
+  height: 40px;
+  padding: 0 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+  font-size: 15px;
+  font-family: inherit;
+}
+
+.lv2-search__close {
+  border: none;
+  background: none;
+  color: #5b21b6;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lv2-days,
+.lv2-coaches {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  padding-right: 16px;
+  scrollbar-width: none;
+}
+
+.lv2-days::-webkit-scrollbar,
+.lv2-coaches::-webkit-scrollbar {
+  display: none;
+}
+
+.lv2-day {
+  flex: 0 0 60px;
+  height: 66px;
+  border-radius: 14px;
+  background: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #111827;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  cursor: pointer;
+  font-family: inherit;
+  padding: 0;
+}
+
+.lv2-day__label {
+  font-size: 11px;
+  font-weight: 500;
+  opacity: 0.85;
+}
+
+.lv2-day__num {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.lv2-day__count {
+  font-size: 10px;
+  font-weight: 600;
+  color: #5b21b6;
+}
+
+.lv2-day.is-on {
+  background: #6d28d9;
+  border-color: #6d28d9;
+  color: #ffffff;
+}
+
+.lv2-day.is-on .lv2-day__count {
+  color: #ede9fe;
+}
+
+.lv2-day:disabled {
+  border-color: #ecedf2;
+  color: #c0c4cc;
+  cursor: default;
+}
+
+.lv2-day:disabled .lv2-day__count {
+  color: #c0c4cc;
+}
+
+.lv2-coach {
+  height: 36px;
+  padding: 0 12px 0 4px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-coach--all {
+  padding: 0 14px;
+}
+
+.lv2-coach.is-on {
+  border: 1.5px solid #6d28d9;
+  background: #f5f3ff;
+  color: #3c1d8f;
+  font-weight: 600;
+}
+
+.lv2-chips {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding-right: 16px;
+}
+
+.lv2-chips__spacer {
+  flex: 1;
+}
+
+.lv2-chip {
+  height: 32px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: none;
+  background: #f4f5f8;
+  color: #374151;
+  font-size: 12px;
+  font-weight: 500;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  font-family: inherit;
+  white-space: nowrap;
+}
+
+.lv2-chip.is-on {
+  color: #111827;
+  font-weight: 600;
+}
+
+.lv2-chip.is-on .lv2-chip__icon {
+  color: #6d28d9;
+}
+
+.lv2-chip--static {
+  cursor: default;
+}
+
+.lv2-chip__icon {
+  width: 14px;
+  height: 14px;
+}
+
+.lv2-more {
+  height: 32px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: none;
+  background: none;
+  color: #5b21b6;
+  font-size: 12px;
+  font-weight: 600;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  padding: 16px 16px 110px;
+}
+
+.lv2-group-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.lv2-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lv2-group__heading {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #6b7280;
+  text-transform: uppercase;
+}
+
+.lv2-group__count {
+  font-weight: 500;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.lv2-card {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  color: #111827;
+  text-decoration: none;
+}
+
+.lv2-card:hover {
+  color: #111827;
+}
+
+.lv2-card__top {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+}
+
+.lv2-card__names {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+
+.lv2-card__title {
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.lv2-card__coach {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.lv2-badge {
+  font-size: 11px;
+  font-weight: 600;
+  color: #3c1d8f;
+  background: #ede9fe;
+  padding: 4px 8px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+
+.lv2-card__facts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.lv2-card__fact {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.lv2-card__fact-icon {
+  width: 14px;
+  height: 14px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.lv2-card__weather {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.lv2-card__weather-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}
+
+.lv2-card__weather-icon svg {
+  width: 16px;
+  height: 16px;
+}
+
+.lv2-card__foot {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  border-top: 1px solid #f0f1f4;
+  padding-top: 10px;
+}
+
+.lv2-card__spacer {
+  flex: 1;
+}
+
+.lv2-card__spots {
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.lv2-card__spots--ok {
+  color: #15803d;
+}
+
+.lv2-card__spots--low {
+  color: #b45309;
+}
+
+.lv2-card__spots--booked {
+  color: #5b21b6;
+}
+
+.lv2-card__price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+
+.lv2-card__amount {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lv2-card__pack {
+  font-size: 11px;
+  color: #5b21b6;
+  font-weight: 600;
+}
+
+.lv2-packs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  background: #f5f3ff;
+  border: 1px solid #e9e5fb;
+}
+
+.lv2-packs__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #6d28d9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lv2-packs__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lv2-packs__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lv2-packs__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.lv2-packs__sub {
+  font-size: 12px;
+  color: #5b21b6;
+}
+
+.lv2-note {
+  margin: 0;
+  font-size: 13px;
+  color: #6b7280;
+  text-align: center;
+}
+
+.lv2-note__link {
+  border: none;
+  background: none;
+  padding: 0;
+  color: #5b21b6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-empty {
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 20px 16px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  align-items: center;
+}
+
+.lv2-empty__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lv2-empty__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+}
+
+.lv2-empty__action {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #5b21b6;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-level {
+  position: relative;
+  background: #ffffff;
+  border-radius: 16px;
+  padding: 16px;
+  border: 1px solid #e9e5fb;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lv2-level__close {
+  position: absolute;
+  top: 8px;
+  right: 8px;
+  width: 32px;
+  height: 32px;
+  border: none;
+  background: none;
+  color: #9ca3af;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.lv2-level__close svg {
+  width: 16px;
+  height: 16px;
+}
+
+.lv2-level__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lv2-level__body {
+  margin: 0;
+  font-size: 13px;
+  color: #4b5563;
+  padding-right: 24px;
+}
+
+.lv2-level__set {
+  align-self: flex-start;
+  height: 36px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: none;
+  background: #6d28d9;
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-level__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lv2-level__choice {
+  min-width: 52px;
+  height: 36px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-level__quiz {
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b21b6;
+}
+
+.lv2-level__error {
+  margin: 0;
+  font-size: 13px;
+  color: #b42318;
+}
+
+/* "More" sheet */
+.lv2-sheet {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  background: rgba(17, 24, 39, 0.4);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.lv2-sheet__panel {
+  width: 100%;
+  max-width: 480px;
+  max-height: 85vh;
+  overflow-y: auto;
+  background: #ffffff;
+  border-radius: 20px 20px 0 0;
+  padding: 18px 16px calc(16px + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.lv2-sheet__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.lv2-sheet__title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.lv2-sheet__clear {
+  border: none;
+  background: none;
+  color: #5b21b6;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.lv2-sheet__group {
+  border: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lv2-sheet__group legend {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+  margin-bottom: 8px;
+}
+
+.lv2-sheet__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.lv2-choice {
+  height: 36px;
+  padding: 0 14px;
+  border-radius: 999px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  color: #374151;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-choice.is-on {
+  border: 1.5px solid #6d28d9;
+  background: #f5f3ff;
+  color: #3c1d8f;
+  font-weight: 600;
+}
+
+.lv2-sheet__done {
+  height: 48px;
+  border-radius: 14px;
+  border: none;
+  background: #6d28d9;
+  color: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lv2-chip--toggle.is-on {
+  background: #f5f3ff;
+  color: #3c1d8f;
+  box-shadow: inset 0 0 0 1.5px #6d28d9;
+}

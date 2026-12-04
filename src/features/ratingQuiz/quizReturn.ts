@@ -11,6 +11,8 @@
 export const quizReturnPath = (search: string): string | null => {
   const from = new URLSearchParams(search).get("from") || "";
   if (from === "home") return "/";
+  // The lessons list's "What's your level?" (lessons v2) goes back to the list.
+  if (from === "lessons") return "/lessons";
   // Digits only, so the parameter can never name somewhere outside the app.
   const match = /^match-(\d+)$/.exec(from);
   return match ? `/matches/${match[1]}` : null;
