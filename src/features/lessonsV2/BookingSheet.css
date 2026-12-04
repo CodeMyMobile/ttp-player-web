@@ -1,0 +1,290 @@
+/* Lessons v2 booking sheet (docs/LessonSheet.dc.html). The payment footer's own classes (scd-*)
+   come from the shop drawer's CSS, imported by PaymentFooter. */
+
+.lbs-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 70;
+  background: rgba(17, 24, 39, 0.45);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.lbs-sheet {
+  position: relative;
+  width: 100%;
+  max-width: 480px;
+  max-height: calc(100vh - 60px);
+  background: #ffffff;
+  border-radius: 24px 24px 0 0;
+  display: flex;
+  flex-direction: column;
+  color: #111827;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.lbs-grip {
+  width: 40px;
+  height: 5px;
+  border-radius: 3px;
+  background: #d1d5db;
+  margin: 8px auto 0;
+}
+
+.lbs-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 16px 12px 20px;
+  border-bottom: 1px solid #f0f1f4;
+}
+
+.lbs-head__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.lbs-head__title {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 700;
+}
+
+.lbs-head__sub {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.lbs-close {
+  width: 36px;
+  height: 36px;
+  border: none;
+  border-radius: 50%;
+  background: #f4f5f8;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  flex-shrink: 0;
+}
+
+.lbs-close svg {
+  width: 18px;
+  height: 18px;
+}
+
+.lbs-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lbs-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.lbs-choices {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lbs-choice {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid #e5e7eb;
+  background: #ffffff;
+  text-align: left;
+  width: 100%;
+  cursor: pointer;
+  font-family: inherit;
+  color: inherit;
+}
+
+.lbs-choice.is-on {
+  border: 2px solid #6d28d9;
+  background: #f5f3ff;
+  padding: 13px;
+}
+
+.lbs-choice:disabled {
+  cursor: default;
+}
+
+.lbs-choice__radio {
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 2px solid #d1d5db;
+  flex-shrink: 0;
+  box-sizing: border-box;
+  background: #ffffff;
+}
+
+.lbs-choice.is-on .lbs-choice__radio {
+  border: 6px solid #6d28d9;
+}
+
+.lbs-choice__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lbs-choice__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lbs-choice__detail {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.lbs-choice__reward {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #15803d;
+  background: #f0fdf4;
+  border-radius: 8px;
+  padding: 5px 8px;
+  align-self: flex-start;
+}
+
+.lbs-choice__reward svg {
+  width: 14px;
+  height: 14px;
+}
+
+.lbs-choice__price {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 1px;
+}
+
+.lbs-choice__amount {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.lbs-choice__each {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.lbs-summary {
+  margin: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 13px;
+  padding-top: 4px;
+}
+
+.lbs-summary > div {
+  display: flex;
+  justify-content: space-between;
+}
+
+.lbs-summary dt {
+  color: #4b5563;
+}
+
+.lbs-summary dd {
+  margin: 0;
+}
+
+.lbs-summary .is-save dd {
+  color: #15803d;
+}
+
+.lbs-summary .is-total {
+  font-weight: 700;
+  font-size: 15px;
+  padding-top: 4px;
+}
+
+.lbs-summary .is-total dt {
+  color: #111827;
+}
+
+.lbs-terms {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.lbs-note {
+  margin: 0;
+  font-size: 14px;
+  color: #6b7280;
+}
+
+.lbs-error {
+  margin: 0;
+  font-size: 14px;
+  color: #b42318;
+}
+
+.lbs-foot {
+  padding: 12px 20px calc(16px + env(safe-area-inset-bottom));
+  border-top: 1px solid #f0f1f4;
+}
+
+/* The payment footer is the shop's (PaymentFooter): its buttons use the shop's .sh-btn and
+   colour variables, which only the shop's pages load. The same rules, for this sheet. */
+.lbs-sheet {
+  --sh-primary: #6d28d9;
+  --sh-primary-dark: #5b21b6;
+  --sh-primary-soft: #f5f3ff;
+  --sh-ink: #101828;
+  --sh-body: #475467;
+  --sh-muted: #667085;
+  --sh-line: #eaecf0;
+}
+
+.lbs-sheet .sh-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 16px;
+  border: 1px solid var(--sh-line);
+  border-radius: 9999px;
+  background: #fff;
+  color: var(--sh-ink);
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.lbs-sheet .sh-btn--primary {
+  border-color: transparent;
+  background: var(--sh-primary);
+  color: #fff;
+}
+
+.lbs-sheet .sh-btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
