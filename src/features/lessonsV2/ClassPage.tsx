@@ -261,6 +261,8 @@ export default function ClassPage() {
     const state: ConfirmationState = {
       boughtPack: pack ? { lessonCount: pack.lesson_count, reward: pack.garage_reward } : null,
       usedPack: Boolean(result.usedPack),
+      // A class paid on its own earns the Garage's "Single" points; a pack's class doesn't.
+      classReward: !result.choice.packId && !result.usedPack ? result.choice.reward : null,
     };
     navigate(`${lessonClassPath(lesson.id)}/booked`, { state });
   };

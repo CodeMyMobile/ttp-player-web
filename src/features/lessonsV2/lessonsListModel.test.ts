@@ -12,6 +12,7 @@ import {
   coachLine,
   dayStrip,
   dollars,
+  externalHref,
   filtersToSearch,
   groupClasses,
   levelPromptSnoozed,
@@ -59,6 +60,13 @@ test("level: a 4.5 sees classes reaching into 4.0–5.0", () => {
   assert.equal(classFitsRange(null, range), true);
   assert.equal(classFitsRange(band(2.5, 3.0), levelRange(null)), true);
   assert.equal(levelRange(0), null);
+});
+
+test("level: 4.0+ as the API sends it (no top) reaches 7.0", () => {
+  const plus = { min: 4, max: null, label: "4.0+" };
+  assert.equal(classFitsRange(plus, levelRange(4.5)), true);
+  assert.equal(classFitsRange(plus, levelRange(5.5)), true);
+  assert.equal(classFitsRange(plus, levelRange(3.0)), false);
 });
 
 test("filters: level never hides a class you've booked; all levels shows everything", () => {
@@ -154,4 +162,11 @@ test("the level prompt stays away for 30 days after it's dismissed", () => {
   assert.equal(levelPromptSnoozed(null, now), false);
   assert.equal(levelPromptSnoozed(String(now - 29 * 86400000), now), true);
   assert.equal(levelPromptSnoozed(String(now - 31 * 86400000), now), false);
+});
+
+test("provider links: http(s) as given, https added when missing, other schemes refused", () => {
+  assert.equal(externalHref("https://provider.example/book"), "https://provider.example/book");
+  assert.equal(externalHref("provider.example/book"), "https://provider.example/book");
+  assert.equal(externalHref("javascript:alert(1)"), null);
+  assert.equal(externalHref(""), null);
 });

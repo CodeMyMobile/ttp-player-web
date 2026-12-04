@@ -736,3 +736,22 @@
   color: #3c1d8f;
   box-shadow: inset 0 0 0 1.5px #6d28d9;
 }
+
+.lv2-card__spots--external {
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.lv2-card__external {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5b21b6;
+}
+
+.lv2-card__external svg {
+  width: 14px;
+  height: 14px;
+}

@@ -18,7 +18,7 @@ import { googleCalendarUrl, icsContent } from "../matchDetails/matchDetailsModel
 import { directionsUrl, isAppleMobile } from "../shop/shopCheckoutModel";
 import { useIsPhone } from "../shop/ShopHeader";
 import { packToUse, type PackToUse } from "./bookingSheetModel";
-import { todayIn, whenLine } from "./classPageModel";
+import { todayIn, weatherLine, whenLine } from "./classPageModel";
 import { venueLine } from "./lessonsListModel";
 import ClassInviteSheet from "./ClassInviteSheet";
 import { bringFriendLine, classCalendarEvent, garageCard, packProgress } from "./confirmationModel";
@@ -28,6 +28,8 @@ import "./ConfirmationPage.css";
 export interface ConfirmationState {
   boughtPack?: { lessonCount: number; reward: ClassPack["garage_reward"] } | null;
   usedPack?: boolean;
+  /** A class paid on its own: the Garage "Single" points it earns. */
+  classReward?: ClassPack["garage_reward"] | null;
 }
 
 const downloadIcs = (content: string, filename: string) => {
@@ -119,7 +121,8 @@ export default function ConfirmationPage() {
   const apple = isAppleMobile(typeof navigator === "undefined" ? null : navigator);
   const directions = directionsUrl({ lat: lesson.venue.lat, lng: lesson.venue.lng, address: lesson.venue.address }, apple);
   const progress = pack ? packProgress(pack, lesson.coach.first_name) : null;
-  const garage = state.boughtPack ? garageCard(state.boughtPack.reward) : null;
+  const garage = state.boughtPack ? garageCard(state.boughtPack.reward, "pack") : garageCard(state.classReward ?? null, "class");
+  const weatherText = weatherLine(lesson.weather, lesson.starts_at);
   const nextClasses = `/lessons?coach=${encodeURIComponent(lesson.coach.slug || String(lesson.coach.id))}`;
 
   const share = async () => {
@@ -167,19 +170,20 @@ export default function ConfirmationPage() {
           <div className="lc-when">
             <Avatar name={lesson.coach.name} src={lesson.coach.photo_url} id={lesson.coach.id} size={44} decorative />
             <span className="lc-when__text">
-              <span className="lc-when__time">
-                {whenLine(lesson, todayIn("America/Los_Angeles"))}
-                {weather && lesson.weather?.temperature_f !== null && lesson.weather?.temperature_f !== undefined ? (
-                  <span className="lc-when__weather">
-                    {weather.icon ? (
-                      <span className="lc-when__icon" aria-hidden="true">
-                        <WeatherIcon kind={weather.icon} />
-                      </span>
-                    ) : null}
-                    {Math.round(lesson.weather.temperature_f)}°
+              <span className="lc-when__time">{whenLine(lesson, todayIn("America/Los_Angeles"))}</span>
+              {weatherText ? (
+                <span className="lc-when__weather">
+                  {weather?.icon ? (
+                    <span className="lc-when__icon" aria-hidden="true">
+                      <WeatherIcon kind={weather.icon} />
+                    </span>
+                  ) : null}
+                  <span>
+                    {weatherText.text}
+                    {weatherText.rain ? <span className="lc-when__rain"> · {weatherText.rain}</span> : null}
                   </span>
-                ) : null}
-              </span>
+                </span>
+              ) : null}
               {venueLine(lesson) ? <span className="lc-when__where">{venueLine(lesson)}</span> : null}
             </span>
           </div>
@@ -246,7 +250,7 @@ export default function ConfirmationPage() {
                 <Gift />
               </span>
               <span className="lc-garage__titles">
-                <span className="lc-garage__kicker">Unlocked with your pack</span>
+                <span className="lc-garage__kicker">{garage.kicker}</span>
                 <span className="lc-garage__title">{garage.title}</span>
               </span>
             </div>

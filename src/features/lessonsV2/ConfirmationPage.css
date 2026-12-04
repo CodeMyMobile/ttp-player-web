@@ -120,11 +120,16 @@
 }
 
 .lc-when__weather {
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  gap: 4px;
-  font-weight: 500;
+  gap: 6px;
+  font-size: 13px;
   color: #4b5563;
+}
+
+.lc-when__rain {
+  color: #b45309;
+  font-weight: 600;
 }
 
 .lc-when__icon,

@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Clock, Gift, MapPin, SlidersHorizontal, Target, X } from "lucide-react";
+import { Clock, ExternalLink, Gift, MapPin, SlidersHorizontal, Target, X } from "lucide-react";
 
 import { Avatar } from "../../components/Avatar";
 import { WeatherIcon } from "../../components/homeV3/WeatherIcon";
 import { weatherView } from "../../components/homeV3/weatherModel";
 import { getLessonClasses, type LessonClass, type LessonClassList } from "../../api/lessonClasses";
 import { patchPlayerPersonalDetails } from "../../api/playerProfile";
+import { recordExternalLessonClick } from "../../api/playerHome";
 import { getStoredAuthToken } from "../../services/authToken";
 import { storeUpdatedProfile } from "../ratingQuiz/storedRating";
 import { getStoredLocation } from "../../utils/userLocation";
@@ -23,6 +24,7 @@ import {
   dayHeading,
   dayStrip,
   dollars,
+  externalHref,
   filtersToSearch,
   formatLevel,
   groupClasses,
@@ -70,17 +72,26 @@ function CardWeather({ lesson }: { lesson: LessonClass }) {
   );
 }
 
-function ClassCard({ lesson }: { lesson: LessonClass }) {
-  const spots = spotsLabel(lesson);
-  const price = dollars(lesson.price_cents);
-  const pack = dollars(lesson.pack_from_per_class_cents);
+/** Opens another provider's booking page, and logs the click as the old Group lessons page did. */
+const openExternal = (lesson: LessonClass) => {
+  const token = getStoredAuthToken();
+  const url = lesson.external?.url;
+  if (!token || !url) return;
+  recordExternalLessonClick({
+    token,
+    lessonId: lesson.id,
+    clickPayload: { device_type: "web", metadata: { component: "LessonsList", clickedUrl: url } },
+  }).catch(() => undefined);
+};
+
+function CardTop({ lesson }: { lesson: LessonClass }) {
   return (
-    <Link className="lv2-card" to={lessonClassPath(lesson.id)}>
+    <>
       <div className="lv2-card__top">
-        <Avatar name={lesson.coach.name} src={lesson.coach.photo_url} id={lesson.coach.id} size={44} decorative />
+        <Avatar name={lesson.coach.name || lesson.title} src={lesson.coach.photo_url} id={lesson.coach.id || lesson.id} size={44} decorative />
         <span className="lv2-card__names">
           <span className="lv2-card__title">{lesson.title}</span>
-          <span className="lv2-card__coach">{coachLine(lesson)}</span>
+          {coachLine(lesson) ? <span className="lv2-card__coach">{coachLine(lesson)}</span> : null}
         </span>
         <span className="lv2-badge">{levelBadge(lesson.level)}</span>
       </div>
@@ -97,6 +108,34 @@ function ClassCard({ lesson }: { lesson: LessonClass }) {
           </span>
         ) : null}
       </div>
+    </>
+  );
+}
+
+function ClassCard({ lesson }: { lesson: LessonClass }) {
+  const spots = spotsLabel(lesson);
+  const price = dollars(lesson.price_cents);
+  const pack = dollars(lesson.pack_from_per_class_cents);
+  // Another provider's class: booked on their site.
+  const externalLink = lesson.kind === "external" ? externalHref(lesson.external?.url) : null;
+  if (lesson.kind === "external" && externalLink) {
+    return (
+      <a className="lv2-card" href={externalLink} target="_blank" rel="noopener noreferrer" onClick={() => openExternal(lesson)}>
+        <CardTop lesson={lesson} />
+        <div className="lv2-card__foot">
+          <span className="lv2-card__spots lv2-card__spots--external">Booked on {lesson.coach.name ? `${lesson.coach.name}'s` : "the provider's"} site</span>
+          <span className="lv2-card__spacer" />
+          <span className="lv2-card__external">
+            Book
+            <ExternalLink aria-hidden="true" />
+          </span>
+        </div>
+      </a>
+    );
+  }
+  return (
+    <Link className="lv2-card" to={lessonClassPath(lesson.id)}>
+      <CardTop lesson={lesson} />
       <div className="lv2-card__foot">
         {lesson.booked_by_me ? (
           <span className="lv2-card__spots lv2-card__spots--booked">You&apos;re booked</span>
@@ -519,7 +558,7 @@ export function LessonsList({ searchOpen = false, onCloseSearch }: { searchOpen?
                 <span className="lv2-group__count"> · {classCount(group.classes.length)}</span>
               </h2>
               {group.classes.map((lesson) => (
-                <ClassCard key={lesson.id} lesson={lesson} />
+                <ClassCard key={`${lesson.kind || "class"}-${lesson.id}`} lesson={lesson} />
               ))}
             </section>
             {/* Between groups, not at the top: after the first one, or after the only one. */}

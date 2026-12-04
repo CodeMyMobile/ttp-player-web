@@ -72,6 +72,9 @@ export const moreFilterCount = (filters: ListFilters): number =>
 
 export const formatLevel = (value: number): string => value.toFixed(1);
 
+/** The top of an open-ended band ("4.0+"), as the API's class page rule has it. */
+export const OPEN_TOP = 7;
+
 /** A player at L sees classes that reach into L ± 0.5: a 4.5 sees 4.0–5.0. */
 export const levelRange = (level: number | null | undefined): { min: number; max: number; label: string } | null => {
   const value = Number(level);
@@ -88,7 +91,8 @@ export const levelRange = (level: number | null | undefined): { min: number; max
 export const classFitsRange = (level: ClassLevel | null, range: { min: number; max: number } | null): boolean => {
   if (!range || !level) return true;
   const min = Number(level.min);
-  const max = Number(level.max);
+  // "4.0+" comes from the API with no top (max null): open to 7.0.
+  const max = level.max === null || level.max === undefined ? OPEN_TOP : Number(level.max);
   if (!Number.isFinite(min) || !Number.isFinite(max)) return true;
   return min <= range.max && max >= range.min;
 };
@@ -323,3 +327,15 @@ export const levelPromptSnoozed = (dismissedAt: string | null, now = Date.now())
 
 /** The NTRP levels the prompt offers. */
 export const LEVEL_CHOICES = [2.5, 3.0, 3.5, 4.0, 4.5, 5.0, 5.5];
+
+/**
+ * Another provider's booking link as a safe href: http(s) only; one typed without a scheme
+ * ("provider.com/book") gets https://, as the old Group lessons page did. Null for anything else.
+ */
+export const externalHref = (url: string | null | undefined): string | null => {
+  const text = String(url || "").trim();
+  if (!text) return null;
+  if (/^https?:\/\//i.test(text)) return text;
+  if (/^[a-z][a-z0-9+.-]*:/i.test(text)) return null;
+  return `https://${text}`;
+};
