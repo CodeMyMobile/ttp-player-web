@@ -437,3 +437,22 @@
     margin-top: 0;
   }
 }
+
+/* "Text messages" on/off, saved as it's switched. */
+.profile-manager__texts-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.profile-manager__texts-row input[type="checkbox"] {
+  width: 18px;
+  height: 18px;
+  accent-color: #8b5cf6;
+}
+
+.profile-manager__texts-error {
+  font-size: 13px;
+  color: #b42318;
+}

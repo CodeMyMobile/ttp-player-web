@@ -101,6 +101,7 @@ import {
 import "./App.css";
 import NewMatchSheetRoot from "./features/createMatch/NewMatchSheet";
 import InviteSheetRoot from "./features/inviteSheet/InviteSheet";
+import TextsPrompt from "./features/textsPrompt/TextsPrompt";
 import LeagueOpponentSheetRoot from "./features/leaguePicker/LeagueOpponentSheet";
 import CreateMatchRedirect from "./features/createMatch/CreateMatchRedirect";
 
@@ -1074,6 +1075,8 @@ function App() {
         <AuthDrawerProvider>
           <LocationPermissionGate />
           <ProfileReferralReporter />
+          {/* One-time "Keep getting texts?" on Home for players who never answered. */}
+          <TextsPrompt />
           <div className="app-shell">
             <DirectPageOrRoutes />
           </div>
