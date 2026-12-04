@@ -1714,18 +1714,48 @@ const MatchDetailsModal = ({
   };
 
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  // Every "are you sure?" here is asked in the app's own sheet. The browser's window.confirm is
+  // silently blocked in some in-app browsers (a link opened from Instagram or a message app) and
+  // when someone has told the browser to stop a site's pop-ups: it returns false at once and the
+  // button just does nothing (match 525, Dec 2026: a player couldn't leave).
+  const [pendingConfirm, setPendingConfirm] = useState(null);
+  const askConfirm = useCallback(
+    ({ title, body, confirmLabel, keepLabel = "Cancel" }) =>
+      new Promise((resolve) => setPendingConfirm({ title, body, confirmLabel, keepLabel, resolve })),
+    [],
+  );
+  const answerConfirm = (ok) => {
+    pendingConfirm?.resolve(ok);
+    setPendingConfirm(null);
+  };
+  const confirmSheet = pendingConfirm ? (
+    <ConfirmSheet
+      title={pendingConfirm.title}
+      body={pendingConfirm.body}
+      confirmLabel={pendingConfirm.confirmLabel}
+      keepLabel={pendingConfirm.keepLabel}
+      onConfirm={() => answerConfirm(true)}
+      onClose={() => answerConfirm(false)}
+    />
+  ) : null;
   const [messageAllOpen, setMessageAllOpen] = useState(false);
   const handleCancelMatch = async ({ confirmed = false } = {}) => {
     if (!match?.id || !isHost || isArchived || isCancelled) {
       return;
     }
-    // The page asks with its own sheet; the modal keeps the browser's confirm.
+    // The page asks with its own cancel sheet (with a busy state); the modal asks with askConfirm.
     if (!confirmed) {
       if (isPageLayout) {
         setConfirmCancelOpen(true);
         return;
       }
-      if (!window.confirm("Cancel this match? We'll notify your players and remove it from match listings.")) return;
+      const ok = await askConfirm({
+        title: "Cancel this match?",
+        body: "We'll notify your players and remove it from match listings.",
+        confirmLabel: "Cancel match",
+        keepLabel: "Keep match",
+      });
+      if (!ok) return;
     }
     setConfirmCancelOpen(false);
     try {
@@ -1780,9 +1810,12 @@ const MatchDetailsModal = ({
       return;
     }
     if (scheduleChanged && notifyPlayersOnEdit) {
-      const confirmed = window.confirm(
-        "Changing the schedule will notify players. Continue?",
-      );
+      const confirmed = await askConfirm({
+        title: "Notify your players?",
+        body: "Changing the schedule will notify players.",
+        confirmLabel: "Save and notify",
+        keepLabel: "Back",
+      });
       if (!confirmed) return;
     }
 
@@ -2350,9 +2383,12 @@ const MatchDetailsModal = ({
       onRequireSignIn?.();
       return;
     }
-    const confirmed = window.confirm(
-      "Are you sure you want to decline this invite?",
-    );
+    const confirmed = await askConfirm({
+      title: "Decline this invite?",
+      body: "Are you sure you want to decline this invite?",
+      confirmLabel: "Decline",
+      keepLabel: "Keep invite",
+    });
     if (!confirmed) return;
     try {
       setDecliningInvite(true);
@@ -2494,7 +2530,13 @@ const MatchDetailsModal = ({
   const handleRemoveParticipant = async (playerId, playerName) => {
     if (!match?.id || !isHost) return;
     const displayName = playerName || "this player";
-    if (!window.confirm(`Remove ${displayName} from the match?`)) return;
+    const ok = await askConfirm({
+      title: `Remove ${displayName}?`,
+      body: "They'll be taken off the match.",
+      confirmLabel: "Remove",
+      keepLabel: "Keep them",
+    });
+    if (!ok) return;
     try {
       setRemovingParticipantId(playerId);
       await removeParticipant(match.id, playerId);
@@ -2530,9 +2572,13 @@ const MatchDetailsModal = ({
       onRequireSignIn?.();
       return;
     }
-    if (!window.confirm("Need to back out? We'll let the organizer know you're leaving.")) {
-      return;
-    }
+    const ok = await askConfirm({
+      title: "Leave this match?",
+      body: "Need to back out? We'll let the organizer know you're leaving.",
+      confirmLabel: "Leave match",
+      keepLabel: "Keep my spot",
+    });
+    if (!ok) return;
     try {
       setLeaving(true);
       await leaveMatch(match.id);
@@ -2652,7 +2698,13 @@ const MatchDetailsModal = ({
 
   const handleLeaveWaitlist = async () => {
     if (!match?.id || waitlistAction) return;
-    if (!window.confirm("Leave the waitlist? You'll lose your place.")) return;
+    const ok = await askConfirm({
+      title: "Leave the waitlist?",
+      body: "You'll lose your place.",
+      confirmLabel: "Leave waitlist",
+      keepLabel: "Stay on it",
+    });
+    if (!ok) return;
     try {
       setWaitlistAction("leave");
       await leaveMatchWaitlist(match.id);
@@ -2695,7 +2747,13 @@ const MatchDetailsModal = ({
 
   const handlePromoteFromWaitlist = async (entry) => {
     if (!match?.id || !isHost || waitlistAction) return;
-    if (!window.confirm(`Give ${entry.name} the open spot? We'll let them know.`)) return;
+    const ok = await askConfirm({
+      title: `Give ${entry.name} the open spot?`,
+      body: "We'll let them know.",
+      confirmLabel: "Give the spot",
+      keepLabel: "Not now",
+    });
+    if (!ok) return;
     try {
       setWaitlistAction(`promote:${entry.key}`);
       await promoteWaitlistEntry(match.id, entry.playerId);
@@ -2715,7 +2773,13 @@ const MatchDetailsModal = ({
 
   const handleRemoveFromWaitlist = async (entry) => {
     if (!match?.id || !isHost || waitlistAction) return;
-    if (!window.confirm(`Remove ${entry.name} from the waitlist?`)) return;
+    const ok = await askConfirm({
+      title: `Remove ${entry.name} from the waitlist?`,
+      body: "They'll lose their place.",
+      confirmLabel: "Remove",
+      keepLabel: "Keep them",
+    });
+    if (!ok) return;
     try {
       setWaitlistAction(`remove:${entry.key}`);
       await removeWaitlistEntry(match.id, entry.playerId);
@@ -2730,13 +2794,13 @@ const MatchDetailsModal = ({
 
   const handleOpenToWaitlist = async () => {
     if (!match?.id || !isHost || waitlistAction) return;
-    if (
-      !window.confirm(
-        "Text everyone on the waitlist? The first to claim the spot gets it.",
-      )
-    ) {
-      return;
-    }
+    const ok = await askConfirm({
+      title: "Text everyone on the waitlist?",
+      body: "The first to claim the spot gets it.",
+      confirmLabel: "Text the waitlist",
+      keepLabel: "Not now",
+    });
+    if (!ok) return;
     try {
       setWaitlistAction("open");
       await openMatchToWaitlist(match.id);
@@ -4611,6 +4675,7 @@ const MatchDetailsModal = ({
             onClose={() => setConfirmCancelOpen(false)}
           />
         ) : null}
+        {confirmSheet}
       </>
     );
   }
@@ -4642,6 +4707,7 @@ const MatchDetailsModal = ({
           </div>
         </div>
       </div>
+      {confirmSheet}
     </div>
   );
 };
