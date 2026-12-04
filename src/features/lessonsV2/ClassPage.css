@@ -1,0 +1,548 @@
+/* Lessons v2 class page (docs/LessonClass.dc.html). */
+
+.dashboard-page.cp-page > .main-layout__content {
+  gap: 0;
+}
+
+@media (max-width: 767px) {
+  .dashboard-page.cp-page {
+    max-width: none;
+    gap: 0;
+    width: calc(100% + 32px);
+    margin: -16px -16px 0;
+    background: #f4f5f8;
+    min-height: 100vh;
+  }
+}
+
+.cp-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 12px 10px;
+  background: #ffffff;
+  border-bottom: 1px solid #ecedf2;
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+
+.cp-head__title {
+  flex: 1;
+  font-size: 16px;
+  font-weight: 600;
+  color: #111827;
+}
+
+.cp-head__icon {
+  width: 40px;
+  height: 40px;
+  border: none;
+  background: none;
+  color: #111827;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.cp-head__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.cp-head__icon:disabled {
+  color: #c0c4cc;
+  cursor: default;
+}
+
+.cp-body {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding: 14px 16px 120px;
+  color: #111827;
+  font-family: Inter, system-ui, sans-serif;
+}
+
+.cp-card {
+  background: #ffffff;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.cp-cancelled {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #fef3f2;
+  color: #b42318;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cp-chips {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.cp-chip {
+  font-size: 12px;
+  font-weight: 600;
+  color: #374151;
+  background: #f4f5f8;
+  padding: 4px 10px;
+  border-radius: 999px;
+}
+
+.cp-chip--level {
+  color: #3c1d8f;
+  background: #ede9fe;
+}
+
+.cp-title {
+  margin: 0;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.2;
+}
+
+.cp-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  color: #374151;
+}
+
+.cp-fact {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.cp-fact__icon {
+  width: 16px;
+  height: 16px;
+  color: #9ca3af;
+  flex-shrink: 0;
+}
+
+.cp-fact__weather {
+  display: inline-flex;
+}
+
+.cp-fact__weather svg {
+  width: 16px;
+  height: 16px;
+}
+
+.cp-rain {
+  color: #b45309;
+  font-weight: 600;
+}
+
+.cp-spots {
+  font-weight: 600;
+}
+
+.cp-spots--ok {
+  color: #15803d;
+}
+
+.cp-spots--low {
+  color: #b45309;
+}
+
+.cp-coach__row {
+  display: flex;
+  gap: 14px;
+  align-items: center;
+}
+
+.cp-coach__names {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cp-coach__label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #6b7280;
+}
+
+.cp-coach__name {
+  font-size: 17px;
+  font-weight: 700;
+}
+
+.cp-coach__certs {
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.cp-link {
+  font-size: 14px;
+  font-weight: 500;
+  color: #5b21b6;
+}
+
+.cp-stats {
+  display: flex;
+  gap: 8px;
+}
+
+.cp-stat {
+  flex: 1;
+  background: #f4f5f8;
+  border-radius: 12px;
+  padding: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cp-stat__value {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cp-stat__label {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.cp-h2 {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.cp-text {
+  margin: 0;
+  font-size: 14px;
+  color: #374151;
+  line-height: 1.55;
+}
+
+.cp-text--muted {
+  color: #6b7280;
+  margin-top: -6px;
+}
+
+.cp-bring {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cp-bring__item {
+  font-size: 12px;
+  color: #374151;
+  background: #f4f5f8;
+  padding: 5px 10px;
+  border-radius: 999px;
+}
+
+.cp-going {
+  flex-direction: row;
+  align-items: center;
+}
+
+.cp-going--empty {
+  padding: 12px 16px;
+}
+
+.cp-faces {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.cp-faces .cp-faces__face {
+  border: 2px solid #ffffff;
+  border-radius: 50%;
+  box-sizing: content-box;
+}
+
+.cp-faces .cp-faces__face + .cp-faces__face {
+  margin-left: -8px;
+}
+
+.cp-going__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cp-going__title {
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.cp-going__detail {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.cp-share {
+  gap: 10px;
+}
+
+.cp-share__circle {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp-share__line {
+  font-size: 13px;
+  color: #374151;
+}
+
+.cp-button-secondary {
+  align-self: flex-start;
+  height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid #ddd6fe;
+  background: #ffffff;
+  color: #5b21b6;
+  font-size: 14px;
+  font-weight: 600;
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  font-family: inherit;
+  text-decoration: none;
+}
+
+.cp-button__icon {
+  width: 16px;
+  height: 16px;
+}
+
+.cp-where {
+  padding: 0;
+  overflow: hidden;
+  gap: 0;
+}
+
+/* A drawing, not a real map: roads and a pin, so the card reads as "where". */
+.cp-map {
+  height: 120px;
+  background: #e8eef3;
+  position: relative;
+  overflow: hidden;
+}
+
+.cp-map__road {
+  position: absolute;
+  background: #ffffff;
+}
+
+.cp-map__road--a {
+  left: -10%;
+  right: -10%;
+  top: 58%;
+  height: 10px;
+  transform: rotate(-8deg);
+}
+
+.cp-map__road--b {
+  top: -10%;
+  bottom: -10%;
+  left: 36%;
+  width: 8px;
+  transform: rotate(12deg);
+}
+
+.cp-map__pin {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 28px;
+  height: 28px;
+  margin: -24px 0 0 -14px;
+  color: #6d28d9;
+  fill: #ede9fe;
+}
+
+.cp-where__row {
+  padding: 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.cp-where__names {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cp-where__name {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cp-where__address {
+  font-size: 13px;
+  color: #6b7280;
+}
+
+.cp-directions {
+  height: 38px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid #ddd6fe;
+  display: flex;
+  align-items: center;
+  font-size: 14px;
+  font-weight: 600;
+  color: #5b21b6;
+  text-decoration: none;
+}
+
+.cp-nudge {
+  background: #f5f3ff;
+  border: 1px solid #e9e5fb;
+  border-radius: 18px;
+  padding: 16px;
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+}
+
+.cp-nudge__icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #6d28d9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.cp-nudge__icon svg {
+  width: 18px;
+  height: 18px;
+}
+
+.cp-nudge__text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.cp-nudge__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.cp-nudge__body {
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.cp-note {
+  margin: 0;
+  font-size: 12px;
+  color: #6b7280;
+  text-align: center;
+}
+
+.cp-missing {
+  align-items: center;
+  text-align: center;
+}
+
+.cp-missing__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* The sticky footer replaces the bottom nav on this page. */
+.cp-footer {
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 20;
+  background: #ffffff;
+  border-top: 1px solid #ecedf2;
+  padding: 12px 16px calc(12px + env(safe-area-inset-bottom));
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+
+.cp-footer__price {
+  display: flex;
+  flex-direction: column;
+}
+
+.cp-footer__amount {
+  font-size: 18px;
+  font-weight: 700;
+  color: #111827;
+}
+
+.cp-footer__amount--booked {
+  font-size: 15px;
+  color: #5b21b6;
+}
+
+.cp-footer__pack {
+  font-size: 12px;
+  color: #5b21b6;
+  font-weight: 600;
+}
+
+.cp-book {
+  flex: 1;
+  height: 52px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 14px;
+  background: #6d28d9;
+  color: #ffffff;
+  font-size: 16px;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.cp-book:hover {
+  color: #ffffff;
+  background: #5b21b6;
+}
+
+.cp-toast {
+  position: fixed;
+  left: 50%;
+  bottom: 96px;
+  transform: translateX(-50%);
+  z-index: 30;
+  margin: 0;
+  padding: 10px 16px;
+  border-radius: 999px;
+  background: #111827;
+  color: #ffffff;
+  font-size: 14px;
+  font-weight: 500;
+}
