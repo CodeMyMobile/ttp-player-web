@@ -79,3 +79,13 @@ test("the pack to use: paid, a class left, covers group, not expired; soonest ex
   assert.equal(afterBookingLine({ ...pack, left: 1 }), "This is the last class in the pack");
   assert.equal(packToUse(purchases.slice(2), allowsGroup, now), null);
 });
+
+test("checkout errors: the API's code from error.data, Stripe's sentence as is, else the fallback", async () => {
+  const { checkoutErrorText } = await import("./bookingSheetModel");
+  const apiError = (code: string) => Object.assign(new Error(code), { status: 409, data: { error: code } });
+  assert.equal(checkoutErrorText(apiError("class_full"), "x"), "Sorry, the last spot just went. Join the waitlist from the class page.");
+  assert.equal(checkoutErrorText(apiError("already_booked"), "x"), "You're already booked into this class.");
+  assert.equal(checkoutErrorText(apiError("weird_code"), "Try again."), "Try again.");
+  assert.equal(checkoutErrorText(new Error("Your card was declined."), "x"), "Your card was declined.");
+  assert.equal(checkoutErrorText(null, "Try again."), "Try again.");
+});

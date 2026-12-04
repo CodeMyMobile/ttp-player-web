@@ -32,6 +32,7 @@ import { readRef } from "./classPageModel";
 import {
   bookingChoices,
   afterBookingLine,
+  checkoutErrorText,
   newIdempotencyKey,
   packLine,
   packSegments,
@@ -76,16 +77,7 @@ const sessionStore = () => {
   }
 };
 
-const messageOf = (error: unknown, fallback: string) => {
-  const body = (error as { body?: { error?: string; detail?: string } } | null)?.body;
-  const code = body?.error || body?.detail || "";
-  if (code === "class_full") return "Sorry, the last spot just went. Join the waitlist from the class page.";
-  if (code === "already_booked") return "You're already booked into this class.";
-  if (code === "payment_in_progress") return "A payment for this class is already going through. Give it a moment.";
-  if (code === "class_started") return "This class has already started.";
-  if (code === "class_cancelled") return "This class has been cancelled.";
-  return (error as Error | null)?.message && !/^[a-z_]+$/.test((error as Error).message) ? (error as Error).message : fallback;
-};
+const messageOf = checkoutErrorText;
 
 /**
  * The booking sheet (VITE_LESSONS_V2, docs/LessonSheet.dc.html): this class on its own or one of

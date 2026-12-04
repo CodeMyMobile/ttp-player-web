@@ -115,6 +115,8 @@ export interface ClassPage {
     description: string | null;
     what_to_bring: string[];
     cancellation_policy: string;
+    /** Open group classes have a waitlist; level-restricted ones don't (ttp-api #557). */
+    waitlist_open?: boolean;
   };
   coach_stats: { classes_this_year: number | null; players_coached: number | null };
   /** Signed out: the count only. */
@@ -126,6 +128,8 @@ export interface ClassPage {
   /** Signed in: people in your circle, not going, whose level fits. */
   circle_fits: { count: number; players: ClassPagePerson[] } | null;
   packs: ClassPack[];
+  /** Signed in: your place on the waitlist (1 = next), or null when you aren't on it. */
+  my_waitlist_position?: number | null;
 }
 
 export const getClassPage = ({
