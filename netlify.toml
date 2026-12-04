@@ -83,6 +83,10 @@
   # players with every grip counted, or with stock tracking off, appear.
   # Roll back: delete this line and redeploy (/shop and its links disappear).
   VITE_SHOP_V1 = "true"
+  # Lessons v2: /lessons from Home and Play's Lessons tab (Matches · Leagues · Lessons), the
+  # class page, booking sheet (classes and packs paid in the app), using a pack, "You're in",
+  # invites and the waitlist. Roll back: delete this line and redeploy (Group lessons returns).
+  VITE_LESSONS_V2 = "true"
   # Not a flag: the coach accounts whose classes home v3 tags "Tennis Plan class" (Paul's).
   VITE_TENNIS_PLAN_COACH_IDS = "26"
 
