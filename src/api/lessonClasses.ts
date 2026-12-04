@@ -88,3 +88,73 @@ export const getLessonClasses = ({
   }
   return request<LessonClassList>("/lessons/classes", { token: token || undefined, signal, query });
 };
+
+export interface ClassPagePerson {
+  id: number;
+  first_name: string | null;
+  photo_url: string | null;
+  is_you?: boolean;
+}
+
+export interface ClassPack {
+  id: number;
+  name: string;
+  lesson_count: number;
+  price_cents: number;
+  per_class_cents: number;
+  saves_cents: number | null;
+  validity_months: number | null;
+  garage_reward: { points: number; credit_cents: number; shop_name: string; expires_in_days: number } | null;
+}
+
+/** ttp-api GET /api/lessons/classes/:id. Public; a private class, or one hidden from you, is a 404. */
+export interface ClassPage {
+  class: LessonClass & {
+    cancelled: boolean;
+    is_public: boolean;
+    description: string | null;
+    what_to_bring: string[];
+    cancellation_policy: string;
+  };
+  coach_stats: { classes_this_year: number | null; players_coached: number | null };
+  /** Signed out: the count only. */
+  going: {
+    count: number;
+    players: ClassPagePerson[];
+    social: { first_name: string; via: "league" | "circle"; league_name: string | null } | null;
+  };
+  /** Signed in: people in your circle, not going, whose level fits. */
+  circle_fits: { count: number; players: ClassPagePerson[] } | null;
+  packs: ClassPack[];
+}
+
+export const getClassPage = ({
+  id,
+  token,
+  lat,
+  lng,
+  signal,
+}: {
+  id: string | number;
+  token?: string | null;
+  lat?: number | null;
+  lng?: number | null;
+  signal?: AbortSignal;
+}) => {
+  const query: Record<string, string> = {};
+  if (Number.isFinite(lat) && Number.isFinite(lng)) {
+    query.lat = String(lat);
+    query.lng = String(lng);
+  }
+  return request<ClassPage>(`/lessons/classes/${encodeURIComponent(String(id))}`, { token: token || undefined, signal, query });
+};
+
+export type ShareSource = "class_page" | "confirmation" | "header";
+
+/** Logs a share and returns its link (with its own ?ref=) and the text to send. Works signed out. */
+export const shareClass = ({ id, source, token }: { id: number; source: ShareSource; token?: string | null }) =>
+  request<{ url: string; text: string }>(`/lessons/classes/${id}/shares`, {
+    method: "POST",
+    token: token || undefined,
+    body: { source },
+  });

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate } from "react-router-dom";
+import { HashRouter, Navigate, Route, Routes, useLocation, useNavigate, useParams } from "react-router-dom";
 import { AuthProvider, useAuth } from "./context/AuthContext";
 import useReportProfileReferral from "./hooks/useReportProfileReferral";
 import { AuthDrawerProvider, useAuthDrawer } from "./context/AuthDrawerContext";
@@ -81,6 +81,7 @@ import PlayPage from "./pages/PlayPage";
 import PlaySectionTabs from "./components/PlaySectionTabs";
 import { isPlaySectionsEnabled, lastPlaySection, playSectionDestination } from "./utils/playSections";
 import LessonsPage from "./features/lessonsV2/LessonsPage";
+import ClassPage from "./features/lessonsV2/ClassPage";
 import MyWeekPage from "./pages/MyWeekPage";
 import LogResultPage from "./pages/log-result";
 import ConfirmResultPage from "./pages/log-result/ConfirmResultPage";
@@ -286,6 +287,14 @@ const buildMatchesUser = (authUser) => {
       "",
     profile,
   };
+};
+
+// Lessons v2's class page; with the flag off, a shared link still opens the class on the
+// existing group lesson page.
+const LessonClassRoute = () => {
+  const { id } = useParams();
+  const { search } = useLocation();
+  return isLessonsV2Enabled() ? <ClassPage /> : <Navigate to={`/group-lessons/${id}${search}`} replace />;
 };
 
 const PlaySectionRedirect = () => {
@@ -828,6 +837,10 @@ const AppPageRoutes = ({ location }) => (
     <Route
       path="/lessons"
       element={isLessonsV2Enabled() ? <LessonsPage variant="standalone" /> : <Navigate to="/group-lessons" replace />}
+    />
+    <Route
+      path="/lessons/classes/:id"
+      element={<LessonClassRoute />}
     />
     <Route
       path="/group-lessons/:id"
