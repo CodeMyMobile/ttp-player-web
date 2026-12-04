@@ -29,6 +29,7 @@ import { useLessonInviteStepMachine } from "../hooks/useLessonInviteStepMachine"
 
 import "./LessonInvitePage.css";
 import { Avatar } from "../components/Avatar";
+import { SMS_DISCLOSURE_TEXT } from "../services/smsConsent";
 
 type InviteStatusCode =
   | "expired"
@@ -633,9 +634,8 @@ const LessonInvitePage = () => {
     if (!quickSignupForm.email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(quickSignupForm.email.trim())) return false;
     if (quickSignupForm.password.length < 8) return false;
     if (quickSignupForm.confirmPassword !== quickSignupForm.password) return false;
-    if (quickSignupForm.phone.trim() && !quickSignupSmsConsent) return false;
     return true;
-  }, [quickSignupForm, quickSignupSmsConsent]);
+  }, [quickSignupForm]);
 
   const persistClaimSession = useCallback((claimResponse: LessonInviteClaimResponse) => {
     const accessToken = claimResponse.access_token;
@@ -1285,9 +1285,8 @@ const LessonInvitePage = () => {
                         type="checkbox"
                         checked={quickSignupSmsConsent}
                         onChange={(event) => setQuickSignupSmsConsent(event.target.checked)}
-                        required
                       />{" "}
-                      I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+                      {SMS_DISCLOSURE_TEXT}
                     </label>
                   ) : null}
                   <input

@@ -1,21 +1,21 @@
-// Single source of truth for the SMS-consent disclosure.
+// Single source of truth for the SMS-consent checkbox: every checkbox shows SMS_DISCLOSURE_TEXT
+// and every consent record saves it with SMS_DISCLOSURE_VERSION, so the record says exactly what
+// the person saw. Change the wording here, in ONE place, and bump the version.
 //
-// ⚠️ PLACEHOLDER COPY — not final. Final wording comes from legal + the SMS provider
-// (A2P 10DLC registration has specific requirements). Change SMS_DISCLOSURE_TEXT and bump
-// SMS_DISCLOSURE_VERSION here, in ONE place — every consent record and the checkbox label
-// shown to the user both read from these constants, so what the user agreed to always
-// matches what we persist.
+// The box is OPTIONAL and UNTICKED (Paul, 2026-12-04): nobody has to agree to texts to sign up,
+// book or pay. Texts about the player's own order (racket ready) don't depend on it. Wording is
+// Paul's; worth a check by whoever handles A2P 10DLC registration.
 //
-// Keep the required consent strictly TRANSACTIONAL (match invites, lesson reminders,
-// account updates). Do NOT add marketing/promotional language to this required disclosure —
-// that would make the required opt-in legally problematic. Marketing texts, if ever wanted,
-// need a SEPARATE optional opt-in.
-export const SMS_DISCLOSURE_VERSION = "v2";
+// Keep it TRANSACTIONAL (orders, invites, reminders). Marketing texts, if ever wanted, need a
+// SEPARATE optional opt-in.
+export const SMS_DISCLOSURE_VERSION = "v3";
 
-export const SMS_DISCLOSURE_TEXT =
-  "I agree to receive account & match texts from The Tennis Plan — match invites, lesson " +
-  "reminders, and account updates. Msg frequency varies; msg & data rates may apply. " +
-  "Reply STOP to opt out, HELP for help.";
+export const SMS_CONSENT_LABEL =
+  "Text me when my racket's ready and when someone invites me to play. Reply STOP anytime.";
+
+export const SMS_CONSENT_FINE_PRINT = "Optional. Msg frequency varies; msg & data rates may apply.";
+
+export const SMS_DISCLOSURE_TEXT = `${SMS_CONSENT_LABEL} ${SMS_CONSENT_FINE_PRINT}`;
 
 // The consent record we persist. Includes the boolean, the exact disclosure version + text
 // the user saw, the capture method, and the timestamp — so the agreement is auditable.

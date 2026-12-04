@@ -14,6 +14,7 @@ import { useAuth } from "../context/AuthContext";
 import { readNextParam } from "../utils/nextParam";
 import OAuthPhoneCapture, { shouldCaptureOAuthPhone } from "../components/OAuthPhoneCapture";
 import LegalFooter from "../components/LegalFooter";
+import { SMS_DISCLOSURE_TEXT } from "../services/smsConsent";
 import {
   googlePlayerLogin,
   isLightweightAccountClaimRequired,
@@ -234,11 +235,6 @@ const LoginPage = () => {
     setLoading(true);
     try {
       if (isSignup) {
-        if (phone.replace(/\D/g, "") && !smsConsentGranted) {
-          setError("Please agree to receive SMS messages before creating your account.");
-          setLoading(false);
-          return;
-        }
         const response = await signupService({
           email,
           password,
@@ -535,12 +531,11 @@ const LoginPage = () => {
                         type="checkbox"
                         checked={smsConsentGranted}
                         onChange={(event) => setSmsConsentGranted(event.target.checked)}
-                        required
                       />
                       <span className="auth-welcome__remember-copy">
-                        <strong>SMS consent</strong>
+                        <strong>Texts</strong>
                         <small>
-                          I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+                          {SMS_DISCLOSURE_TEXT}
                         </small>
                       </span>
                     </label>
@@ -757,12 +752,11 @@ const LoginPage = () => {
                     type="checkbox"
                     checked={smsConsentGranted}
                     onChange={(event) => setSmsConsentGranted(event.target.checked)}
-                    required
                   />
                   <span className="auth-welcome__remember-copy">
-                    <strong>SMS consent</strong>
+                    <strong>Texts</strong>
                     <small>
-                      I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+                      {SMS_DISCLOSURE_TEXT}
                     </small>
                   </span>
                 </label>

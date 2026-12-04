@@ -256,7 +256,8 @@ const AuthDrawer = ({
   // ----- Step 2: phone + consent -----
   const phoneDigits = useMemo(() => getPhoneDigits(`${dialCode}${phone}`), [dialCode, phone]);
   const phoneValid = phoneDigits.replace(/\D/g, "").length >= 10;
-  const canFinish = phoneValid && smsConsentGranted && !loading;
+  // The texts box is optional: a valid phone is enough to finish.
+  const canFinish = phoneValid && !loading;
 
   const handleFinish = async (event) => {
     event.preventDefault();
@@ -272,7 +273,7 @@ const AuthDrawer = ({
         player: token,
         fullName: fullName || undefined,
         mobile: phoneDigits,
-        smsConsentGranted: true,
+        smsConsentGranted,
         smsConsentMethod: isSignup ? "auth_drawer_signup" : "auth_drawer_signin",
       });
       const nextSession = buildCompletedSignupSession({
@@ -417,9 +418,6 @@ const AuthDrawer = ({
                   <small>{SMS_DISCLOSURE_TEXT}</small>
                 </span>
               </label>
-              {!smsConsentGranted ? (
-                <small className="auth-drawer__help">You&apos;ll need to agree to continue.</small>
-              ) : null}
 
               <button type="submit" className="auth-drawer__submit" disabled={!canFinish}>
                 <span>{loading ? "Saving…" : "Finish"}</span>

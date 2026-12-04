@@ -132,6 +132,7 @@ import { readMatchWaitlist } from "./utils/matchWaitlist";
 import { matchBallsValue } from "../features/matchDetails/matchDetailsModel";
 import { openNewMatchSheet } from "../features/createMatch/openNewMatchSheet";
 import { openInviteSheet } from "../features/inviteSheet/openInviteSheet";
+import { SMS_DISCLOSURE_TEXT } from "../services/smsConsent";
 
 const DEFAULT_SKILL_LEVEL = "2.5 - Beginner";
 
@@ -4618,10 +4619,9 @@ const TennisMatchApp = ({
                     }))
                   }
                   className="mt-1"
-                  required
                 />
                 <span>
-                  I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+                  {SMS_DISCLOSURE_TEXT}
                   {signupErrors.smsConsentGranted && (
                     <span className="mt-1 block text-xs text-red-600">{signupErrors.smsConsentGranted}</span>
                   )}
@@ -4936,7 +4936,6 @@ const TennisMatchApp = ({
                   else if (!isValidEmail(formData.email)) errors.email = "Please enter a valid email";
                   if (!formData.phone?.trim()) errors.mobile = "Please enter your mobile";
                   if (!password?.trim()) errors.password = "Please enter your password";
-                  if (!formData.smsConsentGranted) errors.smsConsentGranted = "Please agree to receive SMS messages";
                   setSignupErrors(errors);
                   if (Object.keys(errors).length > 0) {
                     displayToast("Please correct the errors", "error");
