@@ -7,6 +7,7 @@
 // one "curated for 4.0" would overclaim. Outside providers' classes are included, and
 // link to their details page, from which the player books on the provider's site.
 
+import { spotsLeftLabel } from "../../utils/groupLessonSpots";
 import moment from "moment";
 
 import type { GroupLesson } from "../../api/groupLessons";
@@ -104,7 +105,8 @@ export const matchLessonsToLevel = (
   return lessons
     .flatMap((lesson) => {
       const external = Boolean(lesson.isExternal);
-      if (!external && (lesson.cancelled || !(lesson.availableSpots > 0))) return [];
+      // availableSpots null = no player limit: open, so it stays.
+      if (!external && (lesson.cancelled || lesson.availableSpots === 0)) return [];
       const band = classLevelBand(lesson);
       if (band === null || !fitsPlayerLevel(band, level)) return [];
       const startsAt = parseFloatingLocal(lesson.startDateTime);
@@ -117,9 +119,7 @@ export const matchLessonsToLevel = (
         levelPill: bandLabel(band),
         band,
         external,
-        spotsLabel: external
-          ? null
-          : `${lesson.availableSpots} spot${lesson.availableSpots === 1 ? "" : "s"} left`,
+        spotsLabel: external ? null : spotsLeftLabel(lesson.availableSpots),
         path: external ? `/lessons/external/${lesson.id}` : `/group-lessons/${lesson.id}`,
         when: `${start.format("ddd MMM D")} · ${start.format("h:mm A")}`,
         whenShort: start.format("ddd h:mm A"),

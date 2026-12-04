@@ -179,6 +179,42 @@ test("mapUpcomingGroupLesson counts pay-on-court participants as active", () => 
   assert.equal(lesson.groupPlayers?.[0]?.paymentMethod, "pay_on_court");
 });
 
+test("mapUpcomingGroupLesson: a class with no player limit is open, not full", () => {
+  for (const player_limit of [null, 0, undefined]) {
+    const lesson = mapUpcomingGroupLesson({
+      id: 3001,
+      coach_id: 10,
+      full_name: "Coach",
+      start_date_time: "2026-07-15T14:00:00Z",
+      end_date_time: "2026-07-15T15:00:00Z",
+      player_limit: player_limit as unknown as number,
+      open_spots: null as unknown as number,
+      booked_count: 3,
+      group_price_per_person: "25",
+      metadata: { title: "Liveball 4.0+" },
+    });
+    assert.equal(lesson.spotLimit, null);
+    assert.equal(lesson.availableSpots, null);
+  }
+});
+
+test("mapUpcomingGroupLesson: a class at its limit is full", () => {
+  const lesson = mapUpcomingGroupLesson({
+    id: 3002,
+    coach_id: 10,
+    full_name: "Coach",
+    start_date_time: "2026-07-15T14:00:00Z",
+    end_date_time: "2026-07-15T15:00:00Z",
+    player_limit: 4,
+    open_spots: 0,
+    booked_count: 4,
+    group_price_per_person: "25",
+    metadata: { title: "Liveball" },
+  });
+  assert.equal(lesson.spotLimit, 4);
+  assert.equal(lesson.availableSpots, 0);
+});
+
 test("mapUpcomingGroupLessonsResponse preserves waitlist count and player position", () => {
   const response = mapUpcomingGroupLessonsResponse({
     lessons: [{ id: 77, waitlist_count: 4, waitlist_position: 2 }],

@@ -123,3 +123,9 @@ test("nudge copy: the gap to the player above, or holding first", () => {
   );
   assert.equal(nudgeDetail("4.0–4.5", null), "Sharpen up with a 4.0–4.5 clinic this week");
 });
+
+test("a class with no player limit is open: offered, with no spots count", () => {
+  const [match] = matchLessonsToLevel([lesson({ title: "4.0 Drill", availableSpots: null })], 4.0, NOW);
+  assert.ok(match);
+  assert.equal(match?.spotsLabel, null);
+});
