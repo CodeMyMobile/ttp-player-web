@@ -200,7 +200,13 @@ export default function ClassPage() {
   };
   const booked = (result: Booked) => {
     setSheetOpen(false);
-    setToast(result.processing ? "Your payment is going through. We'll confirm your spot." : "You're in");
+    setToast(
+      result.processing
+        ? "Your payment is going through. We'll confirm your spot."
+        : result.usedPack
+          ? "You're in. 1 class used from your pack."
+          : "You're in",
+    );
     setReloadKey((key) => key + 1);
   };
 

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Elements } from "@stripe/react-stripe-js";
-import { Gift, X } from "lucide-react";
+import { Link } from "react-router-dom";
+import { Gift, Ticket, X } from "lucide-react";
 
 import {
   confirmClassCheckout,
@@ -12,7 +13,9 @@ import {
   type CheckoutOptions,
   type ClassPage,
 } from "../../api/lessonClasses";
-import { consumePackageCredits } from "../../api/playerPackages";
+import { consumePackageCredits, fetchPackageCredits } from "../../api/playerPackages";
+import { packageAllowsLessonCreditType } from "../../utils/lessonPricing";
+import { useHomePoints } from "../points/useHomePoints";
 import { updatePlayerLesson } from "../../api/player";
 import { getStoredAuthToken } from "../../services/authToken";
 import { listSavedPaymentMethods } from "../../restringing/restringingService.js";
@@ -28,13 +31,18 @@ import { dayHeading, dollars, timeRange } from "./lessonsListModel";
 import { readRef } from "./classPageModel";
 import {
   bookingChoices,
+  afterBookingLine,
   newIdempotencyKey,
+  packLine,
+  packSegments,
+  packToUse as pickPackToUse,
   payWords,
   rewardLabel,
   summaryRows,
   termsLine,
   type BookingChoice,
   type ChoiceKey,
+  type PackToUse,
 } from "./bookingSheetModel";
 import "./BookingSheet.css";
 
@@ -56,6 +64,8 @@ export interface Booked {
   choice: BookingChoice;
   /** Still being confirmed by the bank (Stripe "processing"): the seat is held meanwhile. */
   processing?: boolean;
+  /** Booked with a class from a pack the player already had: nothing charged. */
+  usedPack?: boolean;
 }
 
 const sessionStore = () => {
@@ -104,6 +114,10 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
   // A pack that's paid for but whose booking of this class didn't go through: retry only that.
   const [packToUse, setPackToUse] = useState<{ purchaseId: number; choice: BookingChoice } | null>(null);
   const [wallet, setWallet] = useState<boolean | null>(null);
+  // A pack of this coach's with a class left: the sheet offers it first (LessonSheetPack).
+  const [ownPack, setOwnPack] = useState<PackToUse | null>(null);
+  const [useOwnPack, setUseOwnPack] = useState(true);
+  const garage = useHomePoints({ enabled: true });
   const walletTimerRef = useRef<number | null>(null);
   // Set synchronously, so a double tap (or the wallet and card together) can't pay twice.
   const busyRef = useRef(false);
@@ -117,6 +131,9 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
       .catch((cause) => {
         if (cause?.name !== "AbortError") setOptionsError(messageOf(cause, "We couldn't load the prices. Close and try again."));
       });
+    fetchPackageCredits({ token, coachId: lesson.coach.id, includeExpired: false, signal: controller.signal })
+      .then((response) => setOwnPack(pickPackToUse(response.purchases ?? [], (types) => packageAllowsLessonCreditType(types, "group"))))
+      .catch(() => setOwnPack(null));
     listSavedPaymentMethods()
       .then((payload: unknown) => {
         const rows = normalizePaymentMethods(payload) as SavedCard[];
@@ -279,7 +296,7 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
   // ─── The wallet button ───
 
   const expressOptions = useMemo(() => {
-    if (!options || !choice || started || packToUse || !(choice.amountCents > 0)) return null;
+    if (!options || !choice || started || packToUse || (ownPack && useOwnPack) || !(choice.amountCents > 0)) return null;
     return {
       mode: "payment" as const,
       amount: choice.amountCents,
@@ -287,7 +304,7 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
       paymentMethodTypes: options.payment.payment_method_types,
       onBehalfOf: options.payment.on_behalf_of,
     };
-  }, [choice, options, packToUse, started]);
+  }, [choice, options, ownPack, packToUse, started, useOwnPack]);
   const walletOffered = Boolean(expressOptions);
   const onWalletAvailability = useCallback((available: boolean) => {
     setWallet((current) => settleWallet(current, available ? "available" : "unavailable"));
@@ -299,6 +316,19 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
   useEffect(() => () => {
     if (walletTimerRef.current !== null) window.clearTimeout(walletTimerRef.current);
   }, []);
+
+  const packMode = Boolean(ownPack) && useOwnPack && !started && !packToUse;
+  const garageCents = garage.status === "ready" ? Number(garage.wallet?.redeemable_cents) || 0 : 0;
+
+  const bookWithOwnPack = () => {
+    if (!ownPack || !choices[0]) return;
+    void run("card", async () => {
+      if (!(await bookWithPack(ownPack.purchaseId, choices[0]))) return;
+      const ref = readRef(lesson.id, sessionStore());
+      if (ref) recordClassReferral({ id: lesson.id, token, ref }).catch(() => undefined);
+      onBooked({ choice: choices[0], usedPack: true });
+    });
+  };
 
   const footer = footerState({ dueCents: choice?.amountCents ?? 0, walletOffered, wallet, hasSavedCard: Boolean(card) });
   const canPay = Boolean(choice) && !busy;
@@ -329,8 +359,48 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
             <p className="lbs-note" role="status">
               Loading prices…
             </p>
+          ) : packMode && ownPack ? (
+            <>
+              <div className="lbs-own">
+                <span className="lbs-own__icon" aria-hidden="true">
+                  <Ticket />
+                </span>
+                <span className="lbs-own__text">
+                  <span className="lbs-own__title">Use 1 class from your pack</span>
+                  <span className="lbs-own__detail">{packLine(ownPack, lesson.coach.first_name)}</span>
+                </span>
+              </div>
+              <div className="lbs-progress">
+                <div role="progressbar" aria-label="Classes used" aria-valuenow={ownPack.used} aria-valuemax={ownPack.total} className="lbs-progress__bar">
+                  {packSegments(ownPack).map((segment, index) => (
+                    <span key={index} className={`lbs-progress__seg is-${segment}`} />
+                  ))}
+                </div>
+                <span className="lbs-progress__after">{afterBookingLine(ownPack)}</span>
+              </div>
+              {choices[0] ? (
+                <button type="button" className="lbs-link" onClick={() => setUseOwnPack(false)} disabled={busy}>
+                  Pay {dollars(choices[0].priceCents)} for this class instead
+                </button>
+              ) : null}
+              {garageCents > 0 && garage.shopName ? (
+                <div className="lbs-garage">
+                  <Gift aria-hidden="true" />
+                  <span>
+                    You have <b>{dollars(garageCents)}</b> to spend at {garage.shopName}.{" "}
+                    <Link to="/restring">Book a restring</Link>
+                  </span>
+                </div>
+              ) : null}
+              <p className="lbs-terms">{lesson.cancellation_policy}</p>
+            </>
           ) : (
             <>
+              {ownPack && !packToUse ? (
+                <button type="button" className="lbs-link" onClick={() => setUseOwnPack(true)} disabled={busy || Boolean(started)}>
+                  Use 1 class from your pack instead
+                </button>
+              ) : null}
               <span className="lbs-label" id="lbs-how">
                 How do you want to book?
               </span>
@@ -396,6 +466,10 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
           {!options || !choice ? (
             <button type="button" className="sh-btn sh-btn--primary scd-pay" disabled>
               {optionsError ? "Can't book right now" : "Loading…"}
+            </button>
+          ) : packMode ? (
+            <button type="button" className="sh-btn sh-btn--primary scd-pay" disabled={busy} onClick={bookWithOwnPack}>
+              {busy ? "Booking…" : "Book with my pack · $0 today"}
             </button>
           ) : packToUse ? (
             <button
