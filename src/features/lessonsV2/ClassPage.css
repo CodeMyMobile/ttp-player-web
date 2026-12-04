@@ -573,3 +573,23 @@
   cursor: pointer;
   font-family: inherit;
 }
+
+.cp-footer__amount--wait {
+  font-size: 16px;
+}
+
+.cp-book--quiet {
+  background: #ffffff;
+  color: #5b21b6;
+  border: 1px solid #ddd6fe;
+}
+
+.cp-book--quiet:hover {
+  background: #f5f3ff;
+  color: #5b21b6;
+}
+
+.cp-book:disabled {
+  background: #c4b5fd;
+  cursor: default;
+}

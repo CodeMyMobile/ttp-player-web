@@ -5,6 +5,7 @@ import { CalendarDays, ChevronLeft, Gift, MapPin, Share2, Users } from "lucide-r
 import MainLayout from "../../components/MainLayout";
 import { Avatar } from "../../components/Avatar";
 import { WeatherIcon } from "../../components/homeV3/WeatherIcon";
+import { joinGroupLessonWaitlist, leaveGroupLessonWaitlist } from "../../api/groupLessons";
 import { confirmClassCheckout, getClassPage, shareClass, type ClassPage as ClassPageData, type ShareSource } from "../../api/lessonClasses";
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
@@ -61,6 +62,9 @@ export default function ClassPage() {
   const authDrawer = useAuthDrawer() as { openAuth: (options: Record<string, unknown>) => void };
   const [sheetOpen, setSheetOpen] = useState(false);
   const [inviteOpen, setInviteOpen] = useState(false);
+  // The waitlist, kept here after joining or leaving so the page needn't reload.
+  const [waitlist, setWaitlist] = useState<{ position: number | null; count: number } | null>(null);
+  const [waitlistBusy, setWaitlistBusy] = useState(false);
   const paidReturn = new URLSearchParams(location.search).get("paid") === "1";
 
   // Back from a wallet that left the page to confirm (rare): the API checks with Stripe, then the
@@ -192,6 +196,51 @@ export default function ClassPage() {
   ].filter((stat): stat is { value: number; label: string } => stat !== null);
   const faces = data.going.players.filter((person) => !person.is_you).slice(0, 3);
   const bookTo = legacyClassPath(lesson.id);
+  const waitlistOpen = lesson.spots.full && lesson.waitlist_open !== false && !lesson.booked_by_me;
+  const myPosition = waitlist ? waitlist.position : data.my_waitlist_position ?? null;
+  const waitingCount = waitlist ? waitlist.count : lesson.spots.waitlist_count;
+
+  const joinWaitlist = async () => {
+    if (!isAuthenticated) {
+      authDrawer.openAuth({ mode: "signin", reason: "Sign in to join the waitlist." });
+      return;
+    }
+    const token = getStoredAuthToken();
+    if (!token || waitlistBusy) return;
+    setWaitlistBusy(true);
+    try {
+      const result = await joinGroupLessonWaitlist({ token, lessonId: lesson.id });
+      setWaitlist({ position: result.waitlist_position, count: result.waitlist_count });
+      setToast(`You're #${result.waitlist_position} on the waitlist.`);
+    } catch (error) {
+      const code = (error as { data?: { error?: string } } | null)?.data?.error || (error as Error | null)?.message;
+      if (code === "lesson_not_full") {
+        setToast("A spot just opened. You can book it now.");
+        setReloadKey((key) => key + 1);
+      } else if (code === "already_waitlisted") {
+        setReloadKey((key) => key + 1);
+      } else {
+        setToast("Couldn't join the waitlist. Try again.");
+      }
+    } finally {
+      setWaitlistBusy(false);
+    }
+  };
+
+  const leaveWaitlist = async () => {
+    const token = getStoredAuthToken();
+    if (!token || waitlistBusy) return;
+    setWaitlistBusy(true);
+    try {
+      await leaveGroupLessonWaitlist({ token, lessonId: lesson.id });
+      setWaitlist({ position: null, count: Math.max(waitingCount - 1, 0) });
+      setToast("You've left the waitlist.");
+    } catch {
+      setToast("Couldn't leave the waitlist. Try again.");
+    } finally {
+      setWaitlistBusy(false);
+    }
+  };
   // In-app booking needs a price; a full class's waitlist stays on the existing page for now.
   const canBookHere = !lesson.spots.full && lesson.price_cents !== null && lesson.price_cents > 0;
   const openBooking = () => {
@@ -257,7 +306,13 @@ export default function ClassPage() {
             {spots && !lesson.cancelled ? (
               <span className="cp-fact">
                 <Users className="cp-fact__icon" aria-hidden="true" />
-                <span className={`cp-spots cp-spots--${spots.tone}`}>{spots.text}</span>
+                <span className={`cp-spots cp-spots--${spots.tone}`}>
+                  {lesson.spots.full && myPosition
+                    ? `Full · you're #${myPosition} on the waitlist`
+                    : lesson.spots.full && waitingCount
+                      ? `Full · ${waitingCount} on the waitlist`
+                      : spots.text}
+                </span>
               </span>
             ) : null}
           </div>
@@ -393,6 +448,34 @@ export default function ClassPage() {
                 View booking
               </Link>
             </>
+          ) : waitlistOpen ? (
+            <>
+              <span className="cp-footer__price">
+                <span className="cp-footer__amount cp-footer__amount--wait">{myPosition ? `You're #${myPosition}` : "Class full"}</span>
+                <span className="cp-footer__pack">
+                  {myPosition ? "on the waitlist" : waitingCount ? `${waitingCount} on the waitlist` : "Be first on the waitlist"}
+                </span>
+              </span>
+              {myPosition ? (
+                <button type="button" className="cp-book cp-book--quiet" onClick={() => void leaveWaitlist()} disabled={waitlistBusy}>
+                  {waitlistBusy ? "Leaving…" : "Leave waitlist"}
+                </button>
+              ) : (
+                <button type="button" className="cp-book" onClick={() => void joinWaitlist()} disabled={waitlistBusy}>
+                  {waitlistBusy ? "Joining…" : "Join waitlist"}
+                </button>
+              )}
+            </>
+          ) : lesson.spots.full ? (
+            <>
+              <span className="cp-footer__price">
+                <span className="cp-footer__amount cp-footer__amount--wait">Class full</span>
+                <span className="cp-footer__pack">No waitlist for this class</span>
+              </span>
+              <button type="button" className="cp-book" disabled>
+                Full
+              </button>
+            </>
           ) : (
             <>
               <span className="cp-footer__price">
@@ -405,7 +488,7 @@ export default function ClassPage() {
                 </button>
               ) : (
                 <Link className="cp-book" to={bookTo}>
-                  {lesson.spots.full ? "Join waitlist" : "Book"}
+                  Book
                 </Link>
               )}
             </>

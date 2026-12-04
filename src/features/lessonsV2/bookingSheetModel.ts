@@ -180,3 +180,24 @@ export const afterBookingLine = (pack: PackToUse): string => {
   const after = pack.left - 1;
   return after === 0 ? "This is the last class in the pack" : `After this booking: ${after} left`;
 };
+
+const CHECKOUT_ERRORS: Record<string, string> = {
+  class_full: "Sorry, the last spot just went. Join the waitlist from the class page.",
+  already_booked: "You're already booked into this class.",
+  payment_in_progress: "A payment for this class is already going through. Give it a moment.",
+  class_started: "This class has already started.",
+  class_cancelled: "This class has been cancelled.",
+};
+
+/**
+ * What to tell the player when a checkout call fails. request() puts the API's JSON on
+ * error.data ({ error: "class_full" }) and the same code or text on error.message; a bare code
+ * we don't have words for gets the fallback, a sentence (Stripe's, say) is shown as it is.
+ */
+export const checkoutErrorText = (error: unknown, fallback: string): string => {
+  const data = (error as { data?: { error?: string; detail?: string } } | null)?.data;
+  const message = (error as Error | null)?.message || "";
+  const code = data?.error || data?.detail || message;
+  if (CHECKOUT_ERRORS[code]) return CHECKOUT_ERRORS[code];
+  return message && !/^[a-z_]+$/.test(message) ? message : fallback;
+};
