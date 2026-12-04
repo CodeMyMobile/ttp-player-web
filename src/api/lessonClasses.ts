@@ -158,3 +158,45 @@ export const shareClass = ({ id, source, token }: { id: number; source: ShareSou
     token: token || undefined,
     body: { source },
   });
+
+// ─── Booking (W3): paying in the app, confirmed with Stripe.js (ttp-api #551, #555, #556) ───
+
+export interface CheckoutOptions {
+  /** This class on its own: price + card fee = what the card is charged. */
+  class: { amount_cents: number; price_cents: number; card_fee_cents: number };
+  packs: { id: number; lesson_count: number; amount_cents: number; price_cents: number; card_fee_cents: number }[];
+  /** What the Apple Pay / Google Pay button must match. */
+  payment: { payment_method_types: string[]; on_behalf_of: string };
+}
+
+export const getCheckoutOptions = ({ id, token, signal }: { id: number; token: string; signal?: AbortSignal }) =>
+  request<CheckoutOptions>(`/lessons/classes/${id}/checkout/options`, { token, signal });
+
+export interface PendingPayment {
+  status: "pending" | "pending_payment";
+  client_secret: string;
+  amount_cents: number;
+}
+
+/** Holds a seat in the class and returns the payment to confirm; { status: "succeeded" } if already paid. */
+export const startClassCheckout = ({ id, token }: { id: number; token: string }) =>
+  request<PendingPayment | { status: "succeeded" }>(`/lessons/classes/${id}/checkout`, { method: "POST", token });
+
+/** After Stripe.js reports success: the API checks with Stripe and marks the seat paid. */
+export const confirmClassCheckout = ({ id, token }: { id: number; token: string }) =>
+  request<{ status: string }>(`/lessons/classes/${id}/checkout/confirm`, { method: "POST", token });
+
+/** Starts buying a pack; the same key returns the same payment. */
+export const startPackCheckout = ({ packId, token, idempotencyKey }: { packId: number; token: string; idempotencyKey: string }) =>
+  request<(PendingPayment & { purchase_id: number }) | { status: "succeeded"; purchase: { id: number } }>(`/lessons/packs/${packId}/checkout`, {
+    method: "POST",
+    token,
+    body: { idempotency_key: idempotencyKey },
+  });
+
+export const confirmPackCheckout = ({ purchaseId, token }: { purchaseId: number; token: string }) =>
+  request<{ status: string; purchase?: { id: number } }>(`/lessons/packs/purchases/${purchaseId}/confirm`, { method: "POST", token });
+
+/** Credits a booking to the share or invite link the player arrived by (best effort). */
+export const recordClassReferral = ({ id, token, ref }: { id: number; token: string; ref: string }) =>
+  request<{ recorded: boolean }>(`/lessons/classes/${id}/referral`, { method: "POST", token, body: { ref } });

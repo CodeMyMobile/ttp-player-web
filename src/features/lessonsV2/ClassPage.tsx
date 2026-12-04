@@ -5,7 +5,10 @@ import { CalendarDays, ChevronLeft, Gift, MapPin, Share2, Users } from "lucide-r
 import MainLayout from "../../components/MainLayout";
 import { Avatar } from "../../components/Avatar";
 import { WeatherIcon } from "../../components/homeV3/WeatherIcon";
-import { getClassPage, shareClass, type ClassPage as ClassPageData, type ShareSource } from "../../api/lessonClasses";
+import { confirmClassCheckout, getClassPage, shareClass, type ClassPage as ClassPageData, type ShareSource } from "../../api/lessonClasses";
+import { useAuth } from "../../context/AuthContext.jsx";
+import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
+import BookingSheet, { type Booked } from "./BookingSheet";
 import { getStoredAuthToken } from "../../services/authToken";
 import { getStoredLocation } from "../../utils/userLocation";
 import { legacyClassPath } from "../../utils/lessonsPaths";
@@ -52,6 +55,27 @@ export default function ClassPage() {
   const [toast, setToast] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
   const position = useMemo(() => getStoredLocation(), []);
+  const { isAuthenticated } = useAuth() as { isAuthenticated: boolean };
+  const authDrawer = useAuthDrawer() as { openAuth: (options: Record<string, unknown>) => void };
+  const [sheetOpen, setSheetOpen] = useState(false);
+  const paidReturn = new URLSearchParams(location.search).get("paid") === "1";
+
+  // Back from a wallet that left the page to confirm (rare): the API checks with Stripe, then the
+  // page shows the booking.
+  useEffect(() => {
+    if (!paidReturn || !isAuthenticated) return;
+    const token = getStoredAuthToken();
+    if (!token) return;
+    confirmClassCheckout({ id: Number(id), token })
+      .catch(() => undefined)
+      .finally(() => {
+        setToast("You're in");
+        setReloadKey((key) => key + 1);
+        navigate({ pathname: location.pathname }, { replace: true });
+      });
+    // Runs once per return.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [paidReturn, isAuthenticated]);
 
   // A share or invite link's ?ref=, kept so the booking can be credited to it.
   useEffect(() => {
@@ -165,6 +189,20 @@ export default function ClassPage() {
   ].filter((stat): stat is { value: number; label: string } => stat !== null);
   const faces = data.going.players.filter((person) => !person.is_you).slice(0, 3);
   const bookTo = legacyClassPath(lesson.id);
+  // In-app booking needs a price; a full class's waitlist stays on the existing page for now.
+  const canBookHere = !lesson.spots.full && lesson.price_cents !== null && lesson.price_cents > 0;
+  const openBooking = () => {
+    if (!isAuthenticated) {
+      authDrawer.openAuth({ mode: "signin", reason: "Sign in to book this class." });
+      return;
+    }
+    setSheetOpen(true);
+  };
+  const booked = (result: Booked) => {
+    setSheetOpen(false);
+    setToast(result.processing ? "Your payment is going through. We'll confirm your spot." : "You're in");
+    setReloadKey((key) => key + 1);
+  };
 
   return (
     <MainLayout showDesktopNav={!isPhone} pageClassName="cp-page">
@@ -341,13 +379,21 @@ export default function ClassPage() {
                 {dollars(lesson.price_cents) ? <span className="cp-footer__amount">{dollars(lesson.price_cents)}</span> : null}
                 {packFrom ? <span className="cp-footer__pack">or {dollars(packFrom)} with a pack</span> : null}
               </span>
-              <Link className="cp-book" to={bookTo}>
-                {lesson.spots.full ? "Join waitlist" : "Book"}
-              </Link>
+              {canBookHere ? (
+                <button type="button" className="cp-book" onClick={openBooking}>
+                  Book
+                </button>
+              ) : (
+                <Link className="cp-book" to={bookTo}>
+                  {lesson.spots.full ? "Join waitlist" : "Book"}
+                </Link>
+              )}
             </>
           )}
         </div>
       ) : null}
+
+      {sheetOpen ? <BookingSheet page={data} onClose={() => setSheetOpen(false)} onBooked={booked} /> : null}
 
       {toast ? (
         <p className="cp-toast" role="status">
