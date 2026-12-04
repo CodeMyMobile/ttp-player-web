@@ -4,7 +4,8 @@ import { request } from "./http";
 
 export interface ClassLevel {
   min: number;
-  max: number;
+  /** Null for an open-ended band ("4.0+"). */
+  max: number | null;
   /** "3.5–4.5", "4.0+". */
   label: string;
 }
@@ -56,6 +57,9 @@ export interface LessonClass {
   pack_from_per_class_cents: number | null;
   weather: ClassWeather | null;
   booked_by_me: boolean;
+  /** Another provider's class, booked on their site (ttp-api #559): no price, spots or packs. */
+  kind?: "external";
+  external?: { url: string };
 }
 
 export interface LessonClassList {
@@ -167,7 +171,7 @@ export const shareClass = ({ id, source, token }: { id: number; source: ShareSou
 
 export interface CheckoutOptions {
   /** This class on its own: price + card fee = what the card is charged. */
-  class: { amount_cents: number; price_cents: number; card_fee_cents: number };
+  class: { amount_cents: number; price_cents: number; card_fee_cents: number; garage_reward?: ClassPack["garage_reward"] };
   packs: { id: number; lesson_count: number; amount_cents: number; price_cents: number; card_fee_cents: number }[];
   /** What the Apple Pay / Google Pay button must match. */
   payment: { payment_method_types: string[]; on_behalf_of: string };

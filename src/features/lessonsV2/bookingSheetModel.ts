@@ -35,7 +35,8 @@ export const bookingChoices = (options: CheckoutOptions, packs: ClassPack[], coa
     cardFeeCents: options.class.card_fee_cents,
     perClassCents: null,
     savesCents: null,
-    reward: null,
+    // The Garage's "Single" points for a class paid on its own (ttp-api #559).
+    reward: options.class.garage_reward ?? null,
     packId: null,
     validityMonths: null,
   };
@@ -63,9 +64,9 @@ export const bookingChoices = (options: CheckoutOptions, packs: ClassPack[], coa
   return [single, ...packChoices];
 };
 
-/** "$10 Tennis Garage credit (200 points)". */
+/** "You'll earn $10 at The Tennis Garage (200 points)". */
 export const rewardLabel = (reward: ClassPack["garage_reward"]): string | null =>
-  reward ? `${dollars(reward.credit_cents)} ${reward.shop_name.replace(/^The /, "")} credit (${reward.points} points)` : null;
+  reward && reward.points > 0 ? `You'll earn ${dollars(reward.credit_cents)} at ${reward.shop_name} (${reward.points} points)` : null;
 
 export interface SummaryRow {
   label: string;

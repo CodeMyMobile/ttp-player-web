@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Elements } from "@stripe/react-stripe-js";
-import { Link } from "react-router-dom";
 import { Gift, Ticket, X } from "lucide-react";
 
 import {
@@ -15,7 +14,6 @@ import {
 } from "../../api/lessonClasses";
 import { consumePackageCredits, fetchPackageCredits } from "../../api/playerPackages";
 import { packageAllowsLessonCreditType } from "../../utils/lessonPricing";
-import { useHomePoints } from "../points/useHomePoints";
 import { updatePlayerLesson } from "../../api/player";
 import { getStoredAuthToken } from "../../services/authToken";
 import { listSavedPaymentMethods } from "../../restringing/restringingService.js";
@@ -109,7 +107,6 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
   // A pack of this coach's with a class left: the sheet offers it first (LessonSheetPack).
   const [ownPack, setOwnPack] = useState<PackToUse | null>(null);
   const [useOwnPack, setUseOwnPack] = useState(true);
-  const garage = useHomePoints({ enabled: true });
   const walletTimerRef = useRef<number | null>(null);
   // Set synchronously, so a double tap (or the wallet and card together) can't pay twice.
   const busyRef = useRef(false);
@@ -310,7 +307,6 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
   }, []);
 
   const packMode = Boolean(ownPack) && useOwnPack && !started && !packToUse;
-  const garageCents = garage.status === "ready" ? Number(garage.wallet?.redeemable_cents) || 0 : 0;
 
   const bookWithOwnPack = () => {
     if (!ownPack || !choices[0]) return;
@@ -375,15 +371,7 @@ export default function BookingSheet({ page, onClose, onBooked }: { page: ClassP
                   Pay {dollars(choices[0].priceCents)} for this class instead
                 </button>
               ) : null}
-              {garageCents > 0 && garage.shopName ? (
-                <div className="lbs-garage">
-                  <Gift aria-hidden="true" />
-                  <span>
-                    You have <b>{dollars(garageCents)}</b> to spend at {garage.shopName}.{" "}
-                    <Link to="/restring">Book a restring</Link>
-                  </span>
-                </div>
-              ) : null}
+              <p className="lbs-terms">Booking with a class from your pack doesn&apos;t earn extra Garage points.</p>
               <p className="lbs-terms">{lesson.cancellation_policy}</p>
             </>
           ) : (

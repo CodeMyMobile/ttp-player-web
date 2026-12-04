@@ -65,12 +65,21 @@ export const packProgress = (pack: PackToUse, coachFirstName: string | null) => 
   };
 };
 
-/** The dark Garage card after buying a pack that earns points; null when it earns none. */
-export const garageCard = (reward: ClassPack["garage_reward"]) => {
+/**
+ * The dark Garage card when the booking earned points; null when it earned none. A pack's are
+ * credited as its payment is confirmed; a class's "Single" points once Stripe's payment
+ * notice arrives, usually seconds later.
+ */
+export const garageCard = (reward: ClassPack["garage_reward"], source: "pack" | "class" = "pack") => {
   if (!reward || !(reward.points > 0)) return null;
+  const use = `Use them on a restring, strings or a new racket. Valid for ${reward.expires_in_days} days.`;
   return {
+    kicker: source === "pack" ? "Unlocked with your pack" : "Earned with this class",
     title: `${dollars(reward.credit_cents)} at ${reward.shop_name}`,
-    body: `${reward.points} points are in your wallet. Use them on a restring, strings or a new racket. Valid for ${reward.expires_in_days} days.`,
+    body:
+      source === "pack"
+        ? `${reward.points} points are in your wallet. ${use}`
+        : `${reward.points} points go into your wallet once your payment clears. ${use}`,
   };
 };
 
