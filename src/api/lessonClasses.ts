@@ -200,3 +200,14 @@ export const confirmPackCheckout = ({ purchaseId, token }: { purchaseId: number;
 /** Credits a booking to the share or invite link the player arrived by (best effort). */
 export const recordClassReferral = ({ id, token, ref }: { id: number; token: string; ref: string }) =>
   request<{ recorded: boolean }>(`/lessons/classes/${id}/referral`, { method: "POST", token, body: { ref } });
+
+/**
+ * Invites people to a class (ttp-api #554): each gets an in-app notification, and a text where
+ * they allow it. Never twice per person per class; blocked people and non-players are dropped.
+ */
+export const inviteToClass = ({ id, token, userIds }: { id: number; token: string; userIds: number[] }) =>
+  request<{ invited: number[]; already_invited: number[]; already_booked: number[] }>(`/lessons/classes/${id}/invites`, {
+    method: "POST",
+    token,
+    body: { user_ids: userIds },
+  });

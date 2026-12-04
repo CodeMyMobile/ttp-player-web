@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { Link, Navigate, useLocation, useNavigate, useParams } from "react-router-dom";
-import { Check, ChevronRight, Gift, Share2, X } from "lucide-react";
+import { Check, ChevronRight, Gift, Share2, Users, X } from "lucide-react";
 
 import MainLayout from "../../components/MainLayout";
 import { Avatar } from "../../components/Avatar";
@@ -20,6 +20,7 @@ import { useIsPhone } from "../shop/ShopHeader";
 import { packToUse, type PackToUse } from "./bookingSheetModel";
 import { todayIn, whenLine } from "./classPageModel";
 import { venueLine } from "./lessonsListModel";
+import ClassInviteSheet from "./ClassInviteSheet";
 import { bringFriendLine, classCalendarEvent, garageCard, packProgress } from "./confirmationModel";
 import "./ConfirmationPage.css";
 
@@ -60,6 +61,7 @@ export default function ConfirmationPage() {
   const [calendarOpen, setCalendarOpen] = useState(false);
   const [toast, setToast] = useState<string | null>(null);
   const [sharing, setSharing] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const position = useMemo(() => getStoredLocation(), []);
   const token = getStoredAuthToken();
 
@@ -268,10 +270,16 @@ export default function ConfirmationPage() {
             <span className="lc-friend__title">Bring a friend</span>
             <span className="lc-friend__body">{bringFriendLine(lesson.spots.left)}</span>
           </span>
-          <button type="button" className="lc-secondary lc-friend__share" onClick={() => void share()} disabled={sharing}>
-            <Share2 aria-hidden="true" />
-            Share link
-          </button>
+          <span className="lc-friend__buttons">
+            <button type="button" className="lc-primary lc-friend__share" onClick={() => setInviteOpen(true)}>
+              <Users aria-hidden="true" />
+              Invite
+            </button>
+            <button type="button" className="lc-secondary lc-friend__share" onClick={() => void share()} disabled={sharing}>
+              <Share2 aria-hidden="true" />
+              Share link
+            </button>
+          </span>
         </section>
 
         {tip ? (
@@ -288,6 +296,16 @@ export default function ConfirmationPage() {
           </section>
         ) : null}
       </main>
+      {inviteOpen ? (
+        <ClassInviteSheet
+          page={page}
+          onClose={() => setInviteOpen(false)}
+          onSent={(summary) => {
+            setInviteOpen(false);
+            setToast(summary);
+          }}
+        />
+      ) : null}
       {toast ? (
         <p className="lc-toast" role="status">
           {toast}
