@@ -14,7 +14,7 @@ const PEOPLE = {
   [HOST_ID]: { full_name: "Avery Morgan", phone: "3105550101", usta_rating: "4.0" },
   // level_source: where each level came from (ttp-api #547), shown as "3.5 · self-rated".
   "player-2": { full_name: "Sam Whitfield", phone: "3105550102", usta_rating: "3.5", level_source: "self" },
-  "player-3": { full_name: "Priya Nair", phone: "3105550103", usta_rating: "4.0", calculated_ntrp: 4.0, level_source: "results" },
+  "player-3": { full_name: "Priya Nair", phone: "3105550103", usta_rating: "4.0", calculated_ntrp: 4.0, level_source: "results", level_verified: true },
   "player-4": { full_name: "Marcus Bell", phone: "3105550104", usta_rating: "3.5", level_source: "quiz" },
   [VIEWER_ID]: { full_name: "Jordan Lee", phone: "3105550142", usta_rating: "3.5" },
   "player-7": { full_name: "Dana Okafor", usta_rating: "3.5" },
@@ -174,6 +174,13 @@ const MatchWaitlistPreview = () => {
     const marker = `/matches/${MATCH_ID}`;
     window.fetch = async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof Request ? input.url : "";
+      // The vouch prompt's calls ("Is Sam's 3.5 right?"): nobody vouched for yet, and a vouch saves.
+      if (url.includes("/player/vouches")) {
+        return new Response(JSON.stringify({ vouched_user_ids: [] }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      if (url.includes("/player/verify-level")) {
+        return new Response(JSON.stringify({ ok: true }), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
       const at = url.indexOf(marker);
       if (at === -1) return originalFetch(input, init);
       const path = url.slice(at + marker.length).split("?")[0];

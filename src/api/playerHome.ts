@@ -742,6 +742,14 @@ export const verifyUserLevel = async ({ token, userId, level }: VerifyUserLevelP
     },
   });
 
+/** Which of these players the signed-in player has vouched for already (ttp-api #550). */
+export const fetchVouchesGiven = async ({ token, userIds, signal }: PlayerTokenOnlyParams & { userIds: Array<number | string>; signal?: AbortSignal }) =>
+  request<{ vouched_user_ids: number[] }>("/player/vouches", {
+    token,
+    query: { user_ids: userIds.join(",") },
+    signal,
+  });
+
 export interface AllCoachesSchedulesParams extends PaginationParams {
   token: string;
   day?: string;
