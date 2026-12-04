@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Elements } from "@stripe/react-stripe-js";
-import { Check, ChevronDown, ChevronRight, CreditCard, Loader2, Minus, Navigation, Plus, Store, X } from "lucide-react";
+import { Check, ChevronDown, Minus, Navigation, Plus, Store, X } from "lucide-react";
 
 import type { ShopProduct, ShopStringOption, ShopWeight } from "../../api/shop";
 import { useAuth } from "../../context/AuthContext.jsx";
@@ -10,7 +10,8 @@ import { createCheckoutOrder, listSavedPaymentMethods, quoteCheckout } from "../
 import { normalizePaymentMethods } from "../../restringing/playerFlow.js";
 import { StripePaymentForm } from "../../restringing/stripeCheckout.jsx";
 import { stripePromise } from "../../restringing/stripeClient.js";
-import ShopExpressPay, { type ExpressConfirm } from "./ShopExpressPay";
+import type { ExpressConfirm } from "./ShopExpressPay";
+import { PaymentCardSheet, PaymentFooterButtons } from "../payments/PaymentFooter";
 import { shopOrderPath } from "./shopPaths";
 import { findGrip, readyLabel, weightLabel } from "./shopProductModel";
 import {
@@ -19,7 +20,6 @@ import {
   UNSTRUNG_OPTION,
   WALLET_WAIT_MS,
   amountDueCents,
-  cardLabel,
   checkoutErrorText,
   checkoutItems,
   choiceComplete,
@@ -583,89 +583,32 @@ export default function ShopCheckoutDrawer({ data, weight, grip, choice, onChoic
               {quoting ? "Working out your total…" : !complete ? prompt : "Pay"}
             </button>
           ) : (
-            <>
-              <div className="scd-main">
-                {footer === "skeleton" ? <div className="scd-skel-btn" aria-busy="true" aria-label="Loading ways to pay" /> : null}
-                {expressOptions && footer !== "saved" && footer !== "new" && footer !== "points" ? (
-                  <ShopExpressPay
-                    options={expressOptions}
-                    waiting={expressState === "waiting"}
-                    onConfirm={payWithWallet}
-                    onAvailability={onWalletAvailability}
-                    visible={footer === "wallet-saved" || footer === "wallet-new"}
-                  />
-                ) : null}
-                {footer === "saved" || footer === "new" || footer === "points" ? (
-                  <button
-                    type="button"
-                    className="sh-btn sh-btn--primary scd-pay"
-                    disabled={!canPay}
-                    onClick={() => void pay(footer === "saved")}
-                  >
-                    {cardSpinner ? <><Loader2 size={18} aria-hidden="true" className="scd-spin" /> Paying…</>
-                      : quoting ? "Working out your total…"
-                        : footer === "new" ? `Add card and pay ${money(due)}`
-                          : payLabel(quote)}
-                  </button>
-                ) : null}
-              </div>
-              {footer === "wallet-saved" && card ? (
-                <div className="scd-alt">
-                  <button type="button" className="scd-alt__pay" onClick={() => void pay(true)} disabled={!canPay}>
-                    {cardSpinner ? <><Loader2 size={14} aria-hidden="true" className="scd-spin" /> Paying…</> : <><CreditCard size={14} aria-hidden="true" /> Pay with {cardLabel(card)}</>}
-                  </button>
-                  <span aria-hidden="true">·</span>
-                  <button type="button" className="scd-alt__change" onClick={() => setChangeOpen(true)} disabled={busy}>Change</button>
-                </div>
-              ) : null}
-              {footer === "saved" && card ? (
-                <div className="scd-alt">
-                  <span className="scd-alt__card"><CreditCard size={14} aria-hidden="true" /> {cardLabel(card)}</span>
-                  <span aria-hidden="true">·</span>
-                  <button type="button" className="scd-alt__change" onClick={() => setChangeOpen(true)} disabled={busy}>Change</button>
-                </div>
-              ) : null}
-              {footer === "wallet-new" ? (
-                <div className="scd-alt">
-                  <button type="button" className="scd-alt__pay" onClick={() => void pay(false)} disabled={!canPay}>
-                    {cardSpinner ? <><Loader2 size={14} aria-hidden="true" className="scd-spin" /> Paying…</> : <>Pay with a card <ChevronRight size={14} aria-hidden="true" /></>}
-                  </button>
-                </div>
-              ) : null}
-            </>
+            <PaymentFooterButtons
+              state={footer}
+              expressOptions={expressOptions}
+              expressWaiting={expressState === "waiting"}
+              onWalletConfirm={payWithWallet}
+              onWalletAvailability={onWalletAvailability}
+              primaryLabel={quoting ? "Working out your total…" : footer === "new" ? `Add card and pay ${money(due)}` : payLabel(quote)}
+              canPay={canPay}
+              busy={busy}
+              cardSpinner={cardSpinner}
+              card={card}
+              onPay={(withSavedCard) => void pay(withSavedCard)}
+              onChangeOpen={setChangeOpen}
+            />
           )}
         </footer>
 
         {changeOpen ? (
-          <div className="scd-subsheet" role="presentation" onClick={(event) => { if (event.target === event.currentTarget) setChangeOpen(false); }}>
-            <div className="scd-subsheet__panel" role="dialog" aria-modal="true" aria-labelledby="scd-change-title">
-              <div className="scd-subsheet__head">
-                <h3 id="scd-change-title">Pay with</h3>
-                <button type="button" className="scd-close" aria-label="Close" onClick={() => setChangeOpen(false)}><X size={18} /></button>
-              </div>
-              <ul className="scd-subsheet__list" role="radiogroup" aria-label="Saved cards">
-                {cards.map((row) => {
-                  const selected = card?.id === row.id;
-                  return (
-                    <li key={row.id}>
-                      <button type="button" role="radio" aria-checked={selected} className={`scd-subsheet__row${selected ? " is-selected" : ""}`} onClick={() => pickCard(row.id)}>
-                        <CreditCard size={18} aria-hidden="true" />
-                        <span>{cardLabel(row)}{row.isDefault ? <small>Default</small> : null}</span>
-                        {selected ? <Check size={16} aria-hidden="true" className="scd-subsheet__check" /> : null}
-                      </button>
-                    </li>
-                  );
-                })}
-                <li>
-                  <button type="button" className="scd-subsheet__row" onClick={payWithNewCard} disabled={!canPay}>
-                    <Plus size={18} aria-hidden="true" />
-                    <span>New card</span>
-                    <ChevronRight size={16} aria-hidden="true" className="scd-subsheet__check" />
-                  </button>
-                </li>
-              </ul>
-            </div>
-          </div>
+          <PaymentCardSheet
+            card={card}
+            cards={cards}
+            canPay={canPay}
+            onChangeOpen={setChangeOpen}
+            onPickCard={pickCard}
+            onPayNewCard={payWithNewCard}
+          />
         ) : null}
       </section>
     </div>
