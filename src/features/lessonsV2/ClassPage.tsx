@@ -9,6 +9,7 @@ import { confirmClassCheckout, getClassPage, shareClass, type ClassPage as Class
 import { useAuth } from "../../context/AuthContext.jsx";
 import { useAuthDrawer } from "../../context/AuthDrawerContext.jsx";
 import BookingSheet, { type Booked } from "./BookingSheet";
+import ClassInviteSheet from "./ClassInviteSheet";
 import type { ConfirmationState } from "./ConfirmationPage";
 import { getStoredAuthToken } from "../../services/authToken";
 import { getStoredLocation } from "../../utils/userLocation";
@@ -59,6 +60,7 @@ export default function ClassPage() {
   const { isAuthenticated } = useAuth() as { isAuthenticated: boolean };
   const authDrawer = useAuthDrawer() as { openAuth: (options: Record<string, unknown>) => void };
   const [sheetOpen, setSheetOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const paidReturn = new URLSearchParams(location.search).get("paid") === "1";
 
   // Back from a wallet that left the page to confirm (rare): the API checks with Stripe, then the
@@ -329,10 +331,18 @@ export default function ClassPage() {
                 <span className="cp-share__line">{circle}</span>
               </div>
             ) : null}
-            <button type="button" className="cp-button-secondary" onClick={() => share("class_page")} disabled={sharing}>
-              <Share2 className="cp-button__icon" aria-hidden="true" />
-              Share link
-            </button>
+            <div className="cp-share__buttons">
+              {isAuthenticated ? (
+                <button type="button" className="cp-button-primary" onClick={() => setInviteOpen(true)}>
+                  <Users className="cp-button__icon" aria-hidden="true" />
+                  Invite from my circle
+                </button>
+              ) : null}
+              <button type="button" className="cp-button-secondary" onClick={() => share("class_page")} disabled={sharing}>
+                <Share2 className="cp-button__icon" aria-hidden="true" />
+                Share link
+              </button>
+            </div>
           </section>
         ) : null}
 
@@ -401,6 +411,17 @@ export default function ClassPage() {
             </>
           )}
         </div>
+      ) : null}
+
+      {inviteOpen ? (
+        <ClassInviteSheet
+          page={data}
+          onClose={() => setInviteOpen(false)}
+          onSent={(summary) => {
+            setInviteOpen(false);
+            setToast(summary);
+          }}
+        />
       ) : null}
 
       {sheetOpen ? <BookingSheet page={data} onClose={() => setSheetOpen(false)} onBooked={booked} /> : null}
