@@ -10,7 +10,7 @@ import {
   normalizeProfileRating,
   resolveProfileLevel,
 } from "../utils/profileRatings";
-import { resolveSmsConsentGranted } from "../services/smsConsent";
+import { resolveSmsConsentGranted, SMS_DISCLOSURE_TEXT } from "../services/smsConsent";
 
 import "./ProfileManager.css";
 
@@ -150,11 +150,6 @@ const ProfileManager = ({ isOpen, onClose, variant = "modal" }) => {
       };
 
       const sanitizedPhone = String(details.phone || "").replace(/\D/g, "");
-      if (sanitizedPhone && !smsConsentGranted) {
-        setError("Please agree to receive SMS messages before saving your mobile number.");
-        setSaving(false);
-        return;
-      }
       if (canEditRating && details.usta_rating && !selfRatingDeclared) {
         setError("Please declare that your self-rating is accurate before saving.");
         setSaving(false);
@@ -411,16 +406,15 @@ const ProfileManager = ({ isOpen, onClose, variant = "modal" }) => {
 
           {details.phone ? (
             <label className="profile-manager__field" htmlFor="profile-sms-consent">
-              <span className="profile-manager__label">SMS consent</span>
+              <span className="profile-manager__label">Texts</span>
               <span className="profile-manager__helper">
                 <input
                   id="profile-sms-consent"
                   type="checkbox"
                   checked={smsConsentGranted}
                   onChange={(event) => setSmsConsentGranted(event.target.checked)}
-                  required
                 />{" "}
-                I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+                {SMS_DISCLOSURE_TEXT}
               </span>
             </label>
           ) : null}

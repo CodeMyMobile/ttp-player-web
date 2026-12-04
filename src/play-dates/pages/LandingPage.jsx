@@ -1,6 +1,7 @@
 import React, { useMemo, useRef, useState } from "react";
 import { ArrowRight, Check, ShieldCheck } from "lucide-react";
 import { formatPhoneNumber } from "../services/phone";
+import { SMS_DISCLOSURE_TEXT } from "../../services/smsConsent";
 
 const skillLevels = [
   { value: "beginner", label: "Beginner (1.0 - 2.5)" },
@@ -110,9 +111,6 @@ const LandingPage = ({
     }
     if (!signupForm.skillLevel) {
       errors.skillLevel = "Select your skill level";
-    }
-    if (!signupForm.smsConsentGranted) {
-      errors.smsConsentGranted = "Please agree to receive SMS messages";
     }
     return errors;
   };
@@ -461,10 +459,9 @@ const LandingPage = ({
                         }))
                       }
                       className="mt-1"
-                      required
                     />
                     <span>
-                      I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+                      {SMS_DISCLOSURE_TEXT}
                       {signupErrors.smsConsentGranted ? (
                         <span className="mt-2 block text-sm font-medium text-red-600">{signupErrors.smsConsentGranted}</span>
                       ) : null}

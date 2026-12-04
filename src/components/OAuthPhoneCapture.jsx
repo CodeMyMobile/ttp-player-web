@@ -2,6 +2,7 @@ import { useMemo, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { createPlayerPersonalDetails } from "../services/player";
 import { formatPhoneNumber, getPhoneDigits } from "../services/phone";
+import { SMS_DISCLOSURE_TEXT } from "../services/smsConsent";
 
 const extractProfile = (session) =>
   session?.profile || session?.user || session?.player || session?.personal_details || {};
@@ -142,10 +143,6 @@ const OAuthPhoneCapture = ({ session, provider = "google", onBack, onComplete })
       setError("Enter a valid phone number.");
       return;
     }
-    if (!smsConsentGranted) {
-      setError("Please agree to receive SMS messages before continuing.");
-      return;
-    }
 
       const playerId = resolveSessionPlayerId(session);
 
@@ -276,12 +273,11 @@ const OAuthPhoneCapture = ({ session, provider = "google", onBack, onComplete })
                 type="checkbox"
                 checked={smsConsentGranted}
                 onChange={(event) => setSmsConsentGranted(event.target.checked)}
-                required
               />
               <span className="auth-welcome__remember-copy">
-                <strong>SMS consent</strong>
+                <strong>Texts</strong>
                 <small>
-                  I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+                  {SMS_DISCLOSURE_TEXT}
                 </small>
               </span>
             </label>

@@ -48,6 +48,7 @@ import PlayerAvatar from "./components/PlayerAvatar.jsx";
 import { getAvatarInitials, getAvatarUrlFromPlayer } from "./utils/avatar";
 import { hasViewerJoinedInvitePreview } from "./utils/inviteViewerState";
 import { memberMatchesParticipant } from "./utils/memberIdentity";
+import { SMS_DISCLOSURE_TEXT } from "../services/smsConsent";
 import {
   clearStoredAuthToken,
   clearStoredRefreshToken,
@@ -1411,10 +1412,6 @@ export default function InvitationPage() {
       setError("Please enter your mobile number to sign up.");
       return;
     }
-    if (!signUpSmsConsent) {
-      setError("Please agree to receive SMS messages before signing up.");
-      return;
-    }
     setAuthSubmitting(true);
     try {
       const fallbackDetails = {
@@ -2115,11 +2112,10 @@ export default function InvitationPage() {
               type="checkbox"
               checked={signUpSmsConsent}
               onChange={(event) => setSignUpSmsConsent(event.target.checked)}
-              required
               className="mt-1"
             />
             <span>
-              I agree to receive SMS messages from The Tennis Plan. Msg &amp; data rates may apply. Reply STOP to opt out.
+              {SMS_DISCLOSURE_TEXT}
             </span>
           </label>
           <PrimaryButton
