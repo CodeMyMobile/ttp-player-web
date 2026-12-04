@@ -36,6 +36,7 @@ import {
   onDay,
   parkNames,
   parseFilters,
+  pointsWorth,
   spotsLabel,
   timeRange,
   venueLine,
@@ -571,7 +572,7 @@ export function LessonsList({ searchOpen = false, onCloseSearch }: { searchOpen?
                   <span className="lv2-packs__title">Class packs: from {dollars(packFrom)} a class</span>
                   {data?.pack_reward ? (
                     <span className="lv2-packs__sub">
-                      Plus up to {dollars(data.pack_reward.max_credit_cents)} to spend at {data.pack_reward.shop_name}
+                      Plus up to {pointsWorth(data.pack_reward.max_points, data.pack_reward.max_credit_cents, data.pack_reward.shop_name)}
                     </span>
                   ) : null}
                 </span>

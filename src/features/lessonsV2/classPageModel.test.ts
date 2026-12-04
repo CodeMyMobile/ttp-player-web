@@ -59,7 +59,7 @@ test("circle friends whose level fits", () => {
 test("pack nudge and the footer's pack price", () => {
   assert.deepEqual(packNudge([pack()], "Stan"), {
     title: "Coming back? Save with a class pack",
-    body: "5 classes for $200 ($40 each) and a $10 credit at The Tennis Garage. Use them on any of Stan's classes.",
+    body: "5 classes for $200 ($40 each) and 200 points at The Tennis Garage (worth $10). Use them on any of Stan's classes.",
   });
   assert.equal(packNudge([pack({ garage_reward: null })], null)?.body, "5 classes for $200 ($40 each). Use them on any of this coach's classes.");
   assert.equal(packNudge([], "Stan"), null);

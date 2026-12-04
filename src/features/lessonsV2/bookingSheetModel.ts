@@ -3,7 +3,7 @@
  * Every amount is the API's (checkout options), so the total is what the card is charged.
  */
 import type { CheckoutOptions, ClassPack } from "../../api/lessonClasses";
-import { dollars } from "./lessonsListModel";
+import { dollars, pointsWorth } from "./lessonsListModel";
 
 export type ChoiceKey = "class" | `pack:${number}`;
 
@@ -64,9 +64,9 @@ export const bookingChoices = (options: CheckoutOptions, packs: ClassPack[], coa
   return [single, ...packChoices];
 };
 
-/** "You'll earn $10 at The Tennis Garage (200 points)". */
+/** "You'll earn 200 points at The Tennis Garage (worth $10)". */
 export const rewardLabel = (reward: ClassPack["garage_reward"]): string | null =>
-  reward && reward.points > 0 ? `You'll earn ${dollars(reward.credit_cents)} at ${reward.shop_name} (${reward.points} points)` : null;
+  reward && reward.points > 0 ? `You'll earn ${pointsWorth(reward.points, reward.credit_cents, reward.shop_name)}` : null;
 
 export interface SummaryRow {
   label: string;

@@ -22,13 +22,13 @@ test("the pack card after this booking", () => {
 test("the Garage card only when the pack earned points", () => {
   assert.deepEqual(garageCard({ points: 200, credit_cents: 1000, shop_name: "The Tennis Garage", expires_in_days: 90 }), {
     kicker: "Unlocked with your pack",
-    title: "$10 at The Tennis Garage",
-    body: "200 points are in your wallet. Use them on a restring, strings or a new racket. Valid for 90 days.",
+    title: "200 points at The Tennis Garage",
+    body: "Worth $10, and they're in your wallet. Use them on a restring, strings or a new racket. Valid for 90 days.",
   });
   assert.deepEqual(garageCard({ points: 20, credit_cents: 100, shop_name: "The Tennis Garage", expires_in_days: 90 }, "class"), {
     kicker: "Earned with this class",
-    title: "$1 at The Tennis Garage",
-    body: "20 points go into your wallet once your payment clears. Use them on a restring, strings or a new racket. Valid for 90 days.",
+    title: "20 points at The Tennis Garage",
+    body: "Worth $1. They go into your wallet once your payment clears. Use them on a restring, strings or a new racket. Valid for 90 days.",
   });
   assert.equal(garageCard(null), null);
 });

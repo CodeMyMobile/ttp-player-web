@@ -1,7 +1,7 @@
 /** The class page (VITE_LESSONS_V2, docs/LessonClass.dc.html): its words. No React here. */
 import type { ClassPage, ClassPack, ClassWeather, LessonClass } from "../../api/lessonClasses";
 import { weatherView, type WeatherIcon } from "../../components/homeV3/weatherModel";
-import { dayHeading, dollars, timeRange } from "./lessonsListModel";
+import { dayHeading, dollars, pointsWorth, timeRange } from "./lessonsListModel";
 
 /** "Today, Thu Dec 3 · 8:00–10:00 PM", "Tomorrow, Fri Dec 4 · …", "Sat Dec 5 · …". */
 export const whenLine = (lesson: Pick<LessonClass, "date" | "starts_at" | "ends_at">, today: string | null): string => {
@@ -86,13 +86,13 @@ export const circleLine = (circle: ClassPage["circle_fits"], lesson: Pick<Lesson
   return `${who} ${lesson.level ? lesson.level.label : "at this level"}`;
 };
 
-/** The pack nudge: "5 classes for $200 ($40 each) and a $10 credit at The Tennis Garage. Use them on any of Stan's classes." */
+/** The pack nudge: "5 classes for $200 ($40 each) and 200 points at The Tennis Garage (worth $10). Use them on any of Stan's classes." */
 export const packNudge = (packs: ClassPack[], coachFirstName: string | null): { title: string; body: string } | null => {
   const pack = packs[0];
   if (!pack) return null;
   const price = dollars(pack.price_cents);
   const each = dollars(pack.per_class_cents);
-  const credit = pack.garage_reward ? ` and a ${dollars(pack.garage_reward.credit_cents)} credit at ${pack.garage_reward.shop_name}` : "";
+  const credit = pack.garage_reward ? ` and ${pointsWorth(pack.garage_reward.points, pack.garage_reward.credit_cents, pack.garage_reward.shop_name)}` : "";
   const coach = coachFirstName ? `${coachFirstName}'s` : "this coach's";
   return {
     title: "Coming back? Save with a class pack",
