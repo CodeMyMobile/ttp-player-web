@@ -111,3 +111,72 @@ export const newIdempotencyKey = (): string => {
     return `${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }
 };
+
+// ─── Already has a pack (docs/LessonSheetPack.dc.html) ───
+
+export interface PackToUse {
+  purchaseId: number;
+  name: string;
+  total: number;
+  left: number;
+  used: number;
+  expiresAt: string | null;
+}
+
+const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+interface CreditPurchase {
+  id?: number | string;
+  credits_total?: number;
+  credits_remaining?: number;
+  expires_at?: string | null;
+  status?: string;
+  lesson_types_allowed?: string[];
+  metadata?: { package_snapshot?: { name?: string } };
+}
+
+/**
+ * The pack to book this class with: one of this coach's paid packs with a class left that covers
+ * group classes, the one that expires first (no expiry last). Null without one.
+ */
+export const packToUse = (
+  purchases: CreditPurchase[],
+  allowsGroup: (types: string[] | undefined) => boolean,
+  now = new Date(),
+): PackToUse | null => {
+  const usable = purchases
+    .filter((purchase) => ["succeeded", "partially_used"].includes(String(purchase.status)))
+    .filter((purchase) => Number(purchase.credits_remaining) > 0 && allowsGroup(purchase.lesson_types_allowed))
+    .filter((purchase) => !purchase.expires_at || new Date(purchase.expires_at) > now)
+    .filter((purchase) => Number.isFinite(Number(purchase.id)));
+  if (!usable.length) return null;
+  const expiry = (purchase: CreditPurchase) => (purchase.expires_at ? new Date(purchase.expires_at).getTime() : Infinity);
+  const pick = [...usable].sort((a, b) => expiry(a) - expiry(b))[0];
+  const total = Math.max(Number(pick.credits_total) || 0, Number(pick.credits_remaining));
+  const left = Number(pick.credits_remaining);
+  return {
+    purchaseId: Number(pick.id),
+    name: pick.metadata?.package_snapshot?.name?.trim() || `${total}-class pack`,
+    total,
+    left,
+    used: total - left,
+    expiresAt: pick.expires_at ?? null,
+  };
+};
+
+/** "Stan's 5-class pack · 3 of 5 left · expires Mar 30". */
+export const packLine = (pack: PackToUse, coachFirstName: string | null): string => {
+  const name = coachFirstName && !pack.name.toLowerCase().includes(coachFirstName.toLowerCase()) ? `${coachFirstName}'s ${pack.name}` : pack.name;
+  const expires = pack.expiresAt ? new Date(pack.expiresAt) : null;
+  const expiry = expires && !Number.isNaN(expires.getTime()) ? `expires ${MONTHS[expires.getMonth()]} ${expires.getDate()}` : null;
+  return [name, `${pack.left} of ${pack.total} left`, expiry].filter(Boolean).join(" · ");
+};
+
+/** The progress bar: used, the one this booking uses, and the rest. */
+export const packSegments = (pack: PackToUse): ("used" | "this" | "left")[] =>
+  Array.from({ length: Math.min(pack.total, 20) }, (_, index) => (index < pack.used ? "used" : index === pack.used ? "this" : "left"));
+
+export const afterBookingLine = (pack: PackToUse): string => {
+  const after = pack.left - 1;
+  return after === 0 ? "This is the last class in the pack" : `After this booking: ${after} left`;
+};

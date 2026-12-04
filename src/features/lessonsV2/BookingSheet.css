@@ -288,3 +288,114 @@
   opacity: 0.6;
   cursor: default;
 }
+
+/* Already has a pack (docs/LessonSheetPack.dc.html). */
+.lbs-own {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 13px;
+  border-radius: 16px;
+  border: 2px solid #6d28d9;
+  background: #f5f3ff;
+}
+
+.lbs-own__icon {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  background: #ffffff;
+  color: #6d28d9;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.lbs-own__icon svg {
+  width: 20px;
+  height: 20px;
+}
+
+.lbs-own__text {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.lbs-own__title {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.lbs-own__detail {
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.lbs-progress {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.lbs-progress__bar {
+  display: flex;
+  gap: 4px;
+}
+
+.lbs-progress__seg {
+  flex: 1;
+  height: 8px;
+  border-radius: 4px;
+  background: #e5e7eb;
+}
+
+.lbs-progress__seg.is-used {
+  background: #a78bfa;
+}
+
+.lbs-progress__seg.is-this {
+  background: #6d28d9;
+}
+
+.lbs-progress__after {
+  font-size: 12px;
+  color: #6b7280;
+}
+
+.lbs-link {
+  align-self: flex-start;
+  padding: 0;
+  border: none;
+  background: none;
+  color: #5b21b6;
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  font-family: inherit;
+}
+
+.lbs-garage {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f0fdf4;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #166534;
+}
+
+.lbs-garage svg {
+  width: 18px;
+  height: 18px;
+  flex-shrink: 0;
+}
+
+.lbs-garage a {
+  color: #166534;
+  text-decoration: underline;
+}

@@ -58,3 +58,24 @@ test("terms: the cancellation rule; for a pack, its expiry, refunds and when the
     "Use your classes within 4 months. You can ask for a refund on classes you haven't used. Free cancellation up to 24 hours before the class. Garage credit lands in your wallet once payment clears.",
   );
 });
+
+test("the pack to use: paid, a class left, covers group, not expired; soonest expiry first", async () => {
+  const { packToUse, packLine, packSegments, afterBookingLine } = await import("./bookingSheetModel");
+  const allowsGroup = (types: string[] | undefined) => !types?.length || types.includes("group");
+  const now = new Date("2026-12-04T12:00:00Z");
+  const purchases = [
+    { id: 1, status: "succeeded", credits_total: 10, credits_remaining: 6, expires_at: "2027-06-01T00:00:00Z" },
+    { id: 2, status: "partially_used", credits_total: 5, credits_remaining: 3, expires_at: "2027-03-30T12:00:00Z", metadata: { package_snapshot: { name: "5-class pack" } } },
+    { id: 3, status: "succeeded", credits_total: 5, credits_remaining: 0, expires_at: "2027-01-01T00:00:00Z" },
+    { id: 4, status: "succeeded", credits_total: 5, credits_remaining: 5, expires_at: "2026-12-01T00:00:00Z" },
+    { id: 5, status: "succeeded", credits_total: 5, credits_remaining: 5, expires_at: null, lesson_types_allowed: ["private"] },
+    { id: 6, status: "pending_payment", credits_total: 5, credits_remaining: 5, expires_at: null },
+  ];
+  const pack = packToUse(purchases, allowsGroup, now)!;
+  assert.deepEqual(pack, { purchaseId: 2, name: "5-class pack", total: 5, left: 3, used: 2, expiresAt: "2027-03-30T12:00:00Z" });
+  assert.equal(packLine(pack, "Stan"), "Stan's 5-class pack · 3 of 5 left · expires Mar 30");
+  assert.deepEqual(packSegments(pack), ["used", "used", "this", "left", "left"]);
+  assert.equal(afterBookingLine(pack), "After this booking: 2 left");
+  assert.equal(afterBookingLine({ ...pack, left: 1 }), "This is the last class in the pack");
+  assert.equal(packToUse(purchases.slice(2), allowsGroup, now), null);
+});
