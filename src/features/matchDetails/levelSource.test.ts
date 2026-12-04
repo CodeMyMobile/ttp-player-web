@@ -20,3 +20,11 @@ test("level with its source, the level alone, or nothing", () => {
   assert.equal(levelWithSource(null, "self"), null);
   assert.equal(levelWithSource("", "self"), null);
 });
+
+test("a verified level says so, whatever backs it", () => {
+  assert.equal(levelWithSource("4.5", "results", true), "✓ 4.5 verified");
+  assert.equal(levelWithSource("4.5", "vouched", true), "✓ 4.5 verified");
+  assert.equal(levelWithSource("5.0", "self", false), "5.0 · self-rated");
+  assert.equal(levelWithSource(null, "results", true), null);
+  assert.equal(levelSourceLabel("vouched"), "vouched for");
+});

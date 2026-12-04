@@ -65,6 +65,8 @@ import { INVITE_SHEET_DONE_EVENT } from "../../features/inviteSheet/openInviteSh
 import { Avatar } from "../../components/Avatar";
 import { ConfirmSheet } from "../../features/matchDetails/ConfirmSheet";
 import { levelWithSource } from "../../features/matchDetails/levelSource";
+import { fetchVouchesGiven, verifyUserLevel } from "../../api/playerHome";
+import { getStoredAuthToken } from "../../services/authToken";
 import { AddToCalendarMenu } from "../../features/matchDetails/AddToCalendarMenu";
 import {
   ballsLabel,
@@ -161,6 +163,25 @@ const playerRatingLabel = (profile = {}, fallback = null) => {
     fallback ||
     null
   );
+};
+
+// "Not sure" on a vouch prompt hides it for that player in that match, on this device.
+const VOUCH_SKIPS_KEY = "matchVouch:skipped";
+const vouchSkipKey = (matchId, playerId) => `${matchId}:${playerId}`;
+const readVouchSkips = () => {
+  try {
+    const list = JSON.parse(localStorage.getItem(VOUCH_SKIPS_KEY) || "[]");
+    return new Set(Array.isArray(list) ? list.slice(-300) : []);
+  } catch {
+    return new Set();
+  }
+};
+const writeVouchSkips = (skips) => {
+  try {
+    localStorage.setItem(VOUCH_SKIPS_KEY, JSON.stringify([...skips].slice(-300)));
+  } catch {
+    // Storage blocked: the prompt just comes back next time.
+  }
 };
 
 const distanceLabel = (distance) => {
@@ -1382,7 +1403,7 @@ const MatchDetailsModal = ({
             entry?.name ||
             (playerId ? `Player ${playerId}` : `Player ${index + 1}`),
           avatar: getParticipantProfileImage(entry),
-          rating: levelWithSource(playerRatingLabel(profile), profile.level_source),
+          rating: levelWithSource(playerRatingLabel(profile), profile.level_source, profile.level_verified === true),
           joinedLabel: joinedOn ? `Joined ${joinedOn}` : "",
         };
       }),
@@ -1729,6 +1750,12 @@ const MatchDetailsModal = ({
     pendingConfirm?.resolve(ok);
     setPendingConfirm(null);
   };
+  // "Is Kate's 4.5 right? Yes · Not sure" (Paul, 2026-12-04): anyone in the match is asked about
+  // each other player with an unverified level they haven't vouched for. Yes is a vouch
+  // (POST /player/verify-level); Not sure hides it for this match.
+  const [vouchedIds, setVouchedIds] = useState(null);
+  const [vouchSkipped, setVouchSkipped] = useState(() => readVouchSkips());
+  const [vouchingId, setVouchingId] = useState(null);
   const confirmSheet = pendingConfirm ? (
     <ConfirmSheet
       title={pendingConfirm.title}
@@ -2074,11 +2101,15 @@ const MatchDetailsModal = ({
           (playerId ? `Player ${playerId}` : `Player ${index + 1}`),
         avatar,
         isHost: match?.host_id ? idsMatch(playerId, match.host_id) : false,
-        // "5.0 · self-rated": whether the level was played or picked (level_source). A level
-        // that only comes from the participant row has no source, so it shows on its own.
+        // "✓ 4.5 verified" or "5.0 · self-rated": whether the level is backed by results,
+        // vouches or a coach (level_verified), else how it was set (level_source). A level that
+        // only comes from the participant row has no source, so it shows on its own.
         rating: playerRatingLabel(profile)
-          ? levelWithSource(playerRatingLabel(profile), profile.level_source)
+          ? levelWithSource(playerRatingLabel(profile), profile.level_source, profile.level_verified === true)
           : playerRatingLabel(profile, participant.rating),
+        // For "Is Kate's 4.5 right?": the bare level, and whether it's verified already.
+        levelValue: playerRatingLabel(profile),
+        levelVerified: profile.level_verified === true,
         profileUrl,
         phoneDisplay,
         phoneHref,
@@ -2088,6 +2119,83 @@ const MatchDetailsModal = ({
       };
     });
   }, [committedParticipants, match?.host_id]);
+
+  // The players the viewer could vouch for here: others in the match with a level that isn't
+  // verified yet. Asks the API which of them they've vouched for already.
+  const vouchCandidateIds = useMemo(
+    () =>
+      isJoined && currentUser?.id && !isArchived && !isCancelled
+        ? playersList
+            .filter((player) => player.playerId && !idsMatch(player.playerId, currentUser.id) && player.levelValue && !player.levelVerified)
+            .map((player) => String(player.playerId))
+        : [],
+    [currentUser?.id, isArchived, isCancelled, isJoined, playersList],
+  );
+  const vouchCandidateKey = vouchCandidateIds.join(",");
+  useEffect(() => {
+    const token = getStoredAuthToken();
+    if (!token || !vouchCandidateKey) return undefined;
+    const controller = new AbortController();
+    fetchVouchesGiven({ token, userIds: vouchCandidateKey.split(","), signal: controller.signal })
+      .then((result) => setVouchedIds(new Set((result?.vouched_user_ids || []).map(String))))
+      .catch(() => setVouchedIds(null));
+    return () => controller.abort();
+  }, [vouchCandidateKey]);
+
+  const canAskVouch = (player) =>
+    Boolean(vouchedIds) &&
+    vouchCandidateIds.includes(String(player.playerId)) &&
+    !vouchedIds.has(String(player.playerId)) &&
+    !vouchSkipped.has(vouchSkipKey(match?.id, player.playerId));
+
+  const handleVouch = async (player) => {
+    const token = getStoredAuthToken();
+    if (!token || vouchingId) return;
+    setVouchingId(player.playerId);
+    const firstName = String(player.name || "").split(" ")[0] || "them";
+    try {
+      await verifyUserLevel({ token, userId: player.playerId, level: String(player.levelValue) });
+      setVouchedIds((current) => new Set([...(current || []), String(player.playerId)]));
+      onToast?.(`Thanks. You vouched for ${firstName}'s ${player.levelValue}.`);
+    } catch (error) {
+      const message = error?.body?.error || error?.message || "";
+      if (/already verified/i.test(message)) {
+        setVouchedIds((current) => new Set([...(current || []), String(player.playerId)]));
+      } else {
+        onToast?.(error?.body?.message || "That didn't save. Try again.", "error");
+      }
+    } finally {
+      setVouchingId(null);
+    }
+  };
+
+  const handleVouchSkip = (player) => {
+    const next = new Set(vouchSkipped);
+    next.add(vouchSkipKey(match?.id, player.playerId));
+    setVouchSkipped(next);
+    writeVouchSkips(next);
+  };
+
+  // "Is Kate's 4.5 right? Yes · Not sure", under a player's name.
+  const renderVouchPrompt = (player) => {
+    if (!canAskVouch(player)) return null;
+    const firstName = String(player.name || "").split(" ")[0] || "their";
+    const busy = idsMatch(vouchingId, player.playerId);
+    return (
+      <span className="md-vouch">
+        <span>Is {firstName}&apos;s {player.levelValue} right?</span>
+        <span className="md-vouch__actions">
+          <button type="button" className="md-vouch__yes" onClick={() => handleVouch(player)} disabled={busy}>
+            {busy ? "Saving…" : "Yes"}
+          </button>
+          <span aria-hidden="true">·</span>
+          <button type="button" className="md-vouch__skip" onClick={() => handleVouchSkip(player)} disabled={busy}>
+            Not sure
+          </button>
+        </span>
+      </span>
+    );
+  };
 
   const openSpotCount = useMemo(() => {
     if (typeof remainingSpots !== "number") return 0;
@@ -2895,6 +3003,7 @@ const MatchDetailsModal = ({
                   {player.stillOn === "waiting" && !isArchived && !isCancelled ? `${subtitle ? " · " : ""}Hasn't replied to Still on?` : null}
                 </span>
               ) : null}
+              {renderVouchPrompt(player)}
               {showLevelPrompt && (
                 <span className="mt-1">
                   <MatchLevelPrompt matchId={match.id} variant="link" onSaved={reloadMatchQuietly} />
@@ -2972,6 +3081,7 @@ const MatchDetailsModal = ({
               )}
             </div>
           </button>
+          {canAskVouch(player) ? <div className="pl-[52px] sm:pl-0">{renderVouchPrompt(player)}</div> : null}
           {showLevelPrompt && (
               <div className="pl-[52px] sm:pl-0">
                 <MatchLevelPrompt matchId={match.id} variant="link" onSaved={reloadMatchQuietly} />
@@ -4151,6 +4261,11 @@ const MatchDetailsModal = ({
           {renderNotes()}
 
           {renderStatusNotices()}
+
+          {/* No level yet: ask for it here, not just right after joining (Skip hides it for this match). */}
+          {isJoined && match?.id && !isArchived && !isCancelled ? (
+            <MatchLevelPrompt matchId={match.id} variant="card" onSaved={reloadMatchQuietly} />
+          ) : null}
         </div>
 
         <div className="border-t border-gray-100 pt-5">
@@ -4353,7 +4468,7 @@ const MatchDetailsModal = ({
               </div>
             )}
 
-            {status === "success" && !isHost && match?.id && (
+            {match?.id && !isArchived && !isCancelled && ((status === "success" && !isHost) || (status !== "success" && isJoined)) && (
               <MatchLevelPrompt matchId={match.id} variant="card" onSaved={reloadMatchQuietly} />
             )}
 
