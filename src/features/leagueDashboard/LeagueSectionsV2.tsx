@@ -48,10 +48,12 @@ interface LeagueSectionsV2Props {
   bestBets?: BestBetsState;
   /** The playoff bracket, once the playoffs have started. */
   playoffs?: ReactNode;
+  /** "Arrange your matches here and earn 25 points each…", while league match points are on. */
+  pointsNote?: string | null;
   panel: PanelProps;
 }
 
-const LeagueSectionsV2 = ({ data, section, onSection, showTabs, actionSlot, looking, bestBets, playoffs, panel }: LeagueSectionsV2Props) => {
+const LeagueSectionsV2 = ({ data, section, onSection, showTabs, actionSlot, looking, bestBets, playoffs, pointsNote, panel }: LeagueSectionsV2Props) => {
   const [standingsView, setStandingsView] = useState<"standings" | "ladder">("standings");
   const opponents = stillToPlay(data);
   const noop = () => {};
@@ -79,6 +81,7 @@ const LeagueSectionsV2 = ({ data, section, onSection, showTabs, actionSlot, look
         <div className="sched">
           {playoffs}
           {data.progress ? <ScheduleSummary progress={data.progress} /> : null}
+          {pointsNote && opponents.length ? <p className="sched-points">{pointsNote}</p> : null}
           {actionSlot}
 
           {bestBets && panel.onProposeMatch ? <BestBets state={bestBets} onArrange={panel.onProposeMatch} /> : null}

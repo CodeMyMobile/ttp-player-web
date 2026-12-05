@@ -25,6 +25,7 @@ import { useBackOr } from "../utils/backNavigation";
 const EARN_LINKS: Record<string, (shopPath: string) => string> = {
   organise: () => "/create",
   play: () => "/matches",
+  league: () => "/leagues",
   shop: (shopPath) => shopPath,
 };
 

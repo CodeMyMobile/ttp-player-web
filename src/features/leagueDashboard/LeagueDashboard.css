@@ -766,3 +766,14 @@
   .lgd .lgd-playoffs__mine-actions .btn{flex:1;justify-content:center}
 }
 .lgd .sched-note{margin:0;font-size:13px;color:var(--ink-2)}
+
+/* League match points: "Arrange your matches here and earn 25 points each…" (Schedule). */
+.lgd .sched-points {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f5f3ff;
+  color: #3c1d8f;
+  font-size: 14px;
+  line-height: 1.4;
+}

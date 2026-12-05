@@ -12,6 +12,8 @@ import {
   type LeagueFixture,
 } from "../api/leagues";
 import { useAuth } from "../context/AuthContext";
+import { leagueArrangeLine, type MatchPointsSummary } from "../features/points/pointsMath";
+import { getMatchPoints } from "../restringing/restringingService.js";
 import { getStoredAuthToken } from "../services/authToken";
 import { ANALYTICS_EVENTS, track } from "../utils/analytics";
 import { roundName } from "../utils/leaguePlayoffs";
@@ -66,6 +68,20 @@ const LeagueArrangePage = () => {
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState<string | null>(null);
   const [sent, setSent] = useState<{ texted: boolean } | null>(null);
+  // Whether arranging here earns match points; the line just doesn't show if this fails.
+  const [pointsSummary, setPointsSummary] = useState<MatchPointsSummary | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    (getMatchPoints() as Promise<MatchPointsSummary | null>)
+      .then((summary) => {
+        if (active) setPointsSummary(summary);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -174,6 +190,7 @@ const LeagueArrangePage = () => {
 
   const { opponentName, leagueName, fixture, bothFree } = load;
   const first = opponentName.split(" ")[0];
+  const pointsLine = leagueArrangeLine(pointsSummary, first);
 
   if (sent) {
     return (
@@ -185,6 +202,12 @@ const LeagueArrangePage = () => {
               ? `${first} gets a text with a link to pick one. We'll text you when they do.`
               : `${first} has no number on file, so they'll see your times on the league page.`}
           </p>
+          {pointsLine ? (
+            <p className="arrange-points">
+              Once {first} picks a time and the result is in, you'll earn {pointsSummary?.host_points} points at{" "}
+              {pointsSummary?.vendor?.name || "the shop"}.
+            </p>
+          ) : null}
           <Link className="arrange-page__link" to={back}>Back to the league</Link>
         </div>
       </MainLayout>
@@ -298,6 +321,7 @@ const LeagueArrangePage = () => {
         </section>
 
         <div className="arrange-foot">
+          {pointsLine ? <p className="arrange-points">{pointsLine}</p> : null}
           <button type="button" className="arrange-send" disabled={!times.length || !court || sending} onClick={() => void send()}>
             {sending
               ? "Sending..."

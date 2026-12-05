@@ -327,3 +327,18 @@
   font-weight: 600;
   color: var(--v2-success);
 }
+
+/* Match points for arranging here (when league match points are on), as on the New match sheet. */
+.arrange-points {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: #f5f3ff;
+  color: #3c1d8f;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.arrange-page__lede + .arrange-points {
+  margin-bottom: 16px;
+}

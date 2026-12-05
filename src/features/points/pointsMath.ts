@@ -39,6 +39,8 @@ export interface MatchPointsSummary {
   monthly_cap?: number;
   organised_this_month?: number;
   played_this_month?: number;
+  /** Arranging a league match in the app earns too (ttp-api LEAGUE_MATCH_POINTS_ENABLED). */
+  league_enabled?: boolean;
 }
 
 const num = (value: unknown): number => {
@@ -159,6 +161,33 @@ export const organiserStrip = (
   return `You're organising: earn ${num(summary.host_points)} points once it's played with at least ${others}`;
 };
 
+/**
+ * The league Arrange screen's line: "Arrange it here and earn 25 points at The Tennis Garage
+ * once the result is in. Alex earns 5 for picking a time." Null while league match points
+ * are off, or once this month's organising points are all earned.
+ */
+export const leagueArrangeLine = (
+  summary: MatchPointsSummary | null | undefined,
+  opponentFirstName: string,
+): string | null => {
+  if (!summary?.enabled || !summary.league_enabled) return null;
+  const cap = num(summary.monthly_cap);
+  if (cap > 0 && num(summary.organised_this_month) >= cap) return null;
+  const shop = summary.vendor?.name || "the shop";
+  const opponent = opponentFirstName ? ` ${opponentFirstName} earns ${num(summary.player_points)} for picking a time.` : "";
+  return `Arrange it here and earn ${num(summary.host_points)} points at ${shop} once the result is in.${opponent}`;
+};
+
+/**
+ * The league page's Schedule line: "Arrange your matches here and earn 25 points each at
+ * The Tennis Garage once the result is in." Same conditions as leagueArrangeLine.
+ */
+export const leagueSchedulePointsLine = (summary: MatchPointsSummary | null | undefined): string | null => {
+  if (!leagueArrangeLine(summary, "")) return null;
+  const shop = summary?.vendor?.name || "the shop";
+  return `Arrange your matches here and earn ${num(summary?.host_points)} points each at ${shop} once the result is in.`;
+};
+
 /** Earned by doing something: welcome points and shop adjustments don't count. */
 const EARNED_BY_ACTION = new Set(["match_organised", "match_played", "order_earned"]);
 
@@ -175,7 +204,7 @@ export const showIntroBanner = ({
 };
 
 export interface EarnWay {
-  key: "organise" | "play" | "shop";
+  key: "organise" | "play" | "league" | "shop";
   title: string;
   detail: string;
 }
@@ -197,6 +226,13 @@ export const howToEarn = (summary: MatchPointsSummary | null | undefined, shopNa
       title: "Play in a match",
       detail: `+${player} points each, for up to ${cap} matches a month`,
     });
+    if (summary.league_enabled) {
+      ways.push({
+        key: "league",
+        title: "Arrange a league match",
+        detail: `+${host} points when you arrange it in the app and the result is in`,
+      });
+    }
   }
   ways.push({
     key: "shop",
@@ -218,7 +254,9 @@ export const matchPointsRules = (summary: MatchPointsSummary | null | undefined)
     "Singles needs at least 1 other player; doubles and group matches need at least 3.",
     "Those players need their own account with a phone number, made at least 7 days before the match.",
     "If anyone answers no to the \"Still on?\" text, the match doesn't count.",
-    "League matches don't earn match points.",
+    summary.league_enabled
+      ? "League matches count when they're arranged in the app with Arrange, and the result is logged after that. A result entered on its own doesn't earn."
+      : "League matches don't earn match points.",
     `Up to ${cap} matches a month earn points for hosting, and up to ${cap} for playing.`,
     "We'll text you when your points land. A match cancelled later takes them back.",
   ];

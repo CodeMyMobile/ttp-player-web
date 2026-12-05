@@ -135,3 +135,40 @@ test("match points rules: only while a shop funds them, with the server's cap", 
   assert.equal(rules[1], "Singles needs at least 1 other player; doubles and group matches need at least 3.");
   assert.equal(rules[5], "Up to 8 matches a month earn points for hosting, and up to 8 for playing.");
 });
+
+import { leagueArrangeLine } from "./pointsMath";
+
+test("league match points: the Arrange line, How to earn and the rules, only while they're on", () => {
+  const on = {
+    enabled: true, league_enabled: true, vendor: { id: 1, name: "The Tennis Garage" },
+    host_points: 25, player_points: 5, monthly_cap: 8, organised_this_month: 2,
+  };
+  assert.equal(
+    leagueArrangeLine(on, "Alex"),
+    "Arrange it here and earn 25 points at The Tennis Garage once the result is in. Alex earns 5 for picking a time.",
+  );
+  // Off, or this month's organising points all earned: nothing to promise.
+  assert.equal(leagueArrangeLine({ ...on, league_enabled: false }, "Alex"), null);
+  assert.equal(leagueArrangeLine({ ...on, enabled: false }, "Alex"), null);
+  assert.equal(leagueArrangeLine({ ...on, organised_this_month: 8 }, "Alex"), null);
+
+  assert.deepEqual(howToEarn(on).map((way) => way.key), ["organise", "play", "league", "shop"]);
+  assert.equal(howToEarn(on)[2].detail, "+25 points when you arrange it in the app and the result is in");
+  assert.deepEqual(howToEarn({ ...on, league_enabled: false }).map((way) => way.key), ["organise", "play", "shop"]);
+
+  assert.match(matchPointsRules(on)[4], /^League matches count when they're arranged in the app/);
+  assert.equal(matchPointsRules({ ...on, league_enabled: false })[4], "League matches don't earn match points.");
+});
+
+import { leagueSchedulePointsLine } from "./pointsMath";
+
+test("the league page's points line follows the Arrange line's conditions", () => {
+  const on = { enabled: true, league_enabled: true, vendor: { id: 1, name: "The Tennis Garage" }, host_points: 25, monthly_cap: 8, organised_this_month: 0 };
+  assert.equal(
+    leagueSchedulePointsLine(on),
+    "Arrange your matches here and earn 25 points each at The Tennis Garage once the result is in.",
+  );
+  assert.equal(leagueSchedulePointsLine({ ...on, league_enabled: false }), null);
+  assert.equal(leagueSchedulePointsLine({ ...on, organised_this_month: 8 }), null);
+  assert.equal(leagueSchedulePointsLine(null), null);
+});
