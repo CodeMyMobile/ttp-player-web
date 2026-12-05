@@ -30,6 +30,8 @@ import { challengeService } from "./challengeService";
 import { useIsMobile } from "./useIsMobile";
 import { cancelHostedMatch, leaveMatch } from "../../api/matches";
 import { getStoredAuthToken } from "../../services/authToken";
+import { getMatchPoints } from "../../restringing/restringingService.js";
+import { leagueSchedulePointsLine, type MatchPointsSummary } from "../points/pointsMath";
 import { useBestBets } from "./useBestBets";
 import { useLeagueDashboard } from "./useLeagueDashboard";
 import { useLevelMatchedLessons } from "./useLevelMatchedLessons";
@@ -109,6 +111,22 @@ const LeagueDashboardPage = () => {
   const linkedSection: ScheduleSectionKey = searchParams.get("section") === "standings" ? "standings" : "schedule";
   const [schedSection, setSchedSection] = useState<ScheduleSectionKey>(linkedSection);
   const bestBets = useBestBets(data?.summary.id, scheduleOn && Boolean(data) && !data?.summary.archived);
+  // League match points: a line in Schedule while arranging here earns them (and not
+  // in an archived league). Nothing shows if this fails.
+  const [pointsSummary, setPointsSummary] = useState<MatchPointsSummary | null>(null);
+  useEffect(() => {
+    if (!scheduleOn) return undefined;
+    let active = true;
+    (getMatchPoints() as Promise<MatchPointsSummary | null>)
+      .then((summary) => {
+        if (active) setPointsSummary(summary);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [scheduleOn]);
+  const pointsNote = data?.summary.archived ? null : leagueSchedulePointsLine(pointsSummary);
 
   // "See full standings" (mobile Overview preview) switches to the Standings
   // section AND moves focus into the panel for keyboard/AT users. The panel only
@@ -346,6 +364,7 @@ const LeagueDashboardPage = () => {
                       looking={lookingAndLessons}
                       bestBets={bestBets}
                       playoffs={playoffsCard}
+                      pointsNote={pointsNote}
                       panel={panelProps}
                     />
                     <div className="mobile-foot">{data.summary.sub}</div>
@@ -454,6 +473,7 @@ const LeagueDashboardPage = () => {
                       looking={lookingAndLessons}
                       bestBets={bestBets}
                       playoffs={playoffsCard}
+                      pointsNote={pointsNote}
                       panel={panelProps}
                     />
                   ) : (

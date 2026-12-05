@@ -9,6 +9,7 @@ import "./points.css";
 const EARN_LINKS: Record<string, (shopPath: string) => string> = {
   organise: () => "/create",
   play: () => "/matches",
+  league: () => "/leagues",
   shop: (shopPath) => shopPath,
 };
 
