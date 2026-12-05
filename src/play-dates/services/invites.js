@@ -60,11 +60,17 @@ export const listInvites = ({ status, page, perPage, filter } = {}) => {
   return unwrap(api(`/invites${query}`));
 };
 
-export const acceptInvite = (token) =>
+// With a pick from the match's time and court options, when it offers some: the first one in
+// locks it for everyone (ttp-api POST /invites/accept, chosen_time / chosen_location).
+export const acceptInvite = (token, { chosenTime, chosenLocation } = {}) =>
   unwrap(
     api(`/invites/accept`, {
       method: "POST",
-      body: JSON.stringify({ token }),
+      body: JSON.stringify({
+        token,
+        ...(chosenTime ? { chosen_time: chosenTime } : {}),
+        ...(chosenLocation ? { chosen_location: chosenLocation } : {}),
+      }),
     })
   );
 

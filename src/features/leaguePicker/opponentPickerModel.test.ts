@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { choiceInstant } from "../createMatch/createMatchModel";
 import { invitedLine, lookingRows, matchNeedBody, pickButtonLabel, pickerRows, recordLine, toggleId } from "./opponentPickerModel";
 
 const player = (playerId: string, name: string, wins = 0, losses = 0) => ({ playerId, name, initials: name.slice(0, 2).toUpperCase(), wins, losses });
@@ -33,7 +34,7 @@ test("ticking players, and the button that moves on", () => {
 
 test("the match need is the wall-clock time in the player's zone, at the court", () => {
   assert.deepEqual(
-    matchNeedBody({ date: "2026-12-05", time: "18:00" }, { location_text: "Penmar Park, Venice", latitude: 34, longitude: -118.4 }, "America/Los_Angeles"),
+    matchNeedBody([{ date: "2026-12-05", time: "18:00" }], [{ location_text: "Penmar Park, Venice", latitude: 34, longitude: -118.4 }], "America/Los_Angeles"),
     {
       date: "2026-12-05",
       time: "18:00",
@@ -44,6 +45,20 @@ test("the match need is the wall-clock time in the player's zone, at the court",
       timezone: "America/Los_Angeles",
     },
   );
+});
+
+test("more times and courts go as options for the opponent to pick from", () => {
+  const times = [{ date: "2026-12-05", time: "18:00" }, { date: "2026-12-06", time: "09:30" }];
+  const places = [{ location_text: "Penmar Park, Venice", latitude: 34, longitude: -118.4 }, { location_text: "Cheviot Hills", latitude: null, longitude: null }];
+  const body = matchNeedBody(times, places, "America/Los_Angeles");
+  assert.equal(body.date, "2026-12-05");
+  assert.equal(body.location, "Penmar Park, Venice");
+  assert.deepEqual(body.time_options, [choiceInstant(times[1]).toISOString()]);
+  assert.deepEqual(body.location_options, [places[1]]);
+  // One of each: no options sent.
+  const plain = matchNeedBody(times.slice(0, 1), places.slice(0, 1));
+  assert.equal("time_options" in plain || "location_options" in plain, false);
+  assert.throws(() => matchNeedBody([], places));
 });
 
 test("who the invites went to", () => {

@@ -7,7 +7,7 @@
 import { bestBetLine, bestBetsWithTimes } from "../../utils/availabilityGrid";
 import type { BestBet } from "../../api/availability";
 import type { LeagueMatchSuggestion } from "../../api/leagues";
-import { courtTitle, timeChipLabel, type PlaceChoice, type TimeChoice } from "../createMatch/createMatchModel";
+import { choiceInstant, courtTitle, timeChipLabel, type PlaceChoice, type TimeChoice } from "../createMatch/createMatchModel";
 
 export interface PickerOpponent {
   playerId: string;
@@ -66,18 +66,27 @@ export const pickButtonLabel = (count: number) =>
   count === 0 ? "Pick who to invite" : `Next · ${count} player${count === 1 ? "" : "s"}`;
 
 /**
- * POST /leagues/:id/match-needs for the time and court: the day and time as the player's wall
- * clock plus their zone (the API reads them in that zone), and the court with where it is.
+ * POST /leagues/:id/match-needs for the times and courts: the first time as the player's wall
+ * clock plus their zone (the API reads them in that zone), the first court with where it is, and
+ * any more of either as time_options / location_options for the opponent to pick from (the first
+ * to accept picks, as on a casual match).
  */
-export const matchNeedBody = (choice: TimeChoice, place: PlaceChoice, timezone?: string) => ({
-  date: choice.date,
-  time: choice.time,
-  location: place.location_text,
-  latitude: place.latitude ?? null,
-  longitude: place.longitude ?? null,
-  visibility: "league" as const,
-  ...(timezone ? { timezone } : {}),
-});
+export const matchNeedBody = (times: TimeChoice[], places: PlaceChoice[], timezone?: string) => {
+  const [choice, ...moreTimes] = times;
+  const [place, ...morePlaces] = places;
+  if (!choice || !place) throw new Error("A league match needs a time and a court.");
+  return {
+    date: choice.date,
+    time: choice.time,
+    location: place.location_text,
+    latitude: place.latitude ?? null,
+    longitude: place.longitude ?? null,
+    visibility: "league" as const,
+    ...(timezone ? { timezone } : {}),
+    ...(moreTimes.length ? { time_options: moreTimes.map((more) => choiceInstant(more).toISOString()) } : {}),
+    ...(morePlaces.length ? { location_options: morePlaces } : {}),
+  };
+};
 
 /** "Invites sent to Danny" / "to Danny and Kai" / "to Danny, Kai and 2 others". */
 export const invitedLine = (names: string[]) => {
