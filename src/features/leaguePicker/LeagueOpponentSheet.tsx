@@ -14,7 +14,15 @@ import { useAuth } from "../../context/AuthContext";
 import { readViewerId } from "../../hooks/useHomeStatus";
 import { getStoredAuthToken } from "../../services/authToken";
 import { getStoredLocation } from "../../utils/userLocation";
-import { blankDraft, courtTitle, defaultTime, timeChipLabel, type MatchDraft, type PlaceChoice } from "../createMatch/createMatchModel";
+import {
+  blankDraft,
+  courtTitle,
+  defaultTime,
+  timeChipLabel,
+  togglePlace,
+  type MatchDraft,
+  type PlaceChoice,
+} from "../createMatch/createMatchModel";
 import { StepWhen, whenProblem } from "../createMatch/StepWhen";
 import { StepWhere } from "../createMatch/StepWhere";
 import { useBestBets } from "../leagueDashboard/useBestBets";
@@ -75,6 +83,9 @@ export function LeagueOpponentSheet({ target, onClose }: { target: LeagueOpponen
   const [step, setStep] = useState<Step>("pick");
   const [picked, setPicked] = useState<string[]>([]);
   const [draft, setDraft] = useState<MatchDraft>(blankDraft);
+  // Which time option When is editing, and whether Where's taps add courts rather than pick one.
+  const [editingTime, setEditingTime] = useState(0);
+  const [pickingPlaces, setPickingPlaces] = useState(false);
   const [context, setContext] = useState<MatchCreateContext | null>(null);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<string | null>(null);
@@ -136,13 +147,11 @@ export function LeagueOpponentSheet({ target, onClose }: { target: LeagueOpponen
   };
 
   const create = async () => {
-    const choice = draft.times[0];
-    const place = draft.places[0];
-    if (!choice || !place || busy) return;
+    if (!draft.times.length || !draft.places.length || busy) return;
     setBusy(true);
     setFailure(null);
     try {
-      const response = await createLeagueMatchNeed({ leagueId: target.leagueId, token: token(), body: matchNeedBody(choice, place, browserZone()) });
+      const response = await createLeagueMatchNeed({ leagueId: target.leagueId, token: token(), body: matchNeedBody(draft.times, draft.places, browserZone()) });
       const matchId = String(response.match.id);
       const suggestions = response.suggestions ?? [];
       try {
@@ -275,11 +284,21 @@ export function LeagueOpponentSheet({ target, onClose }: { target: LeagueOpponen
     );
   } else if (step === "when") {
     const problem = whenProblem(draft.times);
-    body = <StepWhen draft={draft} editing={0} onEditing={() => {}} onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))} single />;
+    body = (
+      <StepWhen
+        draft={draft}
+        editing={Math.min(editingTime, Math.max(0, draft.times.length - 1))}
+        onEditing={setEditingTime}
+        onChange={(patch) => setDraft((current) => ({ ...current, ...patch }))}
+        noLength
+      />
+    );
     footer = (
       <>
         {problem && draft.times.length ? (
           <p className="nm-footer__line nm-footer__line--warn">{problem}</p>
+        ) : draft.times.length > 1 ? (
+          <p className="nm-footer__line">{draft.times.length} times for them to pick from</p>
         ) : draft.times[0] ? (
           <p className="nm-footer__line">{timeChipLabel(draft.times[0])}</p>
         ) : null}
@@ -289,16 +308,11 @@ export function LeagueOpponentSheet({ target, onClose }: { target: LeagueOpponen
       </>
     );
   } else if (step === "where") {
-    body = (
-      <StepWhere
-        context={context}
-        places={draft.places}
-        picking={false}
-        onPicking={() => {}}
-        onPick={(place: PlaceChoice) => setDraft((current) => ({ ...current, places: [place] }))}
-        single
-      />
-    );
+    const picking = pickingPlaces || draft.places.length > 1;
+    // One court: a tap picks it. After "+ Add another place option", taps add or remove courts.
+    const pick = (place: PlaceChoice) =>
+      setDraft((current) => ({ ...current, places: picking ? togglePlace(current.places, place) : [place] }));
+    body = <StepWhere context={context} places={draft.places} picking={picking} onPicking={setPickingPlaces} onPick={pick} />;
     footer = (
       <>
         {failure ? <p className="nm-footer__line nm-footer__line--warn">{failure}</p> : null}
@@ -308,13 +322,18 @@ export function LeagueOpponentSheet({ target, onClose }: { target: LeagueOpponen
       </>
     );
   } else if (created) {
-    const choice = draft.times[0];
-    const place = draft.places[0];
+    const choice = draft.times.length === 1 ? draft.times[0] : null;
+    const place = draft.places.length === 1 ? draft.places[0] : null;
     const looking = lookingRows(created.suggestions, viewerId === null ? null : String(viewerId), picked);
     body = (
       <div className="nm-when">
         {created.invited ? (
-          <p className="inv-note inv-note--done">{invitedLine(pickedNames)}. The first to accept gets the match.</p>
+          <p className="inv-note inv-note--done">
+            {invitedLine(pickedNames)}.{" "}
+            {draft.times.length > 1 || draft.places.length > 1
+              ? "The first to accept picks the time and court, and gets the match."
+              : "The first to accept gets the match."}
+          </p>
         ) : (
           <p className="inv-note">
             Your match is up, but the invites didn't send.{" "}
@@ -324,7 +343,11 @@ export function LeagueOpponentSheet({ target, onClose }: { target: LeagueOpponen
           </p>
         )}
         <p className="inv-lead">
-          {[choice ? timeChipLabel(choice) : null, place ? courtTitle(place.location_text) : null, leagueName].filter(Boolean).join(" · ")}
+          {[
+            choice ? timeChipLabel(choice) : `${draft.times.length} times`,
+            place ? courtTitle(place.location_text) : `${draft.places.length} courts`,
+            leagueName,
+          ].join(" · ")}
         </p>
         <div className="nm-group">
           <p className="nm-group__label">Also looking around then</p>

@@ -44,6 +44,7 @@ import {
 } from "./utils/participants";
 import MatchDetailsModal from "./components/MatchDetailsModal.jsx";
 import SuggestTimeSection from "./components/SuggestTimeSection.jsx";
+import { buildOfferedSlotOptions, isUnresolvedSinglesSlotMatch } from "./utils/matchSlotOptions";
 import PlayerAvatar from "./components/PlayerAvatar.jsx";
 import { getAvatarInitials, getAvatarUrlFromPlayer } from "./utils/avatar";
 import { hasViewerJoinedInvitePreview } from "./utils/inviteViewerState";
@@ -913,10 +914,25 @@ export default function InvitationPage() {
     [preview],
   );
 
+  // Times and courts the organiser offered, while nobody has picked yet: the invitee picks one of
+  // each here (one offered is picked for them), and the first to join locks it in for everyone.
+  const offeredSlots = useMemo(() => buildOfferedSlotOptions(match), [match]);
+  const slotChoice =
+    isUnresolvedSinglesSlotMatch(match) && (offeredSlots.times.length > 1 || offeredSlots.locations.length > 1);
+  const [pickedSlotTime, setPickedSlotTime] = useState("");
+  const [pickedSlotPlace, setPickedSlotPlace] = useState(-1);
+  const slotTime = offeredSlots.times.length === 1 ? offeredSlots.times[0].value : pickedSlotTime;
+  const slotPlace =
+    offeredSlots.locations.length === 1 ? offeredSlots.locations[0].value : offeredSlots.locations[pickedSlotPlace]?.value;
+  const slotMissing = slotChoice && (!slotTime || !slotPlace);
+
   const acceptInviteAfterExplicitJoin = useCallback(async () => {
-    const acceptance = await acceptInvite(token);
+    const acceptance = await acceptInvite(
+      token,
+      slotChoice ? { chosenTime: slotTime, chosenLocation: slotPlace } : undefined,
+    );
     return getInviteDestination({}, acceptance);
-  }, [getInviteDestination, token]);
+  }, [getInviteDestination, token, slotChoice, slotTime, slotPlace]);
 
   const navigateAfterJoin = useCallback(
     (destination) => {
@@ -2446,14 +2462,74 @@ export default function InvitationPage() {
             </div>
           ) : isSignedIn ? (
             <div className="space-y-2.5">
+              {slotChoice && !isArchivedMatch ? (
+                <section className={`${cardClass} mb-1 px-[18px] py-3.5`} aria-labelledby="invite-slot-title">
+                  <h2 id="invite-slot-title" className="text-[13px] font-bold text-slate-800">
+                    {offeredSlots.times.length > 1 && offeredSlots.locations.length > 1
+                      ? "Pick a time and court"
+                      : offeredSlots.times.length > 1
+                        ? "Pick a time"
+                        : "Pick a court"}
+                  </h2>
+                  <p className="mb-3 text-xs font-medium text-slate-400">
+                    The first to join picks, and it's locked in for everyone.
+                  </p>
+                  {offeredSlots.times.length > 1 ? (
+                    <div className="mb-3 flex flex-wrap gap-2" role="group" aria-label="Time">
+                      {offeredSlots.times.map((option) => {
+                        const on = pickedSlotTime === option.value;
+                        return (
+                          <button
+                            key={option.value}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => setPickedSlotTime(option.value)}
+                            className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold ${
+                              on
+                                ? "border-[#8B5CF6] bg-[#8B5CF6] text-white"
+                                : "border-slate-200 bg-white text-slate-700 hover:border-[#8B5CF6]"
+                            }`}
+                          >
+                            {option.label}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                  {offeredSlots.locations.length > 1 ? (
+                    <div className="flex flex-wrap gap-2" role="group" aria-label="Court">
+                      {offeredSlots.locations.map((option, index) => {
+                        const on = pickedSlotPlace === index;
+                        return (
+                          <button
+                            key={`${option.label}-${index}`}
+                            type="button"
+                            aria-pressed={on}
+                            onClick={() => setPickedSlotPlace(index)}
+                            className={`rounded-full border px-3.5 py-2 text-[13px] font-semibold ${
+                              on
+                                ? "border-[#8B5CF6] bg-[#8B5CF6] text-white"
+                                : "border-slate-200 bg-white text-slate-700 hover:border-[#8B5CF6]"
+                            }`}
+                          >
+                            {option.label.split(",")[0]}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  ) : null}
+                </section>
+              ) : null}
               <PrimaryButton
                 onClick={handleJoinClick}
-                disabled={joining || declining || isArchivedMatch || refreshingSession}
+                disabled={joining || declining || isArchivedMatch || refreshingSession || slotMissing}
               >
                 {joining ? (
                   "Securing your spot..."
                 ) : refreshingSession ? (
                   "Reconnecting your session..."
+                ) : slotMissing ? (
+                  offeredSlots.times.length > 1 && !slotTime ? "Pick a time to join" : "Pick a court to join"
                 ) : (
                   <>
                     Join match <ArrowRight className="h-4 w-4" />
