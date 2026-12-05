@@ -4300,6 +4300,16 @@ const MatchDetailsModal = ({
             .filter(({ number }) => Boolean(number))
             .map(({ player, number }) => ({ key: String(player.id), name: player.name, number, photo: player.avatar || null, id: player.playerId ?? null }))
         : [];
+    // On a phone, open Messages with everyone in one group text, as before the redesign.
+    // A computer can't open Messages, so it gets the sheet (copy numbers, text one by one).
+    const messageEveryone = () => {
+      const ua = typeof navigator !== "undefined" ? navigator.userAgent || "" : "";
+      if (/Android|iPhone|iPad|iPod/i.test(ua)) {
+        openSmsComposer(messageRecipients.map((recipient) => recipient.number), onToast);
+      } else {
+        setMessageAllOpen(true);
+      }
+    };
     // The status card's faces: the host first, then everyone in, in the order they joined.
     const statusPlayers = [...playersList]
       .sort((a, b) => Number(b.isHost) - Number(a.isHost))
@@ -4402,7 +4412,7 @@ const MatchDetailsModal = ({
                       ? {
                           label: "Message players",
                           icon: <MessageCircle className="h-4 w-4" aria-hidden />,
-                          onClick: () => setMessageAllOpen(true),
+                          onClick: messageEveryone,
                         }
                       : null
                 }
@@ -4502,7 +4512,7 @@ const MatchDetailsModal = ({
                   {Number.isFinite(capacityLimit) && ` · ${committedCount} of ${capacityLimit}`}
                 </h2>
                 {messageRecipients.length > 0 ? (
-                  <button type="button" className="md-link" onClick={() => setMessageAllOpen(true)}>
+                  <button type="button" className="md-link" onClick={messageEveryone}>
                     Message all
                   </button>
                 ) : null}
